@@ -1,12 +1,12 @@
 const FONT = "'Inter', 'Segoe UI', system-ui, sans-serif";
 const INK = "#17383D";
 const BORDER = "#DCE8E2";
-const SHADOW = "9px 10px 22px rgba(73,101,92,.13), -7px -7px 18px rgba(255,255,255,.9), inset 1px 1px 0 rgba(255,255,255,.78)";
-const SHADOW_SM = "4px 5px 11px rgba(73,101,92,.12), -3px -3px 9px rgba(255,255,255,.86), inset 1px 1px 0 rgba(255,255,255,.72)";
-const SHADOW_BUTTON = "4px 5px 10px rgba(15,107,115,.17), -3px -3px 8px rgba(255,255,255,.8), inset 1px 1px 0 rgba(255,255,255,.22)";
-const SURFACE = "linear-gradient(145deg, #FBFDFC 0%, #EFF6F2 100%)";
+const SHADOW = "var(--clay-raised)";
+const SHADOW_SM = "var(--clay-small)";
+const SHADOW_BUTTON = "var(--clay-action-shadow)";
+const SURFACE = "var(--clay-surface)";
 
-const card = { background: SURFACE, border: `1px solid ${BORDER}`, borderRadius: 18, boxShadow: SHADOW };
+const card = { background: SURFACE, border: `1px solid ${BORDER}`, borderRadius: 19, boxShadow: SHADOW };
 const button = { borderRadius: 9, border: "1px solid transparent", fontFamily: FONT, fontWeight: 600 };
 const solid = (color) => ({ ...button, background: color, color: "#FFFFFF", boxShadow: SHADOW_BUTTON });
 const soft = (background, color) => ({ ...button, background, color, boxShadow: SHADOW_SM });
