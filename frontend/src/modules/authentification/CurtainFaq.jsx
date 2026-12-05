@@ -503,4 +503,9 @@ const CF_CSS = `
 .cf-cord-area .cf-common-hint{color:#365d54;background:none;font-size:11px}
 .lg-christmas .cf-cord-area .cf-common-hint{color:#e4f4ed}
 .cf-cord-area .cf-discovery{top:auto;bottom:0;transform:translateY(100%);white-space:normal;text-align:center}
+
+.cf-cord-area,.cf-cord-area .cf-cords{background:transparent!important;box-shadow:none!important;border:0!important}
+.cf-cord-area .cf-cords::before,.cf-cord-area .cf-cords::after{display:none!important;content:none!important}
+.cf-cord-area{padding-top:0;margin-top:0}
+.cf-cord-area .cf-cord{padding-top:0}
 `;
