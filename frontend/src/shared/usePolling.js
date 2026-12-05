@@ -17,6 +17,8 @@ export default function usePolling(callback, interval, enabled = true) {
       inFlightRef.current = true;
       try {
         await callbackRef.current();
+      } catch (error) {
+        console.warn("Actualisation temporairement indisponible", error?.name || "Error");
       } finally {
         inFlightRef.current = false;
       }
