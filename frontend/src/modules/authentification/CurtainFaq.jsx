@@ -508,4 +508,20 @@ const CF_CSS = `
 .cf-cord-area .cf-cords::before,.cf-cord-area .cf-cords::after{display:none!important;content:none!important}
 .cf-cord-area{padding-top:0;margin-top:0}
 .cf-cord-area .cf-cord{padding-top:0}
+
+/* Accessible contrast for the hanging cord labels in every theme. */
+#root .lg-root .cf-cord-area .cf-cord .cf-label,
+#root .lg-root .cf-cord-area .cf-cord:hover .cf-label {
+  color:#104b43!important;
+  background:#f5fbf8!important;
+  text-shadow:none!important;
+  font-size:12px!important;
+  font-weight:700;
+  line-height:1.4;
+  white-space:normal;
+  overflow:visible;
+  text-align:center;
+  padding:6px 8px;
+  height:auto;
+}
 `;
