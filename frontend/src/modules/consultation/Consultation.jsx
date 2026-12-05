@@ -1,13 +1,13 @@
 import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from "react";
-import "../App.css";
+import "../../styles/App.css";
 import DailyDashboard, { uniquePeople, durationTotal } from "./DailyDashboard.jsx";
 const dashboardDate = r => dayKey(effective(r));
 import CONSULTATION_STYLES from "./Consultation.css?inline";
-import ConfirmDialog from "../shared/ConfirmDialog.jsx";
-import Icon from "../shared/Icon.jsx";
-import useNotificationSound from "../shared/useNotificationSound.jsx";
-import RhInformationAccess from "../RhInformationAccess.jsx";
-import usePolling from "../shared/usePolling.js";
+import ConfirmDialog from "../../shared/ConfirmDialog.jsx";
+import Icon from "../../shared/Icon.jsx";
+import useNotificationSound from "../../shared/useNotificationSound.jsx";
+import RhInformationAccess from "../information_rh/RhInformationAccess.jsx";
+import usePolling from "../../shared/usePolling.js";
 import { CLAY_S } from "./clayTheme.js";
 
 const API = window.location.origin;

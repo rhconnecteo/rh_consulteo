@@ -1,9 +1,9 @@
 import { useRef } from "react";
 import { useEffect, useState } from "react";
-import { CONSULTEO_LOGO_BASE64 } from "./consulteoLogo.js";
+import { CONSULTEO_LOGO_BASE64 } from "../../assets/consulteoLogo.js";
 import SpiderCursor from "./SpiderCursor.jsx";
 import CantineBanner from "./CantineBanner.jsx";
-import RhInformation from "./RhInformation.jsx";
+import RhInformation from "../information_rh/RhInformation.jsx";
 import ServiceSlogans from "./ServiceSlogans.jsx";
 import { SHINE_CSS } from "./loginShine.js";
 import CurtainFaq from "./CurtainFaq.jsx";

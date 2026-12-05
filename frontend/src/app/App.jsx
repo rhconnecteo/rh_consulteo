@@ -1,22 +1,22 @@
-import "./sidebar-compact.css";
+import "../styles/sidebar-compact.css";
 import { lazy, Suspense, useCallback, useEffect, useRef, useState } from "react";
-import LoginPage from "./Loginpage.jsx";
-import { CONSULTEO_LOGO_BASE64 } from "./consulteoLogo.js";
-import Icon from "./shared/Icon.jsx";
-import { preloadCantineData } from "./cantine/cantineData.js";
+import LoginPage from "../modules/authentification/Loginpage.jsx";
+import { CONSULTEO_LOGO_BASE64 } from "../assets/consulteoLogo.js";
+import Icon from "../shared/Icon.jsx";
+import { preloadCantineData } from "../modules/cantine/cantineData.js";
 import {
   SOUND_CHOICES,
   NotificationSoundProvider,
   useNotificationSoundControl,
-} from "./shared/useNotificationSound.jsx";
+} from "../shared/useNotificationSound.jsx";
 
-const Hospitalisation = lazy(() => import('./Hospitalisation.jsx'));
-const CantinePage = lazy(() => import("./cantine/CantinePage.jsx"));
-const AdminPage = lazy(() => import("./AdminPage.jsx"));
-const Consultation = lazy(() => import("./consultation/Consultation.jsx").then((module) => ({
+const Hospitalisation = lazy(() => import('../modules/absences/Hospitalisation.jsx'));
+const CantinePage = lazy(() => import("../modules/cantine/CantinePage.jsx"));
+const AdminPage = lazy(() => import("../modules/administration/AdminPage.jsx"));
+const Consultation = lazy(() => import("../modules/consultation/Consultation.jsx").then((module) => ({
   default: module.default,
 })));
-const RhInformationSettings = lazy(() => import("./RhInformationSettings.jsx"));
+const RhInformationSettings = lazy(() => import("../modules/information_rh/RhInformationSettings.jsx"));
 
 const SESSION_EXPIRED = "Votre session a expiré. Veuillez vous reconnecter.";
 const MODULES = [

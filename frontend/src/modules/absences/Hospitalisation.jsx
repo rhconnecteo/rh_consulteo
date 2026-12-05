@@ -1,8 +1,8 @@
 import { useEffect, useMemo, useState } from "react";
 import "./hospitalisation.css";
 
-import { EMPTY, fields, today, ongoing, days } from "./absences/utils";
-import Breakdown from "./absences/Breakdown";
+import { EMPTY, fields, today, ongoing, days } from "./utils.js";
+import Breakdown from "./Breakdown.jsx";
 
 export default function Hospitalisation({token,onLogout,category="hospitalisation"}) {
   const absence=category!=="hospitalisation";
