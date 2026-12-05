@@ -44,6 +44,19 @@ const STYLES = `
 .rhi-access-icon {display:grid;place-items:center;width:58px;height:58px;border-radius:19px;background:linear-gradient(145deg,#36b6a3,#08766f);color:#fff;box-shadow:var(--clay-action-shadow,3px 4px 9px #254e5933);}
 .rhi-access-icon svg {width:30px;height:30px;filter:drop-shadow(1px 2px 1px #075b5555);}
 .rhi-access.is-urgent .rhi-access-icon {background:linear-gradient(145deg,#e77864,#ac302b);}
+
+/* Attention cue stays inside the icon's layout footprint. */
+.rhi-access-icon {position:relative;isolation:isolate;}
+.rhi-access.is-live .rhi-access-icon {animation:rhi-megaphone-bounce 4s ease-in-out infinite;}
+.rhi-access.is-live .rhi-access-icon svg {animation:rhi-megaphone-wag 4s ease-in-out infinite;transform-origin:45% 65%;}
+.rhi-access.is-live .rhi-access-icon::before,.rhi-access.is-live .rhi-access-icon::after {content:"";position:absolute;inset:0;border:2px solid #14958a;border-radius:inherit;pointer-events:none;z-index:-1;animation:rhi-megaphone-wave 4s ease-out infinite;}
+.rhi-access.is-live .rhi-access-icon::after {animation-delay:.35s;}
+.rhi-access.is-urgent .rhi-access-icon::before,.rhi-access.is-urgent .rhi-access-icon::after {border-color:#ac302b;}
+@keyframes rhi-megaphone-bounce {0%,44%,100%{transform:translateY(0) scale(1)} 8%,24%{transform:translateY(-5px) scale(1.07)} 16%,32%{transform:translateY(1px) scale(.96)}}
+@keyframes rhi-megaphone-wag {0%,44%,100%{transform:rotate(0)} 8%,24%{transform:rotate(-20deg) scale(1.12)} 16%,32%{transform:rotate(18deg) scale(1.12)}}
+@keyframes rhi-megaphone-wave {0%{transform:scale(1);opacity:0} 5%{opacity:.75} 40%,100%{transform:scale(1.42);opacity:0}}
+@media(prefers-reduced-motion:reduce){.rhi-access.is-live .rhi-access-icon,.rhi-access.is-live .rhi-access-icon svg,.rhi-access.is-live .rhi-access-icon::before,.rhi-access.is-live .rhi-access-icon::after{animation:none;}}
+
 .rhi-access-label {margin:0;color:#526b76;font-size:12px;line-height:1.5;overflow-wrap:anywhere;}
 .rhi-access-notice,.rhi-access-badge {display:inline-flex;align-items:center;gap:5px;padding:4px 9px;border-radius:999px;background:#fce4d5;color:#98481e;font-size:10px;font-weight:800;white-space:nowrap;}
 .rhi-access-badge {background:#fbd9d6;color:#a5221a;}
