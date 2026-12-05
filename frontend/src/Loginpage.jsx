@@ -1,3 +1,4 @@
+import { useRef } from "react";
 import { useEffect, useState } from "react";
 import { CONSULTEO_LOGO_BASE64 } from "./consulteoLogo.js";
 import SpiderCursor from "./SpiderCursor.jsx";
@@ -486,7 +487,7 @@ export default function LoginPage({ onLogin, error }) {
       <style>{CSS}{SHINE_CSS}</style>
 
       {/* Araignée qui suit la souris */}
-      {christmas ? <ChristmasOrnament/> : <SpiderCursor />}
+      {christmas ? <SnowmanCursor/> : <SpiderCursor />}
 
       {/* Côté gauche : accueil et services */}
       <aside className="lg-left">
@@ -642,6 +643,11 @@ export default function LoginPage({ onLogin, error }) {
   );
 }
 const CHRISTMAS_CSS = `
+.lg-snowman-cursor{position:fixed;top:0;left:0;z-index:60;pointer-events:none;opacity:0;filter:drop-shadow(0 3px 5px #142d4633)}
+.lg-snowman-cursor svg{display:block;transform:translateY(var(--bob,0px));transition:scale .2s}
+.lg-snowman-message{position:absolute;bottom:100%;left:50%;transform:translateX(-50%);white-space:nowrap;background:white;color:#14532d;border:1px solid #b91c1c;border-radius:10px;padding:8px;font-size:12px;font-weight:700;display:none}
+.lg-snowman-cursor[data-happy="true"] .lg-snowman-message{display:block}.lg-snowman-cursor[data-happy="true"] svg{scale:1.15}
+
 .lg-xmas-ornament{position:fixed;top:0;left:0;width:clamp(42px,5vw,76px);z-index:6;transform-origin:50% 0;animation:lg-ornament-sway 4s ease-in-out infinite;filter:drop-shadow(0 5px 7px #64112630);pointer-events:none}
 .lg-xmas-ornament svg{width:100%;height:auto;display:block;pointer-events:auto}
 @keyframes lg-ornament-sway{0%,100%{transform:rotate(calc(-5deg + var(--swing,0deg)))}50%{transform:rotate(calc(5deg + var(--swing,0deg)))}}
@@ -734,24 +740,42 @@ function ChristmasLandscape(){
   </div>;
 }
 
-function ChristmasOrnament(){
-  return <div className="lg-xmas-ornament" aria-hidden="true" onPointerMove={e=>{const b=e.currentTarget.getBoundingClientRect();e.currentTarget.style.setProperty("--swing",Math.max(-12,Math.min(12,(e.clientX-b.left-b.width/2)/4))+"deg");}} onPointerLeave={e=>e.currentTarget.style.setProperty("--swing","0deg")}>
-    <svg viewBox="0 0 110 160" width="110" height="160">
-      <defs>
-        <radialGradient id="ornamentRed" cx=".3" cy=".25" r=".8"><stop stopColor="#ff9a91"/><stop offset=".35" stopColor="#d73543"/><stop offset="1" stopColor="#740e24"/></radialGradient>
-        <linearGradient id="ornamentGold"><stop stopColor="#a87528"/><stop offset=".45" stopColor="#fff0b5"/><stop offset="1" stopColor="#b58330"/></linearGradient>
-        <clipPath id="ornamentClip"><circle cx="55" cy="106" r="38"/></clipPath>
-      </defs>
-      <path d="M55 0V55" stroke="url(#ornamentGold)" strokeWidth="2"/>
-      <path d="M55 58C15 20 10 66 55 58C100 20 105 66 55 58Z" fill="#b91c1c" stroke="#f3cc82"/>
-      <path d="m52 58-17 27 13-6 5 8 5-29m0 0 17 27-13-6-5 8" fill="#a51930"/>
-      <rect x="45" y="59" width="20" height="13" rx="3" fill="url(#ornamentGold)"/>
-      <circle cx="55" cy="106" r="38" fill="url(#ornamentRed)" stroke="#e9b96a" strokeWidth="1.2"/>
-      <g clipPath="url(#ornamentClip)" fill="none" stroke="url(#ornamentGold)" strokeWidth="2">
-        <path d="M10 91Q55 125 100 91M10 103Q55 137 100 103M10 115Q55 149 100 115"/>
-      </g>
-      <path d="M28 97Q31 80 46 77" fill="none" stroke="#fff" strokeOpacity=".65" strokeWidth="4" strokeLinecap="round"/>
-      <g fill="#fff0b5" className="lg-xmas-sparkles"><path d="M79 77l3 8 8 3-8 3-3 8-3-8-8-3 8-3z"/><path d="M16 65l2 5 5 2-5 2-2 5-2-5-5-2 5-2z"/><circle cx="95" cy="115" r="2"/></g>
+
+function SnowmanCursor(){
+  const ref = useRef(null);
+  useEffect(()=>{
+    if(window.matchMedia("(prefers-reduced-motion: reduce), (pointer: coarse)").matches) return;
+    const el=ref.current;
+    let x=50,y=70,tx=x,ty=y,raf=0,last=0,until=0,seen=false;
+    const blocked=()=>document.activeElement?.closest(".lg-field");
+    const move=e=>{seen=true;tx=e.clientX;ty=e.clientY;el.style.visibility=e.target instanceof Element && e.target.closest(".lg-field")?"hidden":"visible";};
+    const click=e=>{if(!blocked()&&Math.hypot(e.clientX-x,e.clientY-y)<38)until=performance.now()+2800;};
+    const frame=t=>{
+      const dt=Math.min(40,t-last||16);last=t;
+      const dx=tx-x,dy=ty-y,d=Math.hypot(dx,dy);
+      if(d>42){const step=Math.min(d-42,dt*.32);x+=dx/d*step;y+=dy/d*step;}
+      x=Math.max(35,Math.min(window.innerWidth-35,x));y=Math.max(48,Math.min(window.innerHeight-48,y));
+      el.style.transform="translate("+x+"px,"+y+"px) translate(-50%,-50%)";
+      el.style.opacity=seen&&!blocked()?"1":"0";
+      el.style.setProperty("--bob",Math.sin(t/150)*Math.min(3,d/30)+"px");
+      el.dataset.happy=String(t<until);
+      raf=requestAnimationFrame(frame);
+    };
+    window.addEventListener("pointermove",move,{passive:true});window.addEventListener("click",click);
+    raf=requestAnimationFrame(frame);
+    return()=>{cancelAnimationFrame(raf);window.removeEventListener("pointermove",move);window.removeEventListener("click",click);};
+  },[]);
+  return <div ref={ref} className="lg-snowman-cursor" aria-hidden="true">
+    <div className="lg-snowman-message">Joyeuses fêtes !</div>
+    <svg viewBox="0 0 90 112" width="76" height="95">
+      <ellipse cx="45" cy="106" rx="24" ry="4" fill="#153e2d" opacity=".15"/>
+      <g stroke="#80513a" strokeWidth="3" strokeLinecap="round"><path d="M24 71 8 57 5 47M8 57 17 53"/><path d="M66 71 82 57 85 47M82 57 73 53"/></g>
+      <circle cx="45" cy="83" r="24" fill="#f8fafc" stroke="#a8cbd5" strokeWidth="1.5"/>
+      <circle cx="45" cy="47" r="19" fill="#fff" stroke="#a8cbd5" strokeWidth="1.5"/>
+      <path d="M22 30h46v7H22zM30 9h30v23H30z" fill="#142d46"/><path d="M30 23h30v7H30z" fill="#b91c1c"/>
+      <path d="M26 62q19 8 38 0v9q-19 8-38 0zM51 70h10v23H51z" fill="#b91c1c"/>
+      <g fill="#142d46"><circle cx="38" cy="45" r="2.6"/><circle cx="52" cy="45" r="2.6"/><circle cx="45" cy="82" r="2.5"/><circle cx="45" cy="94" r="2.5"/></g>
+      <path d="m45 49 14 4-14 3z" fill="#ea8b37"/><path d="M37 56q8 8 16 0" fill="none" stroke="#142d46" strokeWidth="1.5" strokeLinecap="round"/>
     </svg>
   </div>;
 }
