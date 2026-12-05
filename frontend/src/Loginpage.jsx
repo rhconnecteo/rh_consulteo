@@ -398,6 +398,24 @@ const CSS = `
 /* ---------- Page de connexion ---------- */
 export default function LoginPage({ onLogin, error }) {
   const christmas = new Intl.DateTimeFormat("en-US", {month:"numeric", timeZone:"Indian/Antananarivo"}).format(new Date()) === "12";
+  const [registerOpen, setRegisterOpen] = useState(false);
+  const [registration, setRegistration] = useState({username:"",employee_number:"",first_name:"",last_name:"",password:"",confirm:""});
+  const [registrationMessage,setRegistrationMessage] = useState("");
+  const [registerBusy,setRegisterBusy] = useState(false);
+  const register = async e => {
+    e.preventDefault();
+    if(registration.password!==registration.confirm){setRegistrationMessage("Les mots de passe ne correspondent pas.");return;}
+    setRegisterBusy(true);
+    try {
+      const {confirm,...payload}=registration;
+      const response=await fetch("/auth/register",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(payload)});
+      const data=await response.json();
+      if(!response.ok)throw new Error(typeof data.detail==="string"?data.detail:"Vérifiez les champs saisis.");
+      setRegistrationMessage(data.message);
+      setRegistration({username:"",employee_number:"",first_name:"",last_name:"",password:"",confirm:""});
+      setRegisterOpen(false);
+    }catch(error){setRegistrationMessage(error.message)}finally{setRegisterBusy(false)}
+  };
   const [credentials, setCredentials] = useState({ username: "", password: "" });
   const [showPassword, setShowPassword] = useState(false);
   const [capsOn, setCapsOn] = useState(false);
@@ -566,7 +584,7 @@ export default function LoginPage({ onLogin, error }) {
 
         <div className="lg-card">
           {christmas && <div className="lg-xmas-greeting"><span aria-hidden="true"><ChristmasFlake/></span> Joyeuses fêtes de fin d’année <span aria-hidden="true"><ChristmasFlake/></span></div>}
-          <form className="lg-form" onSubmit={submit}>
+          {!registerOpen && <form className="lg-form" onSubmit={submit}>
             <div>
               <div className="lg-pills">
                 {/* <span className="lg-pill"><ShieldIcon /> Espace sécurisé</span> */}
@@ -636,7 +654,9 @@ export default function LoginPage({ onLogin, error }) {
               {/* Accès réservé au personnel autorisé.<br /> */}
               Un souci de connexion ? <strong>Contactez le RH.</strong>
             </p>
-          </form>
+          </form>}
+          {registerOpen && <form className="lg-form" onSubmit={register} style={{display:"grid",gap:8}}>{[["employee_number","Matricule"],["first_name","Prénom"],["last_name","Nom"],["username","Identifiant"],["password","Mot de passe"],["confirm","Confirmer le mot de passe"]].map(([key,label])=><label key={key}>{label}<input style={{width:"100%",boxSizing:"border-box",padding:8,borderRadius:8,border:"1px solid #b5ceca"}} required minLength={["password","confirm"].includes(key)?12:key==="username"?2:1} maxLength={["password","confirm"].includes(key)?256:key==="employee_number"?50:key==="username"?80:100} type={["password","confirm"].includes(key)?"password":"text"} value={registration[key]} onChange={e=>setRegistration({...registration,[key]:e.target.value})}/></label>)}<button type="submit" disabled={registerBusy}>Envoyer la demande</button></form>}
+          <button type="button" style={{background:"transparent",border:0,color:"#08766f",fontWeight:700,cursor:"pointer",padding:8}} onClick={()=>{setRegisterOpen(!registerOpen);setRegistrationMessage("");setRegistration({...registration,password:"",confirm:""})}}>{registerOpen?"Retour à la connexion":"Créer un compte"}</button>{registrationMessage && <p role="status" style={{color:"#164e48",fontSize:12}}>{registrationMessage}</p>
         </div>
       </section>
     </main>
