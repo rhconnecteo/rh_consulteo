@@ -1,5 +1,7 @@
 import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import "../App.css";
+import DailyDashboard, { uniquePeople, durationTotal } from "./DailyDashboard.jsx";
+const dashboardDate = r => dayKey(effective(r));
 import CONSULTATION_STYLES from "./Consultation.css?inline";
 import ConfirmDialog from "../shared/ConfirmDialog.jsx";
 import Icon from "../shared/Icon.jsx";
@@ -992,9 +994,12 @@ export default function Consultation({ token, role, username, onLogout }) {
             <DashboardMetric label="En attente de retour" value={dashboardMetrics.waitingReturn} color="#9B285A" onClick={() => selectDashboardList("notReturned")} selected={dashboardList === "notReturned"} />
             <DashboardMetric label="RDV déjà retournés" value={dashboardMetrics.returned} color="#078A86" onClick={() => selectDashboardList("returned")} selected={dashboardList === "returned"} />
             <DashboardMetric label="Consultation" value={dashboardMetrics.consultation} color="#0F6B73" />
-            <DashboardMetric label="Repos médical" value={dashboardMetrics.RM} color="#7652A5" />
-            <DashboardMetric label="Assistante maternelle/paternelle" value={dashboardMetrics.M} color="#C26A18" />
+            <DashboardMetric label="Collaborateurs en RM" value={uniquePeople(dashboardRdvs,"RM")} color="#7652A5" />
+            <DashboardMetric label="Collaborateurs en assistance" value={uniquePeople(dashboardRdvs,"M")} color="#C26A18" />
+            <DashboardMetric label="Jours de repos médical" value={durationTotal(dashboardRdvs,"RM").toLocaleString("fr-FR")} color="#7652A5" />
+            <DashboardMetric label="Jours d’assistance" value={durationTotal(dashboardRdvs,"M").toLocaleString("fr-FR")} color="#0F6B73" />
           </div>
+          <DailyDashboard rows={dashboardRdvs} getDate={dashboardDate} from={dashboardFrom} to={dashboardTo} onOpen={id=>setModal({type:"detail",id})} />
           <section style={S.dashboardListPanel} aria-label="Liste des rendez-vous de la période">
             <div style={S.dashboardListHeading}>
               <h3 style={S.dashboardSectionTitle}>
@@ -1370,14 +1375,15 @@ function DashboardMetric({ label, value, color, onClick, selected = false }) {
   return onClick ? (
     <button
       type="button"
+      className="consult-metric"
       aria-pressed={selected}
       onClick={onClick}
-      style={{ ...S.dashboardMetric, ...S.dashboardMetricButton, borderTopColor: color, ...(selected ? S.dashboardMetricSelected : {}) }}
+      style={{ ...S.dashboardMetric, ...S.dashboardMetricButton, background: `linear-gradient(145deg,#fff,${color}24)`, ...(selected ? S.dashboardMetricSelected : {}) }}
     >
       {content}
     </button>
   ) : (
-    <article style={{ ...S.dashboardMetric, borderTopColor: color }}>{content}</article>
+    <article className="consult-metric" style={{ ...S.dashboardMetric, background: `linear-gradient(145deg,#fff,${color}24)` }}>{content}</article>
   );
 }
 function DashboardChart({ data, maxValue }) {
@@ -2115,8 +2121,8 @@ function DetailModal({ r, role, returnEditing: showReturnForm = false, onClose, 
               <input
                 style={S.input}
                 type="number"
-                min="1"
-                step="1"
+                min="0.5"
+                step="0.5"
                 required
                 value={returnOutcome.nombre_jour_absence}
                 onChange={(event) => setReturnOutcome({ ...returnOutcome, nombre_jour_absence: event.target.value })}
