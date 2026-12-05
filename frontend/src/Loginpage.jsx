@@ -748,6 +748,8 @@ function SnowmanCursor(){
     const root=ref.current, el=root.querySelector(".lg-snowman-cursor"), rig=el.querySelector(".sm-rig");
     const legs=[el.querySelector(".sm-leg-l"),el.querySelector(".sm-leg-r")], arms=[el.querySelector(".sm-arm-l"),el.querySelector(".sm-arm-r")];
     const marks=[...root.querySelectorAll(".sm-print")];
+    const face=el.querySelector(".sm-face"), eyes=el.querySelector(".sm-eyes"), nose=el.querySelector(".sm-nose"), head=el.querySelector(".sm-head");
+    let lookX=0,lookY=0;
     let x=50,y=70,tx=x,ty=y,raf=0,last=0,until=0,seen=false,over=false,phase=0,travel=0,slot=0,side=1,heading=0,blend=0;
     const footprints=Array(4).fill(null);
     const blocked=()=>over||Boolean(document.activeElement?.closest(".lg-field"));
@@ -771,6 +773,14 @@ function SnowmanCursor(){
       rig.setAttribute("transform","translate(0 "+(-bob)+") rotate("+(swing*3)+" 55 78)");
       legs.forEach((leg,i)=>{const q=i? -swing:swing;leg.setAttribute("transform","translate("+(q*3)+" "+(-Math.max(0,q)*7)+") rotate("+(q*23)+" "+(i?65:45)+" 104)");});
       arms.forEach((arm,i)=>arm.setAttribute("transform","rotate("+((i?1:-1)*swing*22+(t<until?(i? -18:18):0))+" "+(i?80:30)+" 72)"));
+      const gazeX=tx-x,gazeY=ty-(y-18),gazeLength=Math.max(35,Math.hypot(gazeX,gazeY));
+      const easing=1-Math.exp(-dt/95);
+      lookX+=(gazeX/gazeLength-lookX)*easing;
+      lookY+=(gazeY/gazeLength-lookY)*easing;
+      head.setAttribute("transform","rotate("+(lookX*7)+" 55 70)");
+      face.setAttribute("transform","translate("+(lookX*8)+" "+(lookY*5)+")");
+      eyes.setAttribute("transform","translate("+(lookX*2)+" "+(lookY*2)+")");
+      nose.setAttribute("d","M54 53 Q"+(54+lookX*7)+" "+(53+lookY*7)+" "+(54+lookX*19)+" "+(57+lookY*15)+" L54 61Z");
       el.dataset.happy=String(t<until);
       marks.forEach((mark,i)=>{const p=footprints[i];mark.style.opacity=p?String(Math.max(0,1-(t-p.born)/3200)*.65):"0";if(p)mark.style.transform="translate("+p.x+"px,"+p.y+"px) translate(-50%,-50%) rotate("+p.a+"deg)";});
       raf=requestAnimationFrame(frame);
@@ -795,12 +805,12 @@ function SnowmanCursor(){
         <g className="sm-arm-l" fill="none" strokeLinecap="round" strokeLinejoin="round"><path d="M31 73 16 84 9 73" stroke="#644536" strokeWidth="6"/><path d="M9 73 5 65M9 73 15 66" stroke="#644536" strokeWidth="3"/><path d="M30 72 16 82" stroke="#ad8260" strokeWidth="1.5"/></g>
         <g className="sm-arm-r" fill="none" strokeLinecap="round" strokeLinejoin="round"><path d="M79 73 94 84 101 73" stroke="#644536" strokeWidth="6"/><path d="M101 73 105 65M101 73 95 66" stroke="#644536" strokeWidth="3"/><path d="M80 72 94 82" stroke="#ad8260" strokeWidth="1.5"/></g>
         <ellipse cx="55" cy="96" rx="29" ry="29" fill="url(#smSnow)" stroke="#a9c6d1"/>
-        <ellipse cx="55" cy="53" rx="23" ry="24" fill="url(#smSnow)" stroke="#a9c6d1"/>
+        <g className="sm-head"><ellipse cx="55" cy="53" rx="23" ry="24" fill="url(#smSnow)" stroke="#a9c6d1"/>
         <ellipse cx="55" cy="32" rx="33" ry="6" fill="#14232e"/><path d="M35 31 37 9Q55 4 73 9L75 31Z" fill="url(#smHat)"/><ellipse cx="55" cy="9" rx="18" ry="4" fill="#394957"/><path d="M36 23Q55 28 74 23L75 31Q55 35 35 31Z" fill="url(#smRed)"/>
-        <path d="M33 69Q55 80 77 69L75 80Q55 90 35 80Z" fill="url(#smRed)"/><path d="M62 80Q69 94 65 109L77 111Q81 92 72 78Z" fill="url(#smRed)"/><path d="M66 108l-1 5m5-4v5m5-4v5" stroke="#8b1726" strokeWidth="2"/>
-        <g fill="#25313b"><circle cx="47" cy="49" r="3"/><circle cx="63" cy="49" r="3"/><circle cx="55" cy="94" r="3"/><circle cx="55" cy="108" r="3"/></g><g fill="#fff"><circle cx="46" cy="48" r=".9"/><circle cx="62" cy="48" r=".9"/></g>
-        <path d="M54 53Q61 52 72 57L54 61Z" fill="#e88b37" stroke="#bd6427" strokeWidth=".7"/><path d="M45 63Q55 71 65 63" fill="none" stroke="#34434d" strokeWidth="1.8" strokeLinecap="round"/>
-        <ellipse cx="39" cy="58" rx="4" ry="2" fill="#e9a6a6" opacity=".45"/><ellipse cx="70" cy="58" rx="4" ry="2" fill="#e9a6a6" opacity=".45"/>
+        </g><path d="M33 69Q55 80 77 69L75 80Q55 90 35 80Z" fill="url(#smRed)"/><path d="M62 80Q69 94 65 109L77 111Q81 92 72 78Z" fill="url(#smRed)"/><path d="M66 108l-1 5m5-4v5m5-4v5" stroke="#8b1726" strokeWidth="2"/>
+        <g fill="#25313b"><circle cx="55" cy="94" r="3"/><circle cx="55" cy="108" r="3"/></g><g className="sm-face"><g className="sm-eyes"><g fill="#25313b"><circle cx="47" cy="49" r="3"/><circle cx="63" cy="49" r="3"/></g><g fill="#fff"><circle cx="46" cy="48" r=".9"/><circle cx="62" cy="48" r=".9"/></g></g>
+        <path className="sm-nose" d="M54 53Q61 52 72 57L54 61Z" fill="#e88b37" stroke="#bd6427" strokeWidth=".7"/><path d="M45 63Q55 71 65 63" fill="none" stroke="#34434d" strokeWidth="1.8" strokeLinecap="round"/>
+        <ellipse cx="39" cy="58" rx="4" ry="2" fill="#e9a6a6" opacity=".45"/><ellipse cx="70" cy="58" rx="4" ry="2" fill="#e9a6a6" opacity=".45"/></g>
       </g>
     </svg></div>
   </div>;
