@@ -80,7 +80,7 @@ function Cord({ label, length, onPull, uid, inside = false }) {
         ))}
         <path d="M5 66h24" stroke={`url(#cf-s-${uid})`} strokeWidth="1.5" />
       </svg>
-      <span className="cf-label">{label}</span>
+      <span className="cf-label">{uid === "reg" ? <>Règlement intérieur<br />Connecteo</> : label}</span>
     </div>
   );
 }
@@ -456,4 +456,7 @@ const CF_CSS = `
   @keyframes cf-velvet-settle{0%,100%{transform:skewX(0)}50%{transform:skewX(.45deg) scaleX(1.015)}}
   @media(max-width:640px){.cf-card{width:94vw}.cf-overlay.is-open .cf-panel-left{translate:-96% 0}.cf-overlay.is-open .cf-panel-right{translate:96% 0}.cf-valance{height:32px}}
   @media(prefers-reduced-motion:reduce){.cf-overlay,.cf-assembly,.cf-panel,.cf-overlay.is-open .cf-assembly,.cf-overlay.is-open .cf-wind,.cf-overlay.is-open .cf-card{animation:none!important;transition:none!important}.cf-card{opacity:1}}
+
+  .cf-cords .cf-label{white-space:normal;overflow:visible;text-overflow:clip;flex-shrink:0}
+  .cf-cords .cf-cord:last-child .cf-label{width:max-content;max-width:none;font-size:10px;line-height:1.35;padding:5px 8px;text-align:center}
 `;
