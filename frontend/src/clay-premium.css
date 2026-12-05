@@ -56,3 +56,32 @@
 #root :is(.hosp-page,.admin-page,.cantine-page,.rdv-page,.lg-root) button {transition:box-shadow .16s ease,filter .16s ease;}
 #root :is(.hosp-page,.admin-page,.cantine-page,.rdv-page,.lg-root) button:active:not(:disabled) {filter:brightness(.96);}
 @media(prefers-reduced-motion:reduce){#root :is(.hosp-page,.admin-page,.cantine-page,.rdv-page,.lg-root) button{transition:none;}}
+
+/* Quiet notification rhythm: two seconds of motion, six seconds of rest. */
+@keyframes clay-bell-cycle {
+  0%, 25%, 100% {transform:rotate(0);}
+  3%, 9%, 15%, 21% {transform:rotate(15deg);}
+  6%, 12%, 18%, 24% {transform:rotate(-15deg);}
+}
+#root .rh-card.is-live,#root .rh-card.is-urgent.is-live {animation:none;outline:none;}
+#root .rh-card {background:linear-gradient(145deg,#fff,#e2f1ed);color:#193b46;border:1px solid #fff;box-shadow:var(--clay-raised);border-radius:19px;}
+#root .rh-card.is-urgent {background:linear-gradient(145deg,#fff,#fce9e4);}
+#root .rh-card::before,#root .rh-sparkle-field,#root .rh-sparkle {display:none;}
+#root .rh-card .rh-text {color:#254c55;}
+#root .rh-card .rh-label {color:#193b46;}
+#root .rh-card .rh-icon {background:var(--clay-action);color:#fff;border-radius:10px;box-shadow:var(--clay-small);}
+#root .rh-live,#root .rh-priority {background:#fce4d5;color:#98481e;border:0;box-shadow:none;gap:6px;}
+#root .rh-priority {background:#fbd9d6;color:#a5221a;}
+#root .rh-live>svg:first-child,#root .rh-priority>svg:first-child,#root .rhi-bell {width:18px;height:18px;flex:0 0 18px;color:inherit;transform-origin:50% 12%;animation:clay-bell-cycle 8s ease-in-out infinite;}
+#root .rhi-access-notice::before,#root .rhi-access-badge::before {display:none;}
+#root .lg-root .cb-card {background:linear-gradient(145deg,#fffdf8,#f5ead0);border:1px solid #fff;border-radius:19px;box-shadow:var(--clay-raised);}
+#root .lg-root .cb-cta {background:var(--clay-action);border:0;box-shadow:var(--clay-action-shadow);}
+#root .lg-root .cb-cta::after {display:none;}
+#root .lg-field input:focus-visible {outline:none;}
+#root .lg-field:focus-within {outline:2px solid #08766f;outline-offset:2px;}
+#root .lg-root .cf-cords {gap:16px;right:clamp(12px,2vw,28px);}
+#root .lg-root .cf-cords .cf-rope {max-height:30px;}
+#root .lg-root .cf-cords .cf-tassel {width:22px;height:45px;}
+#root .lg-root .cf-cords .cf-ring {width:17px;height:17px;border-width:3px;}
+#root .lg-root .cf-label {background:linear-gradient(145deg,#fff,#e2f1ed);border:1px solid #fff;border-radius:10px;padding:4px 9px;box-shadow:var(--clay-small);}
+@media(prefers-reduced-motion:reduce){#root .rh-live>svg:first-child,#root .rh-priority>svg:first-child,#root .rhi-bell{animation:none;}}
