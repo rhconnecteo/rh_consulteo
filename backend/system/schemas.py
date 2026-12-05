@@ -1,0 +1,128 @@
+from datetime import datetime, time
+from typing import Literal, Optional
+from pydantic import AnyHttpUrl, BaseModel, Field, field_validator, model_validator
+from time_utils import LOCAL_TIMEZONE
+
+
+class LoginRequest(BaseModel):
+    username: str
+    password: str
+
+
+class LoginResponse(BaseModel):
+    access_token: str
+    token_type: str
+    role: str
+    username: str
+    user_id: str
+
+
+class UserCreate(BaseModel):
+    username: str = Field(min_length=2, max_length=80)
+    password: str = Field(min_length=12, max_length=256)
+    employee_number: Optional[str] = Field(default=None, max_length=50)
+    first_name: Optional[str] = Field(default=None, max_length=100)
+    last_name: Optional[str] = Field(default=None, max_length=100)
+    email: Optional[str] = Field(default=None, max_length=255)
+    role_code: Literal["rh", "production", "support", "collaborateur"]
+
+    @field_validator("username")
+    @classmethod
+    def normalize_username(cls, value: str) -> str:
+        normalized = value.strip()
+        if len(normalized) < 2:
+            raise ValueError("Le nom d'utilisateur doit contenir au moins deux caractères.")
+        return normalized
+
+
+class RegistrationRequest(BaseModel):
+    username: str = Field(min_length=2, max_length=80)
+    password: str = Field(min_length=12, max_length=256)
+    employee_number: str = Field(min_length=1, max_length=50)
+    first_name: str = Field(min_length=1, max_length=100)
+    last_name: str = Field(min_length=1, max_length=100)
+
+    @field_validator("username", "employee_number", "first_name", "last_name")
+    @classmethod
+    def normalize_fields(cls, value: str) -> str:
+        value = value.strip()
+        if not value:
+            raise ValueError("Champ obligatoire.")
+        return value
+
+
+class UserUpdate(BaseModel):
+    username: Optional[str] = Field(default=None, min_length=2, max_length=80)
+    new_password: Optional[str] = Field(default=None, min_length=12, max_length=256)
+    employee_number: Optional[str] = Field(default=None, max_length=50)
+    first_name: Optional[str] = Field(default=None, max_length=100)
+    last_name: Optional[str] = Field(default=None, max_length=100)
+    email: Optional[str] = Field(default=None, max_length=255)
+    role_code: Optional[Literal["rh", "production", "support", "collaborateur"]] = None
+    is_active: Optional[bool] = None
+
+    @field_validator("username")
+    @classmethod
+    def normalize_username(cls, value: Optional[str]) -> Optional[str]:
+        if value is None:
+            return None
+        normalized = value.strip()
+        if len(normalized) < 2:
+            raise ValueError("Le nom d'utilisateur doit contenir au moins deux caractères.")
+        return normalized
+
+
+class UserOut(BaseModel):
+    user_id: int
+    username: str
+    employee_number: Optional[str]
+    first_name: Optional[str]
+    last_name: Optional[str]
+    email: Optional[str]
+    role_code: str
+    is_active: bool
+    last_login_at: Optional[datetime]
+    created_at: datetime
+
+
+class AuditLogOut(BaseModel):
+    appointment_matricule: Optional[str] = None
+    appointment_date: Optional[datetime] = None
+    audit_id: int
+    occurred_at: datetime
+    actor_user_id: Optional[int]
+    actor_username: Optional[str]
+    action: str
+    module: str
+    entity_type: Optional[str]
+    entity_id: Optional[str]
+    summary: str
+    before_data: Optional[dict]
+    after_data: Optional[dict]
+    source_ip: Optional[str]
+    user_agent: Optional[str]
+
+
+class RhInformationUpdate(BaseModel):
+    text: Optional[str] = Field(default=None, max_length=3000)
+    link: Optional[AnyHttpUrl] = None
+    urgent: bool = False
+
+    @field_validator("text")
+    @classmethod
+    def normalize_text(cls, value: Optional[str]) -> Optional[str]:
+        if value is None:
+            return None
+        return value.strip() or None
+
+    @model_validator(mode="after")
+    def check_urgent_requires_text(self):
+        if self.urgent and not self.text:
+            raise ValueError("Une information doit contenir du texte pour être marquée importante et urgente.")
+        return self
+
+
+class RhInformationOut(BaseModel):
+    text: Optional[str]
+    link: Optional[str]
+    urgent: bool
