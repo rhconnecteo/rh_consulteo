@@ -786,7 +786,7 @@ function SnowmanCursor(){
         pose.reach+=(weight-pose.reach)*smooth;
         const w=pose.reach;
         const ux=vx/Math.max(1,dist),uy=vy/Math.max(1,dist);
-        const stretch=Math.min(49,Math.max(18,dist-3));
+        const stretch=Math.min(49,Math.max(26,dist-3));
         const hx=sx+sign*22*(1-w)+ux*stretch*w;
         const hy=sy+(swing*sign*8+4)*(1-w)+uy*stretch*w;
         const ex=(sx+hx)/2-sign*uy*7*w+sign*4*(1-w);
@@ -797,8 +797,9 @@ function SnowmanCursor(){
         const limb="M"+sx+" "+sy+" Q"+ex+" "+ey+" "+hx+" "+hy;
         paths[0].setAttribute("d",limb);
         paths[2].setAttribute("d",limb);
-        const finger=(offset,len)=>{const a=angle+offset*(1-grip*.8);return "M"+hx+" "+hy+" q"+(Math.cos(a)*len*.65)+" "+(Math.sin(a)*len*.65)+" "+(Math.cos(a+offset*grip)*len)+" "+(Math.sin(a+offset*grip)*len);};
-        paths[1].setAttribute("d",finger(-.65,10)+finger(.1,12)+finger(.75,9));
+        paths[2].setAttribute("stroke-width","1.2");
+        const finger=(offset,len)=>{const a=angle+offset*(1-grip*.45);return "M"+hx+" "+hy+" q"+(Math.cos(a)*len*.65)+" "+(Math.sin(a)*len*.65)+" "+(Math.cos(a+offset*grip)*len)+" "+(Math.sin(a+offset*grip)*len);};
+        paths[1].setAttribute("d",finger(-.85,12)+finger(.1,14)+finger(.95,11));
       });
       const gazeX=tx-x,gazeY=ty-(y-18),gazeLength=Math.max(35,Math.hypot(gazeX,gazeY));
       const easing=1-Math.exp(-dt/95);
@@ -818,7 +819,7 @@ function SnowmanCursor(){
   return <div ref={ref} aria-hidden="true" style={{position:"fixed",inset:0,zIndex:60,pointerEvents:"none",visibility:"hidden"}}>
     {Array.from({length:4},(_,i)=><svg key={i} className="sm-print" viewBox="0 0 18 26" width="12" height="18" style={{position:"absolute",top:0,left:0,opacity:0}}><path d="M5 2Q9-1 13 3L16 11Q16 16 11 17L6 17Q2 16 2 11Z M5 20Q9 18 13 20L12 25H6Z" fill="#8caeb7" stroke="#f8fafc" strokeWidth=".8"/><path d="M4 7h10M4 11h10" stroke="#d9e9ed" strokeWidth="1"/></svg>)}
     <div className="lg-snowman-cursor"><div className="lg-snowman-message">Joyeuses fêtes !</div>
-    <svg viewBox="0 0 110 150" width="90" height="123">
+    <svg viewBox="0 0 110 150" width="90" height="123" style={{overflow:"visible"}}>
       <defs>
         <radialGradient id="smSnow" cx=".28" cy=".22" r=".8"><stop stopColor="#fff"/><stop offset=".55" stopColor="#f3f8fa"/><stop offset="1" stopColor="#a7c6d3"/></radialGradient>
         <linearGradient id="smHat"><stop stopColor="#101c29"/><stop offset=".45" stopColor="#455766"/><stop offset="1" stopColor="#101c29"/></linearGradient>
@@ -829,8 +830,6 @@ function SnowmanCursor(){
       <g className="sm-leg-l"><path d="M45 103 42 121 39 132" fill="none" stroke="#c2d7e0" strokeWidth="11" strokeLinecap="round"/><path d="M36 124q7-3 13 2l1 10H28q-4-8 8-12" fill="url(#smBoot)" stroke="#32251f"/><path d="M29 136h21" stroke="#101820" strokeWidth="3" strokeLinecap="round"/></g>
       <g className="sm-leg-r"><path d="M65 103 68 121 71 132" fill="none" stroke="#c2d7e0" strokeWidth="11" strokeLinecap="round"/><path d="M74 124q-7-3-13 2l-1 10h22q4-8-8-12" fill="url(#smBoot)" stroke="#32251f"/><path d="M60 136h21" stroke="#101820" strokeWidth="3" strokeLinecap="round"/></g>
       <g className="sm-rig">
-        <g className="sm-arm-l" fill="none" strokeLinecap="round" strokeLinejoin="round"><path d="M31 73 16 84 9 73" stroke="#644536" strokeWidth="6"/><path d="M9 73 5 65M9 73 15 66" stroke="#644536" strokeWidth="3"/><path d="M30 72 16 82" stroke="#ad8260" strokeWidth="1.5"/></g>
-        <g className="sm-arm-r" fill="none" strokeLinecap="round" strokeLinejoin="round"><path d="M79 73 94 84 101 73" stroke="#644536" strokeWidth="6"/><path d="M101 73 105 65M101 73 95 66" stroke="#644536" strokeWidth="3"/><path d="M80 72 94 82" stroke="#ad8260" strokeWidth="1.5"/></g>
         <ellipse cx="55" cy="96" rx="29" ry="29" fill="url(#smSnow)" stroke="#a9c6d1"/>
         <g className="sm-head"><ellipse cx="55" cy="53" rx="23" ry="24" fill="url(#smSnow)" stroke="#a9c6d1"/>
         <ellipse cx="55" cy="32" rx="33" ry="6" fill="#14232e"/><path d="M35 31 37 9Q55 4 73 9L75 31Z" fill="url(#smHat)"/><ellipse cx="55" cy="9" rx="18" ry="4" fill="#394957"/><path d="M36 23Q55 28 74 23L75 31Q55 35 35 31Z" fill="url(#smRed)"/>
@@ -838,6 +837,8 @@ function SnowmanCursor(){
         <g fill="#25313b"><circle cx="55" cy="94" r="3"/><circle cx="55" cy="108" r="3"/></g><g className="sm-face"><g className="sm-eyes"><g fill="#25313b"><circle cx="47" cy="49" r="3"/><circle cx="63" cy="49" r="3"/></g><g fill="#fff"><circle cx="46" cy="48" r=".9"/><circle cx="62" cy="48" r=".9"/></g></g>
         <path className="sm-nose" d="M54 53Q61 52 72 57L54 61Z" fill="#e88b37" stroke="#bd6427" strokeWidth=".7"/><path d="M45 63Q55 71 65 63" fill="none" stroke="#34434d" strokeWidth="1.8" strokeLinecap="round"/>
         <ellipse cx="39" cy="58" rx="4" ry="2" fill="#e9a6a6" opacity=".45"/><ellipse cx="70" cy="58" rx="4" ry="2" fill="#e9a6a6" opacity=".45"/></g>
+        <g className="sm-arm-l" fill="none" strokeLinecap="round" strokeLinejoin="round"><path d="M31 73 16 84 9 73" stroke="#644536" strokeWidth="6"/><path d="M9 73 5 65M9 73 15 66" stroke="#644536" strokeWidth="3"/><path d="M30 72 16 82" stroke="#ad8260" strokeWidth="1.5"/></g>
+        <g className="sm-arm-r" fill="none" strokeLinecap="round" strokeLinejoin="round"><path d="M79 73 94 84 101 73" stroke="#644536" strokeWidth="6"/><path d="M101 73 105 65M101 73 95 66" stroke="#644536" strokeWidth="3"/><path d="M80 72 94 82" stroke="#ad8260" strokeWidth="1.5"/></g>
       </g>
     </svg></div>
   </div>;
