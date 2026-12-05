@@ -7,7 +7,7 @@ const SERVICE_TABS = [
   ["cantine", "Cantine"],
 ];
 
-const MAX_PULL = 64;
+const MAX_PULL = 110;
 
 /* ---------- Cordon à tirer (bleu Tiffany + argent) ---------- */
 function Cord({ label, length, onPull, uid, inside = false }) {
