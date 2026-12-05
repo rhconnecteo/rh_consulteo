@@ -99,6 +99,28 @@ def _user_audit_data(user: AppUser, role_code: str) -> dict:
     }
 
 
+@router.post("/auth/register", status_code=201)
+def register(payload: schemas.RegistrationRequest, request: Request, db: Session = Depends(get_db)):
+    role = db.query(AppRole).filter(AppRole.code == "collaborateur").first()
+    if role is None:
+        raise HTTPException(503, "Inscription temporairement indisponible.")
+    user = AppUser(username=payload.username, password_hash=hash_password(payload.password),
+                   employee_number=payload.employee_number.upper(), first_name=payload.first_name,
+                   last_name=payload.last_name, role_id=role.role_id, is_active=False)
+    db.add(user)
+    try:
+        db.flush()
+        db.add(AuditLog(actor_user_id=user.user_id, actor_username=user.username,
+                        action="create", module="users", entity_type="app_user",
+                        entity_id=str(user.user_id), summary="Demande de création de compte à valider par RH",
+                        source_ip=_client_ip(request)))
+        db.commit()
+    except IntegrityError as error:
+        db.rollback()
+        raise HTTPException(409, "Impossible de créer ce compte. Contactez le RH.") from error
+    return {"message": "Demande enregistrée. Votre compte doit être activé par le RH."}
+
+
 @router.get("/admin/users", response_model=list[schemas.UserOut])
 def list_users(
     _: dict = Depends(require_role("rh")),
