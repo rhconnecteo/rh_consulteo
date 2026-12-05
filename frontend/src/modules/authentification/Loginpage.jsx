@@ -774,8 +774,8 @@ function SnowmanCursor(){
     const armPose=[{reach:0},{reach:0}];
     let x=50,y=70,tx=x,ty=y,raf=0,last=0,until=0,seen=false,over=false,phase=0,travel=0,slot=0,side=1,heading=0,blend=0;
     const footprints=Array(4).fill(null);
-    const blocked=()=>over||Boolean(document.activeElement?.closest(".lg-card"));
-    const move=e=>{seen=true;tx=e.clientX;ty=e.clientY;over=e.target instanceof Element&&Boolean(e.target.closest(".lg-card, .cf-cord-area, .cf-overlay, .lg-announcements, .lg-services"));};
+    const blocked=()=>over;
+    const move=e=>{seen=true;tx=e.clientX;ty=e.clientY;over=e.target instanceof Element&&Boolean(e.target.closest(".lg-card input, .lg-card textarea, .lg-card .lg-field"));};
     const click=e=>{if(!blocked()&&Math.hypot(e.clientX-x,e.clientY-y)<45)until=performance.now()+2800;};
     const frame=t=>{
       const dt=Math.min(40,t-last||16);last=t;
