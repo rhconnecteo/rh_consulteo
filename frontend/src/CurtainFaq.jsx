@@ -13,31 +13,31 @@ const MAX_PULL = 64;
 function Cord({ label, length, onPull, uid, inside = false }) {
   const [dy, setDy] = useState(0);
   const [dragging, setDragging] = useState(false);
-  const startY = useRef(0);
-  const timer = useRef(null);
-
-  useEffect(() => () => clearTimeout(timer.current), []);
-
+  const gesture = useRef(null);
+  const threshold = 65;
   const down = (e) => {
-    startY.current = e.clientY;
+    if (!e.isPrimary || e.button !== 0 || gesture.current) return;
+    e.preventDefault();
+    gesture.current = { id: e.pointerId, y: e.clientY };
     setDragging(true);
-    try { e.currentTarget.setPointerCapture(e.pointerId); } catch { /* ignore */ }
+    e.currentTarget.setPointerCapture(e.pointerId);
   };
   const move = (e) => {
-    if (!dragging) return;
-    setDy(Math.max(0, Math.min(MAX_PULL, e.clientY - startY.current)));
+    if (gesture.current?.id !== e.pointerId) return;
+    setDy(Math.max(0, Math.min(MAX_PULL, e.clientY - gesture.current.y)));
   };
   const release = (cancel, e) => {
-    if (!dragging) return;
+    const g = gesture.current;
+    if (!g || g.id !== e.pointerId) return;
+    gesture.current = null;
     setDragging(false);
     setDy(0);
-    if (!cancel && e.clientY - startY.current >= 25) timer.current = setTimeout(onPull, 40);
+    if (!cancel && e.clientY - g.y >= threshold) onPull();
   };
   const key = (e) => {
     if (e.key !== "Enter" && e.key !== " ") return;
     e.preventDefault();
-    setDy(40);
-    timer.current = setTimeout(() => { setDy(0); onPull(); }, 90);
+    if (!e.repeat) onPull();
   };
 
   return (
@@ -51,6 +51,7 @@ function Cord({ label, length, onPull, uid, inside = false }) {
       onPointerMove={move}
       onPointerUp={(e) => release(false, e)}
       onPointerCancel={(e) => release(true, e)}
+      onLostPointerCapture={(e) => release(true, e)}
       onKeyDown={key}
     >
       <span className="cf-ring" />
@@ -81,7 +82,7 @@ function Cord({ label, length, onPull, uid, inside = false }) {
         <path d="M5 66h24" stroke={`url(#cf-s-${uid})`} strokeWidth="1.5" />
       </svg>
       <span className="cf-label">{uid === "reg" ? <>Règlement intérieur<br />Connecteo</> : label}</span>
-      {!inside && <span className="cf-discovery" aria-hidden="true"><svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M12 5v14m-6-6 6 6 6-6"/></svg><span>Tirer vers le bas</span></span>}
+      {!inside && <span className={`cf-discovery${dy >= threshold ? " is-ready" : ""}`} aria-hidden="true"><svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M12 5v14m-6-6 6 6 6-6"/></svg><span>{dy >= threshold ? "Relâchez pour ouvrir" : dragging ? "Continuez à tirer" : "Tirez vers le bas"}</span></span>}
     </div>
   );
 }
@@ -467,4 +468,6 @@ const CF_CSS = `
   @keyframes cf-point{0%,100%{transform:translateY(2px)}50%{transform:translateY(-3px)}}
   @keyframes cf-label-glow{0%,100%{box-shadow:0 2px 8px #001b1940}50%{box-shadow:0 0 0 3px #f5d58b88,0 0 14px #ffe6a6}}
   @media(prefers-reduced-motion:reduce){.cf-discovery svg,.cf-cords .cf-label{animation:none!important}}
+
+  .cf-discovery.is-ready{background:#d5f5df;color:#155d38}.cf-cord.is-drag{cursor:grabbing}.cf-cord.is-drag .cf-discovery svg{animation:none}.cf-cord.is-drag .cf-label{animation:none}
 `;
