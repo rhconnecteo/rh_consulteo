@@ -35,3 +35,62 @@ textarea:focus-visible {
   outline: 3px solid rgba(15, 107, 115, .3);
   outline-offset: 2px;
 }
+
+
+/* Corporate RH — visual overrides only; existing workflows and layouts remain intact. */
+:root {
+  --corp-navy: #142d46;
+  --corp-primary: #0f766e;
+  --corp-accent: #14b8a6;
+  --corp-bg: #f4f7fa;
+  --corp-text: #24364b;
+  --corp-border: #dce4ec;
+  --corp-shadow: 0 2px 8px rgba(20,45,70,.06);
+  color: var(--corp-text);
+  background: var(--corp-bg);
+}
+#root .app-shell, #root .app-main { background: var(--corp-bg); }
+#root .app-sidebar { background: var(--corp-navy); box-shadow: none; border-right: 1px solid #243f59; }
+#root .app-sidebar-button, #root .app-sidebar-toggle, #root .app-sidebar-settings,
+#root .app-sidebar-sound, #root .app-sidebar-logout { border-radius: 8px; box-shadow: none; }
+#root .app-sidebar-button.is-active { background: var(--corp-primary); border-color: transparent; box-shadow: none; }
+#root .app-sidebar-button.is-active::before { background: #5eead4; }
+#root .app-sidebar-settings-menu { background: #203d57; border-radius: 10px; }
+#root .lg-root { --lg-display: "Segoe UI", system-ui, sans-serif; --lg-clay-raised: var(--corp-shadow); }
+#root .lg-left { background: var(--corp-bg); }
+#root .lg-headline { color: var(--corp-navy); letter-spacing: -.035em; }
+#root .lg-mark { background: linear-gradient(transparent 78%, #99e4db 78%); }
+#root .lg-service, #root .lg-guide, #root .lg-rh-information { background: white; border: 1px solid var(--corp-border); border-radius: 12px; box-shadow: var(--corp-shadow); }
+#root .lg-service[data-service="sante"][aria-selected="true"] { background: #edf9f7; border-color: var(--corp-primary); box-shadow: 0 0 0 1px var(--corp-primary); }
+#root .lg-service[data-service="cantine"][aria-selected="true"] { background: #fff8e8; border-color: #b7791f; box-shadow: 0 0 0 1px #b7791f; }
+#root .lg-guide:hover, #root .lg-service:hover { box-shadow: 0 4px 14px rgba(20,45,70,.12); }
+#root .lg-service-name, #root .lg-guide h3 { color: var(--corp-navy); }
+#root .cantine-page, #root .admin-page { background: var(--corp-bg); color: var(--corp-text); }
+#root .cantine-page { --c-primary: #0f766e; --c-primary-dark: #115e59; --c-surface: #fff; --c-surface-2: #edf4f7; }
+#root .cantine-header h1, #root .admin-header h1, #root .cantine-section-heading h2,
+#root .admin-panel h2 { color: var(--corp-navy); letter-spacing: -.025em; }
+#root .cantine-search, #root .cantine-employee-week, #root .cantine-addition,
+#root .cantine-roster, #root .cantine-week-nav, #root .admin-panel {
+  border: 1px solid var(--corp-border); border-radius: 12px;
+  background: #fff; box-shadow: var(--corp-shadow);
+}
+#root .admin-table th { background: #edf2f7; color: #334e68; }
+#root .admin-table tbody tr:hover { background: #f4f8fb; }
+#root .admin-table td { border-bottom-color: #e6edf3; }
+#root .admin-page input:not([type=checkbox]), #root .admin-page select,
+#root .cantine-search-row input, #root .cantine-addition input {
+  border-color: #c5d2df; border-radius: 7px;
+}
+#root .admin-page button { background: var(--corp-primary); }
+#root .admin-page button:hover:not(:disabled) { background: #115e59; }
+#root .rdv-role-badge { box-shadow: none; }
+#root .rdv-role-dot { animation: none; }
+#root :is(button,input,select,textarea,a):focus-visible {
+  outline: 3px solid #0f766e; outline-offset: 3px;
+}
+#root .app-sidebar :is(button,a):focus-visible { outline-color: #5eead4; }
+@media (prefers-reduced-motion: reduce) {
+  #root .app-sidebar *, #root .lg-root *, #root .rdv-role-dot {
+    animation-duration: .01ms !important; transition-duration: .01ms !important;
+  }
+}
