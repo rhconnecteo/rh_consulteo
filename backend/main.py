@@ -88,6 +88,7 @@ def _audit_summary(method: str, path_parts: list[str], actual_path: str) -> str:
 models.Base.metadata.create_all(bind=engine)
 cantine_models.Base.metadata.create_all(bind=engine)
 with engine.begin() as connection:
+    connection.execute(text("ALTER TABLE rh_absences ALTER COLUMN date_fin_prevue DROP NOT NULL"))
     connection.execute(text(
         "ALTER TABLE rh_information ADD COLUMN IF NOT EXISTS urgent BOOLEAN NOT NULL DEFAULT FALSE"
     ))
