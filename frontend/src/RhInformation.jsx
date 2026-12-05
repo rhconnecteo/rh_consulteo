@@ -25,13 +25,6 @@ function BellIcon() {
   );
 }
 
-function SparkleIcon() {
-  return (
-    <svg className="rh-sparkle" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
-      <path d="m12 1 2.2 7.3L21.5 11l-7.3 2.2L12 20.5l-2.2-7.3L2.5 11l7.3-2.7L12 1Zm7 14 .9 2.6 2.6.9-2.6.9L19 22l-.9-2.6-2.6-.9 2.6-.9L19 15Z" />
-    </svg>
-  );
-}
 
 export default function RhInformation({ text, link, urgent = false, error }) {
   const hasText = !!text;
@@ -44,18 +37,14 @@ export default function RhInformation({ text, link, urgent = false, error }) {
       aria-live={urgent ? "assertive" : "polite"}
       role={urgent ? "alert" : undefined}
     >
-      {hasText && (
-        <span className="rh-sparkle-field" aria-hidden="true">
-          {Array.from({ length: 12 }, (_, index) => <i key={index} />)}
-        </span>
-      )}
+      
       <header className="rh-head">
         <span className="rh-icon"><MegaphoneIcon /></span>
         <span className="rh-label">INFORMATION RH</span>
         {urgent ? (
-          <span className="rh-priority"><BellIcon /><AlertIcon /><SparkleIcon /> URGENT</span>
+          <span className="rh-priority"><BellIcon /><AlertIcon /> URGENT</span>
         ) : hasText ? (
-          <span className="rh-live"><BellIcon /><SparkleIcon /> À lire</span>
+          <span className="rh-live"><BellIcon /> À lire</span>
         ) : null}
       </header>
       <p className="rh-text">
