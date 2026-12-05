@@ -106,6 +106,8 @@ const APP_SHELL_CSS = `
   }
   @media (max-height:760px) and (min-width:901px) { .app-sidebar { position:sticky; top:0; align-self:flex-start; height:100vh; } }
   @media (prefers-reduced-motion:reduce) { .app-sidebar,.app-sidebar-brand img,.app-sidebar-label { transition:none; } }
+
+  .app-sidebar .app-sidebar-settings-menu,.app-sidebar.is-collapsed .app-sidebar-settings-menu{left:calc(100% + 12px);right:auto;bottom:0;width:260px;max-width:calc(100vw - 90px);max-height:75vh;overflow:auto;padding:14px;background:#f0f7f6;color:#173b46;border:1px solid white;box-shadow:8px 12px 28px #15374740;z-index:1000}.app-sidebar .app-sidebar-settings-menu .app-sidebar-label{display:inline!important;color:inherit}.app-sidebar .app-sidebar-settings-menu .app-sidebar-sound{color:#173b46;background:#e1efed;border-color:#d0e3df;justify-content:flex-start}.app-sidebar .app-sidebar-settings-menu .app-sidebar-icon{color:#08766f}.settings-heading{font-size:17px;padding:4px}.settings-audio{display:grid;gap:10px;padding:10px;border-radius:12px;background:#e1efed}.settings-audio label{display:grid;gap:5px;font-size:12px}.settings-audio select{padding:8px;border:1px solid #b5ceca;border-radius:8px;background:#f8fcfb;color:#173b46}.settings-audio input{width:100%;accent-color:#08766f}.app-sidebar .app-sidebar-settings-menu .app-sidebar-logout{color:#a43a3a;background:#fae9e8}@media(max-width:600px){.app-sidebar .app-sidebar-settings-menu,.app-sidebar.is-collapsed .app-sidebar-settings-menu{position:fixed;left:auto;right:12px;bottom:12px;top:auto;width:260px;max-width:calc(100vw - 24px)}}
 `;
 
 export default function App() {
@@ -332,6 +334,7 @@ function AppSidebar({ role, activeModule, onChange, onWarmCantine, onLogout, onO
         </button>
         {settingsOpen && (
           <div className="app-sidebar-settings-menu" id="app-sidebar-settings-menu" role="group" aria-label="Paramètres de session">
+            <strong className="settings-heading">Paramètres</strong>
             {role === "rh" && (
               <>
                 <button
@@ -374,7 +377,7 @@ function AppSidebar({ role, activeModule, onChange, onWarmCantine, onLogout, onO
               <span className="app-sidebar-icon"><Icon name={soundEnabled ? "bell" : "bellOff"} /></span>
               <span className="app-sidebar-label">{soundEnabled ? "Désactiver le son" : "Activer le son"}</span>
             </button>
-            <div style={{padding:"8px",display:"grid",gap:"6px",color:"#fff"}}><label>Son<select aria-label="Son de notification" value={sound} onChange={e=>chooseSound(e.target.value)}>{Object.entries(SOUND_CHOICES).map(([key,[label]])=><option key={key} value={key}>{label}</option>)}</select></label><label>Volume<input type="range" min="0" max="1" step=".1" value={volume} onChange={e=>changeVolume(Number(e.target.value))}/></label><button className="app-sidebar-sound" onClick={()=>void preview()}>Tester le son</button></div>
+            <div className="settings-audio"><label>Son<select aria-label="Son de notification" value={sound} onChange={e=>chooseSound(e.target.value)}>{Object.entries(SOUND_CHOICES).map(([key,[label]])=><option key={key} value={key}>{label}</option>)}</select></label><label>Volume · {Math.round(volume*100)}%<input type="range" min="0" max="1" step=".1" value={volume} onChange={e=>changeVolume(Number(e.target.value))}/></label><button className="app-sidebar-sound" onClick={()=>void preview()}>Tester le son</button></div>
             {soundError && (
               <span className="app-sidebar-sound-error" role="status" title={soundError}>
                 <Icon name="warning" size={16} /> {soundError}
