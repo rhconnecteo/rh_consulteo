@@ -526,7 +526,7 @@ export default function Consultation({ token, role, username, onLogout }) {
     const confirmed = dashboardRdvs.filter((r) => r.validation_rh);
     const resultCounts = { consultation: 0, RM: 0, M: 0 };
     dashboardRdvs.forEach((r) => {
-      if (!r.validation_rh || !r.validation_date) return;
+      if (!r.validation_rh) return;
       if (r.resultat === "consultation") resultCounts.consultation += 1;
       else if (r.resultat === "RM") resultCounts.RM += 1;
       else if (r.resultat === "M") resultCounts.M += 1;
@@ -541,20 +541,6 @@ export default function Consultation({ token, role, username, onLogout }) {
       ...resultCounts,
     };
   }, [dashboardRdvs, dashboardNotReturned, dashboardCutoff, dashboardReturned]);
-  const dashboardPeople = useMemo(() => {
-    const people = { consultation: new Map(), RM: new Map(), M: new Map(), notReturned: dashboardNotReturned };
-    dashboardRdvs.forEach((r) => {
-      if (!r.validation_rh || !r.validation_date) return;
-      const key = String(r.matricule);
-      const appointment = effective(r);
-      if (["consultation", "RM", "M"].includes(r.resultat)) {
-        const group = r.resultat === "consultation" ? "consultation" : r.resultat;
-        const previous = people[group].get(key);
-        if (!previous || effective(previous) < appointment) people[group].set(key, r);
-      }
-    });
-    return people;
-  }, [dashboardRdvs, dashboardNotReturned]);
   const dashboardListItems = useMemo(() => {
     if (dashboardList === "confirmed") {
       return dashboardRdvs.filter((r) => r.validation_rh);
@@ -585,28 +571,6 @@ export default function Consultation({ token, role, username, onLogout }) {
     setDashboardList(list);
     setDashboardPage(0);
   };
-  const chartByDay = useMemo(() => {
-    const days = new Map();
-    dashboardRdvs.forEach((r) => {
-      const appointment = effective(r);
-      const date = dayKey(appointment);
-      if (!days.has(date)) {
-        days.set(date, { appointments: 0, consultation: 0, RM: 0, M: 0 });
-      }
-      const totals = days.get(date);
-      totals.appointments += 1;
-      if (!r.validation_rh || !r.validation_date) return;
-      if (!["consultation", "RM", "M"].includes(r.resultat)) return;
-      totals[r.resultat === "consultation" ? "consultation" : r.resultat] += 1;
-    });
-    return [...days.entries()].sort(([a], [b]) => a.localeCompare(b));
-  }, [dashboardRdvs]);
-  const chartMax = Math.max(1, ...chartByDay.flatMap(([, totals]) => [
-    totals.appointments,
-    totals.consultation,
-    totals.RM,
-    totals.M,
-  ]));
   const dashboardPresenceScoped = view === "dashboard"
     && Boolean(dashboardFrom || dashboardTo)
     && !dashboardRangeInvalid;
@@ -986,14 +950,14 @@ export default function Consultation({ token, role, username, onLogout }) {
             </div>
           </div>
           {dashboardRangeInvalid && <div style={S.error} role="alert">La date de début doit être antérieure ou égale à la date de fin.</div>}
-          <div style={S.dashboardMetrics}>
+          <div className="consult-metrics-grid" style={S.dashboardMetrics}>
             <DashboardMetric label="Rendez-vous" value={dashboardMetrics.appointments} color="#1457A6" onClick={() => selectDashboardList("all")} selected={dashboardList === "all"} />
             <DashboardMetric label="Confirmés par RH" value={dashboardMetrics.confirmed} color="#0E6B3D" onClick={() => selectDashboardList("confirmed")} selected={dashboardList === "confirmed"} />
             <DashboardMetric label="En attente RH" value={dashboardMetrics.pending} color="#9A6200" onClick={() => selectDashboardList("pending")} selected={dashboardList === "pending"} />
             <DashboardMetric label="Personnes à Ostie" value={dashboardMetrics.notReturned} color="#C62828" onClick={() => selectDashboardList("notReturned")} selected={dashboardList === "notReturned"} />
             <DashboardMetric label="En attente de retour" value={dashboardMetrics.waitingReturn} color="#9B285A" onClick={() => selectDashboardList("notReturned")} selected={dashboardList === "notReturned"} />
             <DashboardMetric label="RDV déjà retournés" value={dashboardMetrics.returned} color="#078A86" onClick={() => selectDashboardList("returned")} selected={dashboardList === "returned"} />
-            <DashboardMetric label="Consultation" value={dashboardMetrics.consultation} color="#0F6B73" />
+            <DashboardMetric label="Consultations (RDV)" value={dashboardMetrics.consultation} color="#0F6B73" />
             <DashboardMetric label="Collaborateurs en RM" value={uniquePeople(dashboardRdvs,"RM")} color="#7652A5" />
             <DashboardMetric label="Collaborateurs en assistance" value={uniquePeople(dashboardRdvs,"M")} color="#C26A18" />
             <DashboardMetric label="Jours de repos médical" value={durationTotal(dashboardRdvs,"RM").toLocaleString("fr-FR")} color="#7652A5" />
@@ -1038,13 +1002,15 @@ export default function Consultation({ token, role, username, onLogout }) {
             {dashboardListItems.length ? (
               <div className="rdv-dashboard-table-wrap">
                 <table className="rdv-dashboard-table" style={S.table}>
-                  <thead><tr>{["Matricule", "Date et heure", "Motif", "Statut"].map((heading) => <th key={heading} style={S.th}>{heading}</th>)}</tr></thead>
+                  <thead><tr>{["Matricule", "Date et heure", "Motif", "Résultat", "Jours d’absence", "Statut"].map((heading) => <th key={heading} style={S.th}>{heading}</th>)}</tr></thead>
                   <tbody>
                     {dashboardPageItems.map((r) => (
                       <tr key={r.id} style={{ cursor: "pointer" }} onClick={() => setModal({ type: "detail", id: r.id })}>
                         <td style={S.td}><b>{r.matricule}</b></td>
                         <td style={S.td}>{fmt(effective(r))}</td>
                         <td style={S.td}>{(r.raison || "—").split(" : Planning J :", 1)[0]}</td>
+                        <td style={S.td}>{r.resultat ? resultLabel(r.resultat) : "—"}</td>
+                        <td style={S.td}>{["RM","M"].includes(r.resultat) && r.nombre_jour_absence != null ? Number(r.nombre_jour_absence).toLocaleString("fr-FR") : "—"}</td>
                         <td style={S.td}><Badge s={displayStatusOf(r)} /></td>
                       </tr>
                     ))}
@@ -1053,21 +1019,6 @@ export default function Consultation({ token, role, username, onLogout }) {
               </div>
             ) : <p style={S.empty}>Aucun rendez-vous dans cette liste pour la période sélectionnée.</p>}
           </section>
-          <div className="rdv-dashboard-body" style={S.dashboardBody}>
-            <section className="rdv-dashboard-chart" style={S.chartPanel} aria-label="Courbe d'évolution des rendez-vous et résultats">
-              <h3 style={S.dashboardSectionTitle}>Évolution des rendez-vous et des résultats</h3>
-              {chartByDay.length
-                ? <DashboardChart data={chartByDay} maxValue={chartMax} />
-                : <p style={S.empty}>Aucun rendez-vous pour la période sélectionnée.</p>}
-            </section>
-            <aside className="rdv-dashboard-aside" style={S.peopleAside} aria-label="Personnes concernées par les résultats et retours">
-              <h3 style={S.dashboardSectionTitle}>Personnes concernées</h3>
-              <PeopleGroup title="En consultation" people={dashboardPeople.consultation} color="#D6A400" background="#FFF7D6" />
-              <PeopleGroup title="En repos médical" people={dashboardPeople.RM} color="#7652A5" background="#F0E9FA" showAbsenceDays />
-              <PeopleGroup title="En assistance maternelle/paternelle" people={dashboardPeople.M} color="#8A542A" background="#F5EADF" showAbsenceDays />
-              <PeopleGroup title="Pas encore retournées sur la période" people={dashboardPeople.notReturned} color="#C62828" background="#FBE1DE" />
-            </aside>
-          </div>
         </section>
       )}
 
@@ -1384,94 +1335,6 @@ function DashboardMetric({ label, value, color, onClick, selected = false }) {
     </button>
   ) : (
     <article className="consult-metric" style={{ ...S.dashboardMetric, background: `linear-gradient(145deg,#fff,${color}24)` }}>{content}</article>
-  );
-}
-function DashboardChart({ data, maxValue }) {
-  const width = 920;
-  const height = 360;
-  const margin = { top: 24, right: 24, bottom: 58, left: 64 };
-  const plotWidth = width - margin.left - margin.right;
-  const plotHeight = height - margin.top - margin.bottom;
-  const x = (index) => margin.left + (data.length === 1 ? plotWidth / 2 : (index / (data.length - 1)) * plotWidth);
-  const y = (value) => margin.top + plotHeight - (value / maxValue) * plotHeight;
-  const series = [
-    { key: "appointments", label: "Nombre de RDV", color: "#0F6B73" },
-    { key: "consultation", label: "Consultation", color: "#D6A400" },
-    { key: "RM", label: "Repos médical", color: "#7652A5" },
-    { key: "M", label: "Assistante maternelle/paternelle", color: "#8A542A" },
-  ];
-  const labelIndexes = [...new Set(Array.from({ length: Math.min(data.length, 7) }, (_, index) => (
-    Math.round(index * (data.length - 1) / (Math.min(data.length, 7) - 1 || 1))
-  )))];
-  const ticks = 4;
-  return (
-    <div>
-      <div style={S.chartLegend}>
-        {series.map((item) => (
-          <span key={item.key} style={S.chartLegendItem}>
-            <span style={{ ...S.chartLegendSwatch, background: item.color }} />
-            {item.label}
-          </span>
-        ))}
-      </div>
-      <svg viewBox={`0 0 ${width} ${height}`} style={S.chartSvg} role="img" aria-label="Évolution du nombre de rendez-vous, consultations, repos médicaux et assistances maternelles ou paternelles selon la date">
-        {Array.from({ length: ticks + 1 }, (_, index) => {
-          const fraction = index / ticks;
-          const gridY = margin.top + plotHeight * fraction;
-          const tickValue = Math.round(maxValue * (1 - fraction));
-          return (
-            <g key={`grid-${index}`}>
-              <line x1={margin.left} x2={width - margin.right} y1={gridY} y2={gridY} stroke="#E4EBE8" />
-              <text x={margin.left - 10} y={gridY + 4} textAnchor="end" fill="#5B6F6C" fontSize="11">{tickValue}</text>
-            </g>
-          );
-        })}
-        <line x1={margin.left} x2={margin.left} y1={margin.top} y2={margin.top + plotHeight} stroke="#9AA9A5" />
-        <line x1={margin.left} x2={width - margin.right} y1={margin.top + plotHeight} y2={margin.top + plotHeight} stroke="#9AA9A5" />
-        <text x="18" y={margin.top + plotHeight / 2} transform={`rotate(-90 18 ${margin.top + plotHeight / 2})`} textAnchor="middle" fill="#14343B" fontSize="11">Nombre de RDV</text>
-        {series.map((item) => {
-          const points = data.map(([, values], index) => `${x(index)},${y(values[item.key])}`).join(" ");
-          return (
-            <g key={item.key}>
-              <polyline points={points} fill="none" stroke={item.color} strokeWidth="2.5" strokeLinejoin="round" strokeLinecap="round" />
-              {data.map(([date, values], index) => (
-                <circle key={`${item.key}-${date}`} cx={x(index)} cy={y(values[item.key])} r="3.5" fill="#fff" stroke={item.color} strokeWidth="2">
-                  <title>{`${new Date(`${date}T00:00`).toLocaleDateString("fr-FR")}: ${item.label} — ${values[item.key]}`}</title>
-                </circle>
-              ))}
-            </g>
-          );
-        })}
-        {labelIndexes.map((index) => {
-          const [date] = data[index];
-          return (
-            <text key={date} x={x(index)} y={margin.top + plotHeight + 22} textAnchor="middle" fill="#5B6F6C" fontSize="10">
-              {new Date(`${date}T00:00`).toLocaleDateString("fr-FR", { day: "2-digit", month: "2-digit" })}
-            </text>
-          );
-        })}
-        <text x={margin.left + plotWidth / 2} y={height - 8} textAnchor="middle" fill="#14343B" fontSize="11">Date du rendez-vous</text>
-      </svg>
-    </div>
-  );
-}
-function PeopleGroup({ title, people, color, background, showAbsenceDays = false }) {
-  const entries = [...people.values()].sort((a, b) => String(a.matricule).localeCompare(String(b.matricule)));
-  return (
-    <section style={{ ...S.peopleGroup, borderLeftColor: color, background }}>
-      <h4 style={{ ...S.peopleGroupTitle, color }}>{title} ({entries.length})</h4>
-      {entries.length
-        ? <ul style={S.peopleList}>{entries.map((rdv) => (
-          <li key={`${title}-${rdv.id}`} style={S.peopleItem}>
-            <b>
-              {rdv.matricule}
-              {showAbsenceDays && <span style={{ color: "#C62828" }}> ({rdv.nombre_jour_absence ?? "?"} jours)</span>}
-            </b>
-            <span>{new Date(`${dayKey(effective(rdv))}T00:00`).toLocaleDateString("fr-FR", { day: "2-digit", month: "2-digit" })}</span>
-          </li>
-        ))}</ul>
-        : <p style={S.peopleEmpty}>Aucune personne</p>}
-    </section>
   );
 }
 function Badge({ s }) {
