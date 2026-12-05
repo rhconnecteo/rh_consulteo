@@ -38,7 +38,7 @@ def swagger_docs(_: dict = Depends(docs_user)):
 
 
 @router.get("/openapi.json", include_in_schema=False)
-def openapi_schema(request: Request):
+def openapi_schema(request: Request, _: dict = Depends(docs_user)):
     return request.app.openapi()
 
 
