@@ -8,6 +8,7 @@ import {
   useNotificationSoundControl,
 } from "./shared/useNotificationSound.jsx";
 
+const Hospitalisation = lazy(() => import('./Hospitalisation.jsx'));
 const CantinePage = lazy(() => import("./cantine/CantinePage.jsx"));
 const AdminPage = lazy(() => import("./AdminPage.jsx"));
 const Consultation = lazy(() => import("./consultation/Consultation.jsx").then((module) => ({
@@ -19,7 +20,7 @@ const SESSION_EXPIRED = "Votre session a expiré. Veuillez vous reconnecter.";
 const MODULES = [
   { id: "consultation", label: "Consultation", icon: "hospital" },
   { id: "cantine", label: "Cantine", icon: "cantine" },
-  { id: "hospitalisation", label: "Hospitalisation", icon: "hospital", roles: ["rh"], placeholder: true },
+  { id: "hospitalisation", label: "Hospitalisation", icon: "hospital", roles: ["rh"] },
   { id: "arret-maladie", label: "Arrêt maladie", icon: "medical", roles: ["rh"], placeholder: true },
   { id: "conge-maternite", label: "Congé de maternité", icon: "maternity", roles: ["rh"], placeholder: true },
 ];
@@ -180,7 +181,9 @@ export default function App() {
   if (!token) return <LoginPage onLogin={login} error={error} />;
 
   const activeItem = getVisibleModules(role).find((item) => item.id === activeModule);
-  const content = activeModule === "cantine"
+  const content = activeModule === "hospitalisation" && role === "rh"
+    ? <Hospitalisation token={token} onLogout={logout} />
+    : activeModule === "cantine"
     ? <CantinePage token={token} role={role} onLogout={() => logout(SESSION_EXPIRED)} />
     : activeModule === "administration"
       ? <AdminPage token={token} onLogout={() => logout(SESSION_EXPIRED)} />
