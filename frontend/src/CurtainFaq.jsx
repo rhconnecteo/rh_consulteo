@@ -7,37 +7,37 @@ const SERVICE_TABS = [
   ["cantine", "Cantine"],
 ];
 
-const MAX_PULL = 64;
+const MAX_PULL = 110;
 
 /* ---------- Cordon à tirer (bleu Tiffany + argent) ---------- */
 function Cord({ label, length, onPull, uid, inside = false }) {
   const [dy, setDy] = useState(0);
   const [dragging, setDragging] = useState(false);
-  const startY = useRef(0);
-  const timer = useRef(null);
-
-  useEffect(() => () => clearTimeout(timer.current), []);
-
+  const gesture = useRef(null);
+  const threshold = 65;
   const down = (e) => {
-    startY.current = e.clientY;
+    if (!e.isPrimary || e.button !== 0 || gesture.current) return;
+    e.preventDefault();
+    gesture.current = { id: e.pointerId, y: e.clientY };
     setDragging(true);
-    try { e.currentTarget.setPointerCapture(e.pointerId); } catch { /* ignore */ }
+    e.currentTarget.setPointerCapture(e.pointerId);
   };
   const move = (e) => {
-    if (!dragging) return;
-    setDy(Math.max(0, Math.min(MAX_PULL, e.clientY - startY.current)));
+    if (gesture.current?.id !== e.pointerId) return;
+    setDy(Math.max(0, Math.min(MAX_PULL, e.clientY - gesture.current.y)));
   };
-  const release = (cancel) => {
-    if (!dragging) return;
+  const release = (cancel, e) => {
+    const g = gesture.current;
+    if (!g || g.id !== e.pointerId) return;
+    gesture.current = null;
     setDragging(false);
     setDy(0);
-    if (!cancel) timer.current = setTimeout(onPull, 40);
+    if (!cancel && e.clientY - g.y >= threshold) onPull();
   };
   const key = (e) => {
     if (e.key !== "Enter" && e.key !== " ") return;
     e.preventDefault();
-    setDy(40);
-    timer.current = setTimeout(() => { setDy(0); onPull(); }, 90);
+    if (!e.repeat) onPull();
   };
 
   return (
@@ -46,11 +46,12 @@ function Cord({ label, length, onPull, uid, inside = false }) {
       role="button"
       tabIndex={0}
       aria-label={label}
-      title={label}
+      title={`${label} — Tirer vers le bas`}
       onPointerDown={down}
       onPointerMove={move}
-      onPointerUp={() => release(false)}
-      onPointerCancel={() => release(true)}
+      onPointerUp={(e) => release(false, e)}
+      onPointerCancel={(e) => release(true, e)}
+      onLostPointerCapture={(e) => release(true, e)}
       onKeyDown={key}
     >
       <span className="cf-ring" />
@@ -61,9 +62,9 @@ function Cord({ label, length, onPull, uid, inside = false }) {
       <svg className="cf-tassel" width="34" height="74" viewBox="0 0 34 74" aria-hidden="true">
         <defs>
           <linearGradient id={`cf-t-${uid}`} x1="0" x2="1">
-            <stop offset="0" stopColor="#079A96" />
-            <stop offset=".45" stopColor="#7FE9E3" />
-            <stop offset="1" stopColor="#068A86" />
+            <stop offset="0" stopColor="#07554F" />
+            <stop offset=".45" stopColor="#A5E2D5" />
+            <stop offset="1" stopColor="#063B37" />
           </linearGradient>
           <linearGradient id={`cf-s-${uid}`} x1="0" x2="1">
             <stop offset="0" stopColor="#8FA5A8" />
@@ -78,9 +79,10 @@ function Cord({ label, length, onPull, uid, inside = false }) {
         {[9, 12.5, 16, 19.5, 23, 26.5].map((x) => (
           <path key={x} d={`M${x} 30L${x + (x - 17) * 0.35} 72`} stroke="#04605D" strokeWidth=".9" opacity=".5" />
         ))}
-        <path d="M5 66h24" stroke="url(#cf-s-uid)" strokeWidth="0" />
+        <path d="M5 66h24" stroke={`url(#cf-s-${uid})`} strokeWidth="1.5" />
       </svg>
-      <span className="cf-label">{label}</span>
+      <span className="cf-label">{uid === "reg" ? <>Règlement intérieur<br />Connecteo</> : label}</span>
+      {!inside && <span className={`cf-discovery${dy >= threshold ? " is-ready" : ""}`} aria-hidden="true"><svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M12 5v14m-6-6 6 6 6-6"/></svg><span>{dy >= threshold ? "Relâchez pour ouvrir" : dragging ? "Continuez à tirer" : "Tirez vers le bas"}</span></span>}
     </div>
   );
 }
@@ -127,10 +129,13 @@ function Tieback() {
 /* ---------- Rideau + cordons ---------- */
 export default function CurtainFaq({ sections = [], regulation = REGLEMENT_INTERIEUR, selectedService = "sante" }) {
   const [open, setOpen] = useState(false);
+  const [search, setSearch] = useState("");
+  const closeRef = useRef(null);
   const [mode, setMode] = useState("tools");
   const [service, setService] = useState(selectedService);
 
   const show = (nextMode) => {
+    setSearch("");
     setMode(nextMode);
     setService(selectedService);
     setOpen(true);
@@ -140,12 +145,15 @@ export default function CurtainFaq({ sections = [], regulation = REGLEMENT_INTER
   useEffect(() => {
     if (!open) return undefined;
     const onKey = (e) => { if (e.key === "Escape") setOpen(false); };
+    const focused = document.activeElement;
+    closeRef.current?.focus();
     const previous = document.body.style.overflow;
     document.body.style.overflow = "hidden";
     window.addEventListener("keydown", onKey);
     return () => {
       window.removeEventListener("keydown", onKey);
       document.body.style.overflow = previous;
+      focused?.focus();
     };
   }, [open]);
 
@@ -158,7 +166,7 @@ export default function CurtainFaq({ sections = [], regulation = REGLEMENT_INTER
       <style>{CF_CSS}</style>
       <div className="cf-scrim" onMouseDown={close} />
 
-      <div className="cf-assembly" role="dialog" aria-modal="true" aria-label={mode === "tools" ? "Informations sur les outils" : "Règlement intérieur"}>
+      <div className="cf-assembly" role="dialog" aria-modal="true" aria-label={mode === "tools" ? "Informations sur les outils" : "Règlement intérieur Connecteo"}>
         <div className="cf-rod"><span className="cf-finial cf-finial-l" /><span className="cf-finial cf-finial-r" /></div>
         <div className="cf-valance"><span className="cf-valance-trim" /></div>
 
@@ -188,10 +196,10 @@ export default function CurtainFaq({ sections = [], regulation = REGLEMENT_INTER
           <div className="cf-card">
             <div className="cf-card-head">
               <div>
-                <h2 className="cf-title">{mode === "tools" ? "Consultation & Cantine" : "Règlement intérieur"}</h2>
+                <h2 className="cf-title">{mode === "tools" ? "Consultation & Cantine" : "Règlement intérieur Connecteo"}</h2>
                 <p className="cf-sub">{mode === "tools" ? "Consulteo et Cantine : démarches à connaître." : "Les règles à respecter au quotidien."}</p>
               </div>
-              <button className="cf-close" type="button" onClick={close} aria-label="Fermer et remonter le rideau">✕</button>
+              <button ref={closeRef} className="cf-close" type="button" onClick={close} aria-label="Fermer et remonter le rideau"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" strokeWidth="2"><path d="m6 6 12 12M18 6 6 18"/></svg></button>
             </div>
 
             <div className="cf-body" key={mode + service}>
@@ -215,14 +223,14 @@ export default function CurtainFaq({ sections = [], regulation = REGLEMENT_INTER
                   )) : <p className="cf-empty">Aucune information disponible pour cet outil.</p>}
                 </>
               ) : (
-                <ol className="cf-rules">
-                  {regulation.map(([title, text], i) => (
+                <><label className="cf-search">Rechercher dans le règlement<input type="search" value={search} onChange={e=>setSearch(e.target.value)} placeholder="Rechercher un article ou un mot-clé"/></label><ol className="cf-rules">
+                  {regulation.map(([title, text], i) => ({title,text,i})).filter(({title,text})=>`${title} ${text}`.toLocaleLowerCase("fr").includes(search.trim().toLocaleLowerCase("fr"))).map(({title,text,i}) => (
                     <li key={title}>
                       <span className="cf-num">{i + 1}</span>
                       <div><strong>{title}</strong><p>{text}</p></div>
                     </li>
                   ))}
-                </ol>
+                </ol>{!regulation.some(([title,text])=>`${title} ${text}`.toLocaleLowerCase("fr").includes(search.trim().toLocaleLowerCase("fr"))) && <p>Aucun résultat.</p>}</>
               )}
             </div>
           </div>
@@ -236,8 +244,8 @@ export default function CurtainFaq({ sections = [], regulation = REGLEMENT_INTER
     <>
       <style>{CF_CSS}</style>
       <div className="cf-cords">
-        <Cord uid="services" label="Services" length={78} onPull={() => show("tools")} />
-        <Cord uid="reg" label="Règlement" length={112} onPull={() => show("regle")} />
+        <Cord uid="services" label="Services" length={24} onPull={() => show("tools")} />
+        <Cord uid="reg" label="Règlement intérieur Connecteo" length={24} onPull={() => show("regle")} />
       </div>
       {typeof document !== "undefined" ? createPortal(curtain, document.body) : null}
     </>
@@ -397,4 +405,69 @@ const CF_CSS = `
     .cf-card { opacity: 1; }
     .cf-overlay .cf-wind { filter: none !important; }
   }
+
+  .cf-cords{right:12px;gap:12px;max-width:calc(100% - 24px)}
+  .cf-cords .cf-tassel{width:22px;height:42px}
+  .cf-cords .cf-label{white-space:normal;text-align:center;max-width:145px;padding:5px 9px;background:linear-gradient(145deg,#fff,#d7efeb);border:1px solid #fff;line-height:1.2}
+  .cf-cords .cf-cord:hover .cf-label{background:#fff;box-shadow:0 0 14px #9cf5e1}
+  .cf-overlay{z-index:10000}
+  .cf-scrim{backdrop-filter:blur(9px)}
+  .cf-assembly{inset:3vh 0;max-height:94vh}
+  .cf-drape{padding:18px 0 24px;background:transparent}
+  .cf-card{box-sizing:border-box;width:80vw;max-width:none;height:100%;border:1px solid #fff;border-radius:24px;background:linear-gradient(145deg,#fff,#eaf5f2);box-shadow:0 20px 70px #002c2c66}
+  .cf-card-head{padding:22px 28px 16px;border-bottom:1px solid #d3e7e3}
+  .cf-body{min-height:0;flex:1;overscroll-behavior:contain;padding:20px 28px}
+  .cf-panel{width:50%;transition:translate .85s cubic-bezier(.2,.8,.2,1)}
+  .cf-overlay.is-open .cf-panel-left{translate:-82% 0}
+  .cf-overlay.is-open .cf-panel-right{translate:82% 0}
+  .cf-overlay.is-open .cf-card{animation:cf-rise .45s .45s both}
+  .cf-valance{height:38px;background-color:#075c55}
+  .cf-valance-trim::after{height:10px}
+  .cf-cord-inside{right:1vw;top:8px}
+  .cf-search{display:grid;gap:7px;margin-bottom:18px;font-weight:700;font-size:13px}
+  .cf-search input{box-sizing:border-box;width:100%;padding:12px 15px;border:1px solid #bdd9d4;border-radius:12px;background:#fff;color:#123d3b;font:inherit}
+  .cf-rules li,.cf-tool-section{box-shadow:3px 5px 12px #164e4810;border-radius:16px;padding:18px}
+  .cf-close{display:grid;place-items:center}
+  @media(max-width:640px){.cf-card{width:94vw}.cf-card-head,.cf-body{padding:14px}.cf-cord-inside{display:none}.cf-title{font-size:19px}.cf-cords .cf-label{max-width:115px;font-size:10px}}
+  @media(prefers-reduced-motion:reduce){.cf-overlay.is-open .cf-card,.cf-panel{animation:none!important;transition:none!important}}
+
+  /* Heavy velvet stage curtain: layered folds, stitched edges and brass hardware. */
+  .cf-assembly{inset:2vh 0;max-height:96vh;transition:transform .75s cubic-bezier(.55,0,.6,1)}
+  .cf-overlay.is-open .cf-assembly{transition:transform .45s cubic-bezier(.2,.8,.3,1)}
+  .cf-overlay{transition:visibility 0s .8s}
+  .cf-rod,.cf-cords::before{background:linear-gradient(180deg,#fff4d1 0%,#c9a45d 24%,#75501e 49%,#e9c989 65%,#604018 100%);box-shadow:0 5px 12px #001b18aa}
+  .cf-finial{background:radial-gradient(circle at 30% 22%,#fff5d6,#c9a45d 36%,#78501e 72%,#39250d)}
+  .cf-valance{height:52px;background:linear-gradient(180deg,#001d19aa,transparent 35%,#001b19bb),repeating-linear-gradient(90deg,#052d28 0%,#0b5448 2%,#237d6c 3.5%,#0b493e 5%,#032720 7%);border-radius:0 0 45% 45% / 0 0 18% 18%}
+  .cf-valance-trim{height:7px;background:linear-gradient(#fff0c1,#b38a44,#66451c)}
+  .cf-valance-trim::after{height:13px;background:repeating-linear-gradient(90deg,#d8b56d 0 2px,#795222 2px 3px,#f4d99a 3px 4px,transparent 4px 6px)}
+  .cf-panel{z-index:5;width:51%;transition:translate 1.25s cubic-bezier(.42,0,.18,1);filter:drop-shadow(8px 8px 12px #001b19aa)}
+  .cf-overlay.is-open .cf-panel-left{translate:-84% 0}
+  .cf-overlay.is-open .cf-panel-right{translate:84% 0}
+  .cf-fabric{clip-path:none;border-radius:0 0 4px 4px;background:radial-gradient(ellipse at 65% 25%,#75c4a42b,transparent 65%),linear-gradient(180deg,#001b19aa,transparent 22%,#001b1922 70%,#001b19aa),repeating-linear-gradient(90deg,#031e1b 0%,#083c33 1.4%,#196653 3%,#358b73 4.2%,#206d59 5.1%,#0a3d33 7%,#031e1b 9%);background-size:100% 100%;border-right:3px solid #a47c42;box-shadow:inset -12px 0 18px #001c18aa}
+  .cf-fabric::after{opacity:.25;mix-blend-mode:overlay}
+  .cf-fabric::before{background:repeating-linear-gradient(0deg,transparent 0 4px,#e6c48c66 4px 5px,transparent 5px 8px);inset:0 3px 0 auto;width:3px}
+  .cf-tieback{left:auto;right:4%;top:56%;transform:scale(.72);transform-origin:right center}
+  .cf-overlay.is-open .cf-wind{filter:none;animation:cf-velvet-settle 3.8s ease-in-out infinite}
+  .cf-overlay.is-open .cf-fabric{animation:none}
+  .cf-overlay.is-open .cf-sheer{animation:none}
+  .cf-sheer{background:radial-gradient(ellipse at 50% 0%,#d7f3e52b,transparent 70%)}
+  .cf-overlay.is-open .cf-card{animation:cf-rise .5s .55s both}
+  .cf-card{width:80vw}
+  .cf-rope{background:repeating-linear-gradient(145deg,#f4dfaa 0 3px,#96703c 3px 5px,#e2c78a 5px 7px,#476e61 7px 9px);box-shadow:2px 1px 4px #001c18aa}
+  .cf-tassel{filter:drop-shadow(2px 5px 3px #001b1988)}
+  @keyframes cf-velvet-settle{0%,100%{transform:skewX(0)}50%{transform:skewX(.45deg) scaleX(1.015)}}
+  @media(max-width:640px){.cf-card{width:94vw}.cf-overlay.is-open .cf-panel-left{translate:-96% 0}.cf-overlay.is-open .cf-panel-right{translate:96% 0}.cf-valance{height:32px}}
+  @media(prefers-reduced-motion:reduce){.cf-overlay,.cf-assembly,.cf-panel,.cf-overlay.is-open .cf-assembly,.cf-overlay.is-open .cf-wind,.cf-overlay.is-open .cf-card{animation:none!important;transition:none!important}.cf-card{opacity:1}}
+
+  .cf-cords .cf-label{white-space:normal;overflow:visible;text-overflow:clip;flex-shrink:0}
+  .cf-cords .cf-cord:last-child .cf-label{width:max-content;max-width:none;font-size:10px;line-height:1.35;padding:5px 8px;text-align:center}
+
+  .cf-discovery{display:flex;align-items:center;justify-content:center;gap:4px;margin-top:5px;padding:4px 7px;border-radius:8px;background:#fff3d1;color:#654514;font:700 10px system-ui,sans-serif;white-space:nowrap;box-shadow:0 2px 8px #001b1940;pointer-events:none}
+  .cf-discovery svg{animation:cf-point 1.4s ease-in-out 5}
+  .cf-cords .cf-label{animation:cf-label-glow 2s ease-in-out 4}
+  @keyframes cf-point{0%,100%{transform:translateY(2px)}50%{transform:translateY(-3px)}}
+  @keyframes cf-label-glow{0%,100%{box-shadow:0 2px 8px #001b1940}50%{box-shadow:0 0 0 3px #f5d58b88,0 0 14px #ffe6a6}}
+  @media(prefers-reduced-motion:reduce){.cf-discovery svg,.cf-cords .cf-label{animation:none!important}}
+
+  .cf-discovery.is-ready{background:#d5f5df;color:#155d38}.cf-cord.is-drag{cursor:grabbing}.cf-cord.is-drag .cf-discovery svg{animation:none}.cf-cord.is-drag .cf-label{animation:none}
 `;

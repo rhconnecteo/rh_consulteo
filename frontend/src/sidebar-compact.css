@@ -1,0 +1,21 @@
+/* Desktop navigation density; mobile layout remains unchanged. */
+@media (min-width: 601px) {
+  .app-sidebar.app-sidebar {gap:6px;padding:10px 8px;min-height:0;height:100dvh;position:sticky;top:0;align-self:flex-start;}
+  .app-sidebar .app-sidebar-brand {min-height:38px;margin-bottom:2px;padding:0 4px 8px;flex:none;}
+  .app-sidebar .app-sidebar-brand img {max-width:130px;max-height:34px;}
+  .app-sidebar .app-sidebar-nav {display:flex;flex-direction:column;gap:5px;min-height:0;width:100%;overflow-y:auto;overflow-x:hidden;scrollbar-width:thin;scrollbar-color:#567385 transparent;overscroll-behavior:contain;}
+  .app-sidebar .app-sidebar-group {gap:2px;flex:none;}
+  .app-sidebar .app-sidebar-group-title {font-size:9px;padding:7px 6px 3px;letter-spacing:.045em;}
+  .app-sidebar .app-sidebar-button,.app-sidebar .app-sidebar-settings,.app-sidebar .app-sidebar-toggle {min-height:34px;padding:5px 8px;gap:8px;border-radius:7px;font-size:12px;}
+  .app-sidebar .app-sidebar-icon {width:18px;height:18px;flex-basis:18px;}
+  .app-sidebar .app-sidebar-icon svg {width:17px;height:17px;}
+  .app-sidebar .app-sidebar-button.is-active::before {left:0;height:18px;}
+  .app-sidebar .app-sidebar-toggle {flex:none;}
+  .app-sidebar .app-sidebar-spacer {flex:1 1 0;min-height:0;}
+}
+@media (min-width:901px) {
+  .app-sidebar.app-sidebar:not(.is-collapsed) {flex:0 0 190px;min-width:190px;max-width:190px;}
+  .app-sidebar.app-sidebar.is-collapsed {flex:0 0 54px;min-width:54px;max-width:54px;padding-inline:6px;}
+  .app-sidebar.is-collapsed .app-sidebar-brand img {width:40px;}
+  .app-sidebar.is-collapsed .app-sidebar-button,.app-sidebar.is-collapsed .app-sidebar-settings {justify-content:center;padding-inline:3px;gap:0;}
+}

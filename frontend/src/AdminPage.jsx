@@ -46,6 +46,15 @@ export default function AdminPage({ token, onLogout }) {
   const [newUser, setNewUser] = useState(emptyUser);
   const [moduleFilter, setModuleFilter] = useState("");
   const [userFilter, setUserFilter] = useState("");
+  const [start, setStart] = useState("");
+  const [end, setEnd] = useState("");
+  const [action, setAction] = useState("");
+  const [search, setSearch] = useState("");
+  const [page, setPage] = useState(0);
+  const [hasNext, setHasNext] = useState(false);
+  const [appliedFilters, setAppliedFilters] = useState({});
+  const [selectedLog, setSelectedLog] = useState(null);
+  const [userSearch, setUserSearch] = useState("");
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
   const [busy, setBusy] = useState(false);
@@ -69,14 +78,21 @@ export default function AdminPage({ token, onLogout }) {
   }, [token]);
 
   const loadLogs = useCallback(async (filters = {}) => {
-    const params = new URLSearchParams({ limit: "100" });
+    const params = new URLSearchParams({ limit: "11", offset: String((filters.page || 0)*10) });
+    if (filters.start) params.set("start", filters.start+"T00:00:00+03:00");
+    if (filters.end) params.set("end", filters.end+"T23:59:59.999999+03:00");
+    if (filters.action) params.set("action", filters.action);
+    if (filters.search) params.set("search", filters.search);
     if (filters.module) params.set("module", filters.module);
     if (filters.user_id) params.set("actor_user_id", filters.user_id);
     const data = await requestJson(`/admin/audit-logs?${params}`, token);
     if (!Array.isArray(data)) {
       throw new Error("La réponse de l’API pour l’historique n’est pas une liste.");
     }
-    setLogs(data);
+    setLogs(data.slice(0,10));
+    setHasNext(data.length > 10);
+    setAppliedFilters(filters);
+    setPage(filters.page || 0);
   }, [token]);
 
   useEffect(() => {
@@ -100,7 +116,7 @@ export default function AdminPage({ token, onLogout }) {
       });
       setNewUser(emptyUser);
       await loadUsers();
-      await loadLogs({ module: "users" });
+      await loadLogs();
       setNotice("Le compte a été créé.");
     } catch (requestError) {
       handleError(requestError);
@@ -139,7 +155,8 @@ export default function AdminPage({ token, onLogout }) {
     event.preventDefault();
     setError("");
     try {
-      await loadLogs({ module: moduleFilter, user_id: userFilter });
+      if (start && end && start > end) throw new Error("La date de début doit précéder la date de fin.");
+      await loadLogs({ module: moduleFilter, user_id: userFilter, start, end, action, search });
     } catch (requestError) {
       handleError(requestError);
     }
@@ -166,6 +183,7 @@ export default function AdminPage({ token, onLogout }) {
       {error && <p className="admin-message is-error" role="alert">{error}</p>}
       {notice && <p className="admin-message is-success" role="status">{notice}</p>}
 
+      <div className="admin-kpis">{[["Comptes",users.length],["Actifs",users.filter(u=>u.is_active).length],["Inactifs",users.filter(u=>!u.is_active).length],["Comptes RH",users.filter(u=>u.role_code==="rh").length]].map(([label,value])=><article key={label}><strong>{value}</strong><span>{label}</span></article>)}</div>
       <section className="admin-panel">
         <div className="admin-section-heading">
           <div><h2>Utilisateurs</h2><p>{users.length} compte(s)</p></div>
@@ -181,18 +199,19 @@ export default function AdminPage({ token, onLogout }) {
           <button type="submit" disabled={busy}>Créer le compte</button>
         </form>
 
+        <label>Rechercher un compte<input value={userSearch} onChange={e=>setUserSearch(e.target.value)} placeholder="Nom, matricule, identifiant"/></label>
         <div className="admin-table-wrap">
           <table className="admin-table">
             <thead><tr><th>Compte</th><th>Matricule</th><th>Rôle</th><th>État</th><th>Nouveau mot de passe</th><th /></tr></thead>
             <tbody>
-              {users.map((user) => {
+              {users.filter(u=>[u.username,u.employee_number,u.first_name,u.last_name,u.email].join(" ").toLowerCase().includes(userSearch.toLowerCase())).map((user) => {
                 const draft = drafts[user.user_id] || {};
                 return (
                   <tr key={user.user_id}>
                     <td><strong>{user.username}</strong><small>{[user.first_name, user.last_name].filter(Boolean).join(" ") || user.email || "—"}</small></td>
                     <td>{user.employee_number || "—"}</td>
                     <td><select value={draft.role_code || user.role_code} onChange={(event) => changeDraft(user.user_id, "role_code", event.target.value)}>{ROLES.map(([code, label]) => <option key={code} value={code}>{label}</option>)}</select></td>
-                    <td><label className="admin-active"><input type="checkbox" checked={draft.is_active ?? user.is_active} onChange={(event) => changeDraft(user.user_id, "is_active", event.target.checked)} /> Actif</label></td>
+                    <td><label className="admin-active"><input type="checkbox" checked={draft.is_active ?? user.is_active} onChange={(event) => changeDraft(user.user_id, "is_active", event.target.checked)} /> {draft.is_active ?? user.is_active ? "Actif" : "Inactif"}</label></td>
                     <td><input aria-label={`Nouveau mot de passe pour ${user.username}`} type="password" minLength={12} autoComplete="new-password" placeholder="12 caractères min." value={draft.new_password || ""} onChange={(event) => changeDraft(user.user_id, "new_password", event.target.value)} /></td>
                     <td><button type="button" disabled={busy} onClick={() => saveUser(user)}>Enregistrer</button></td>
                   </tr>
@@ -206,16 +225,17 @@ export default function AdminPage({ token, onLogout }) {
 
       <section className="admin-panel">
         <div className="admin-section-heading">
-          <div><h2>Historique des actions</h2><p>Les 100 événements les plus récents</p></div>
+          <div><h2>Historique des actions</h2><p>{logs.length} événements sur cette page</p></div>
         </div>
         <form className="admin-filters" onSubmit={filterLogs}>
-          <label>Module<select value={moduleFilter} onChange={(event) => setModuleFilter(event.target.value)}><option value="">Tous</option><option value="auth">Authentification</option><option value="users">Utilisateurs</option><option value="consultation">Consultation</option><option value="cantine">Cantine</option><option value="system">Système</option></select></label>
+          <label>Du<input type="date" value={start} onChange={e=>setStart(e.target.value)}/></label><label>Au<input type="date" value={end} onChange={e=>setEnd(e.target.value)}/></label><label>Action<select value={action} onChange={e=>setAction(e.target.value)}><option value="">Toutes</option>{["create","update","delete","login","login_failed"].map(a=><option key={a} value={a}>{auditActionLabel(a)}</option>)}</select></label><label>Mot-clé<input value={search} onChange={e=>setSearch(e.target.value)} maxLength={100}/></label>
+          <label>Module<select value={moduleFilter} onChange={(event) => setModuleFilter(event.target.value)}><option value="">Tous</option><option value="auth">Authentification</option><option value="users">Utilisateurs</option><option value="consultation">Consultation</option><option value="cantine">Cantine</option><option value="system">Système</option><option value="hospitalisation">Hospitalisation</option><option value="arret-maladie">Arrêt maladie</option><option value="conge-maternite">Congé de maternité</option></select></label>
           <label>Utilisateur<select value={userFilter} onChange={(event) => setUserFilter(event.target.value)}><option value="">Tous</option>{users.map((user) => <option key={user.user_id} value={user.user_id}>{user.username}</option>)}</select></label>
           <button type="submit">Filtrer</button>
         </form>
         <div className="admin-table-wrap">
           <table className="admin-table">
-            <thead><tr><th>Date</th><th>Utilisateur</th><th>Module</th><th>Action</th><th>Détail</th></tr></thead>
+            <thead><tr><th>Date</th><th>Utilisateur</th><th>Module</th><th>Action</th><th>Détail</th><th>Voir</th></tr></thead>
             <tbody>
               {logs.map((log) => (
                 <tr key={log.audit_id}>
@@ -225,7 +245,7 @@ export default function AdminPage({ token, onLogout }) {
                   <td>{auditActionLabel(log.action)}</td>
                   <td>
                     {auditSummary(log)}
-                    {log.entity_id && !auditSummary(log).includes(`#${log.entity_id}`) && (
+                    {log.entity_id && !log.appointment_matricule && !auditSummary(log).includes(`#${log.entity_id}`) && (
                       <small>
                         {log.module === "consultation"
                           ? `Référence rendez-vous #${log.entity_id}`
@@ -233,13 +253,16 @@ export default function AdminPage({ token, onLogout }) {
                       </small>
                     )}
                   </td>
+                  <td><button type="button" aria-label="Voir le détail" onClick={()=>setSelectedLog(log)}><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12Z"/><circle cx="12" cy="12" r="3"/></svg></button></td>
                 </tr>
               ))}
-              {logs.length === 0 && <tr><td colSpan="5">Aucune action enregistrée.</td></tr>}
+              {logs.length === 0 && <tr><td colSpan="6">Aucune action enregistrée.</td></tr>}
             </tbody>
           </table>
         </div>
+        <div className="admin-filters"><button disabled={!page} onClick={()=>loadLogs({...appliedFilters,page:page-1}).catch(handleError)}>Précédent</button><span>Page {page+1}</span><button disabled={!hasNext} onClick={()=>loadLogs({...appliedFilters,page:page+1}).catch(handleError)}>Suivant</button></div>
       </section>
+      {selectedLog && <section className="admin-panel" aria-label="Détail de l’événement"><h2>Événement #{selectedLog.audit_id}</h2><p>{auditSummary(selectedLog)}</p><p>{formatDate(selectedLog.occurred_at)} · {selectedLog.actor_username || "Système"} · {auditModuleLabel(selectedLog.module)}</p>{selectedLog.appointment_matricule && <p><strong>Matricule :</strong> {selectedLog.appointment_matricule}<br/><strong>Date actuelle du rendez-vous :</strong> {formatDate(selectedLog.appointment_date)}</p>}<details><summary>Informations techniques</summary><p>Référence : {selectedLog.entity_id || "Non enregistrée"} · HTTP : {selectedLog.after_data?.http_status || "Non enregistré"}</p></details><button onClick={()=>setSelectedLog(null)}>Fermer</button></section>}
     </main>
   );
 }
@@ -250,12 +273,20 @@ function formatDate(value) {
 }
 
 function auditSummary(log) {
+  const detail = auditRawSummary(log);
+  if (!log.appointment_matricule) return detail;
+  return detail.replace(/\s*#\d+\s*$/, "") + " — " + log.appointment_matricule;
+}
+
+function auditRawSummary(log) {
   const summary = String(log.summary || "").replace(/\s*\(?HTTP\s+\d{3}\)?\.?$/i, "").trim();
   const route = summary.match(/\/[^\s]+/)?.[0];
   if (!route) return summary;
   const parts = route.split("/").filter(Boolean);
   const entityId = /^\d+$/.test(parts[1] || "") ? parts[1] : log.entity_id;
 
+  const absence = {"hospitalisation":"hospitalisation","arret-maladie":"arrêt maladie","conge-maternite":"congé de maternité"}[parts[0]];
+  if (absence) return (log.action==="create"?"Création":log.action==="delete"?"Suppression":"Modification")+" du dossier : "+absence+(entityId?" #"+entityId:"");
   if (log.module === "consultation" && parts[0] === "rdv") {
     const operation = parts[2];
     const descriptions = {
@@ -299,6 +330,7 @@ function auditModuleLabel(module) {
     auth: "Authentification",
     users: "Utilisateurs",
     system: "Système",
+    hospitalisation:"Hospitalisation", "arret-maladie":"Arrêt maladie", "conge-maternite":"Congé de maternité",
   })[module] || module;
 }
 
@@ -313,6 +345,7 @@ function auditActionLabel(action) {
 }
 
 const ADMIN_CSS = `
+  .admin-kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:12px}.admin-kpis article{display:grid;gap:8px;padding:18px;border-radius:18px;background:linear-gradient(145deg,#fff,#d4eee5);box-shadow:var(--clay-raised)}.admin-kpis strong{font-size:28px}.admin-kpis span{font-size:12px}
   .admin-page { min-height:100%;box-sizing:border-box;padding:clamp(14px,2vw,28px);background:#f3f6f5;color:#17383d;font:14px 'Segoe UI',system-ui,sans-serif }
   .admin-header { margin-bottom:16px }.admin-header h1,.admin-panel h2 { margin:0;font-family:inherit }
   .admin-header h1 { font-size:clamp(24px,2.4vw,34px);font-weight:700;letter-spacing:-.025em }.admin-header p { margin:4px 0 0;color:#647975 }

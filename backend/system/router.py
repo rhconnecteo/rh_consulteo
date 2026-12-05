@@ -10,7 +10,7 @@ from sqlalchemy.orm import Session
 import schemas
 from auth import authenticate, docs_user, hash_password, require_role
 from database import get_db
-from models import AppRole, AppUser, AuditLog, RhInformation
+from models import AppRole, AppUser, AuditLog, RhInformation, RdvOstie
 
 router = APIRouter(tags=["Système"])
 
@@ -97,6 +97,28 @@ def _user_audit_data(user: AppUser, role_code: str) -> dict:
         "role_code": role_code,
         "is_active": user.is_active,
     }
+
+
+@router.post("/auth/register", status_code=201)
+def register(payload: schemas.RegistrationRequest, request: Request, db: Session = Depends(get_db)):
+    role = db.query(AppRole).filter(AppRole.code == "collaborateur").first()
+    if role is None:
+        raise HTTPException(503, "Inscription temporairement indisponible.")
+    user = AppUser(username=payload.username, password_hash=hash_password(payload.password),
+                   employee_number=payload.employee_number.upper(), first_name=payload.first_name,
+                   last_name=payload.last_name, role_id=role.role_id, is_active=False)
+    db.add(user)
+    try:
+        db.flush()
+        db.add(AuditLog(actor_user_id=user.user_id, actor_username=user.username,
+                        action="create", module="users", entity_type="app_user",
+                        entity_id=str(user.user_id), summary="Demande de création de compte à valider par RH",
+                        source_ip=_client_ip(request)))
+        db.commit()
+    except IntegrityError as error:
+        db.rollback()
+        raise HTTPException(409, "Impossible de créer ce compte. Contactez le RH.") from error
+    return {"message": "Demande enregistrée. Votre compte doit être activé par le RH."}
 
 
 @router.get("/admin/users", response_model=list[schemas.UserOut])
@@ -230,6 +252,8 @@ def update_user(
 def list_audit_logs(
     actor_user_id: Optional[int] = None,
     module: Optional[str] = Query(default=None, max_length=40),
+    action: Optional[str] = Query(default=None, max_length=40),
+    search: Optional[str] = Query(default=None, max_length=100),
     start: Optional[datetime] = None,
     end: Optional[datetime] = None,
     limit: int = Query(default=100, ge=1, le=200),
@@ -242,13 +266,21 @@ def list_audit_logs(
         query = query.filter(AuditLog.actor_user_id == actor_user_id)
     if module:
         query = query.filter(AuditLog.module == module)
+    if action:
+        query = query.filter(AuditLog.action == action)
+    if search:
+        query = query.filter(AuditLog.summary.icontains(search, autoescape=True) | AuditLog.actor_username.icontains(search, autoescape=True))
     if start:
         query = query.filter(AuditLog.occurred_at >= start)
     if end:
         query = query.filter(AuditLog.occurred_at <= end)
     rows = query.order_by(AuditLog.occurred_at.desc(), AuditLog.audit_id.desc()).offset(offset).limit(limit).all()
+    ids = {int(row.entity_id) for row in rows if row.module == "consultation" and row.entity_type == "rdv" and row.entity_id and row.entity_id.isdigit()}
+    appointments = {r.id: r for r in db.query(RdvOstie).filter(RdvOstie.id.in_(ids)).all()} if ids else {}
     return [
         {
+            "appointment_matricule": appointments[int(row.entity_id)].matricule if row.module == "consultation" and row.entity_type == "rdv" and row.entity_id and row.entity_id.isdigit() and int(row.entity_id) in appointments else None,
+            "appointment_date": appointments[int(row.entity_id)].rdv_manager if row.module == "consultation" and row.entity_type == "rdv" and row.entity_id and row.entity_id.isdigit() and int(row.entity_id) in appointments else None,
             "audit_id": row.audit_id,
             "occurred_at": row.occurred_at,
             "actor_user_id": row.actor_user_id,

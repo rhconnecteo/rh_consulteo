@@ -59,6 +59,10 @@ def _audit_summary(method: str, path_parts: list[str], actual_path: str) -> str:
             detail += f" #{path_parts[1]}"
     elif root == "presence":
         detail = "Suivi de présence RH mis à jour"
+    elif root in {"hospitalisation", "arret-maladie", "conge-maternite"}:
+        label = {"hospitalisation": "hospitalisation", "arret-maladie": "arrêt maladie", "conge-maternite": "congé de maternité"}[root]
+        operation = {"POST": "Création", "DELETE": "Suppression"}.get(method, "Modification")
+        detail = f"{operation} du dossier : {label}"
     elif root == "cantine":
         if path_parts[1:3] == ["rh", "rajouts"] and path_parts[-1:] == ["copier-valider"]:
             detail = "Rajouts Cantine copiés et validés"
@@ -88,6 +92,7 @@ def _audit_summary(method: str, path_parts: list[str], actual_path: str) -> str:
 models.Base.metadata.create_all(bind=engine)
 cantine_models.Base.metadata.create_all(bind=engine)
 with engine.begin() as connection:
+    connection.execute(text("ALTER TABLE rh_absences ALTER COLUMN date_fin_prevue DROP NOT NULL"))
     connection.execute(text(
         "ALTER TABLE rh_information ADD COLUMN IF NOT EXISTS urgent BOOLEAN NOT NULL DEFAULT FALSE"
     ))
@@ -156,8 +161,9 @@ with engine.begin() as connection:
         "ALTER TABLE rdvostie ADD COLUMN IF NOT EXISTS resultat TEXT"
     ))
     connection.execute(text(
-        "ALTER TABLE rdvostie ADD COLUMN IF NOT EXISTS nombre_jour_absence INTEGER"
+        "ALTER TABLE rdvostie ADD COLUMN IF NOT EXISTS nombre_jour_absence NUMERIC"
     ))
+    connection.execute(text("ALTER TABLE rdvostie ALTER COLUMN nombre_jour_absence TYPE NUMERIC USING nombre_jour_absence::numeric"))
     connection.execute(text(
         "ALTER TABLE rdvostie ADD COLUMN IF NOT EXISTS type_consultation TEXT"
     ))
@@ -299,6 +305,7 @@ async def audit_successful_mutations(request: Request, call_next):
     module = (
         "cantine" if root == "cantine"
         else "consultation" if root in {"rdv", "availability", "blocked-slots", "presence"}
+        else root if root in {"hospitalisation", "arret-maladie", "conge-maternite"}
         else "system"
     )
     entity_types = {

@@ -88,7 +88,7 @@ class RdvReturnUpdate(BaseModel):
     resultat: Literal["consultation", "RM", "M"]
     type_consultation: str = Field(min_length=1, max_length=1000)
     retour_ostie: time
-    nombre_jour_absence: Optional[int] = Field(default=None, ge=1)
+    nombre_jour_absence: Optional[float] = Field(default=None, ge=0.5, multiple_of=0.5)
 
     @field_validator("type_consultation")
     @classmethod
@@ -108,7 +108,7 @@ class RdvReturnUpdate(BaseModel):
 
 class RdvOutcomeUpdate(BaseModel):
     resultat: Literal["consultation", "RM", "M"]
-    nombre_jour_absence: Optional[int] = Field(default=None, ge=1)
+    nombre_jour_absence: Optional[float] = Field(default=None, ge=0.5, multiple_of=0.5)
     type_consultation: str = Field(min_length=1, max_length=1000)
     retour_ostie: Optional[time] = None
 
@@ -176,6 +176,22 @@ class UserCreate(BaseModel):
         return normalized
 
 
+class RegistrationRequest(BaseModel):
+    username: str = Field(min_length=2, max_length=80)
+    password: str = Field(min_length=12, max_length=256)
+    employee_number: str = Field(min_length=1, max_length=50)
+    first_name: str = Field(min_length=1, max_length=100)
+    last_name: str = Field(min_length=1, max_length=100)
+
+    @field_validator("username", "employee_number", "first_name", "last_name")
+    @classmethod
+    def normalize_fields(cls, value: str) -> str:
+        value = value.strip()
+        if not value:
+            raise ValueError("Champ obligatoire.")
+        return value
+
+
 class UserUpdate(BaseModel):
     username: Optional[str] = Field(default=None, min_length=2, max_length=80)
     new_password: Optional[str] = Field(default=None, min_length=12, max_length=256)
@@ -211,6 +227,8 @@ class UserOut(BaseModel):
 
 
 class AuditLogOut(BaseModel):
+    appointment_matricule: Optional[str] = None
+    appointment_date: Optional[datetime] = None
     audit_id: int
     occurred_at: datetime
     actor_user_id: Optional[int]
@@ -228,7 +246,7 @@ class AuditLogOut(BaseModel):
 class RdvOut(RdvBase):
     id: int
     resultat: Optional[str]
-    nombre_jour_absence: Optional[int]
+    nombre_jour_absence: Optional[float]
     type_consultation: Optional[str]
     validation_rh: bool
     validation_date: Optional[datetime]

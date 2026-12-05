@@ -1,3 +1,4 @@
+import { useRef } from "react";
 import { useEffect, useState } from "react";
 import { CONSULTEO_LOGO_BASE64 } from "./consulteoLogo.js";
 import SpiderCursor from "./SpiderCursor.jsx";
@@ -397,6 +398,24 @@ const CSS = `
 /* ---------- Page de connexion ---------- */
 export default function LoginPage({ onLogin, error }) {
   const christmas = new Intl.DateTimeFormat("en-US", {month:"numeric", timeZone:"Indian/Antananarivo"}).format(new Date()) === "12";
+  const [registerOpen, setRegisterOpen] = useState(false);
+  const [registration, setRegistration] = useState({username:"",employee_number:"",first_name:"",last_name:"",password:"",confirm:""});
+  const [registrationMessage,setRegistrationMessage] = useState("");
+  const [registerBusy,setRegisterBusy] = useState(false);
+  const register = async e => {
+    e.preventDefault();
+    if(registration.password!==registration.confirm){setRegistrationMessage("Les mots de passe ne correspondent pas.");return;}
+    setRegisterBusy(true);
+    try {
+      const {confirm,...payload}=registration;
+      const response=await fetch("/auth/register",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(payload)});
+      const data=await response.json();
+      if(!response.ok)throw new Error(typeof data.detail==="string"?data.detail:"Vérifiez les champs saisis.");
+      setRegistrationMessage(data.message);
+      setRegistration({username:"",employee_number:"",first_name:"",last_name:"",password:"",confirm:""});
+      setRegisterOpen(false);
+    }catch(error){setRegistrationMessage(error.message)}finally{setRegisterBusy(false)}
+  };
   const [credentials, setCredentials] = useState({ username: "", password: "" });
   const [showPassword, setShowPassword] = useState(false);
   const [capsOn, setCapsOn] = useState(false);
@@ -482,11 +501,11 @@ export default function LoginPage({ onLogin, error }) {
 
   return (
     <main className={`lg-root${christmas ? " lg-christmas" : ""}`}>
-      {christmas && <style>{CHRISTMAS_CSS}</style>}
-      <style>{CSS}{SHINE_CSS}</style>
+      {christmas && <><style>{CHRISTMAS_CSS}</style><div className="lg-xmas-global-snow" aria-hidden="true">{Array.from({length:48},(_,i)=><span className="lg-xmas-flake" key={i} style={{left:(i*47%100)+"%",animationDelay:-(i%19)+"s",animationDuration:(12+i%11)+"s",fontSize:(10+i%14)+"px"}}><ChristmasFlake/></span>)}</div></>}
+      <style>{CSS}{SHINE_CSS}{christmas ? CHRISTMAS_FIT_CSS : ""}</style>
 
       {/* Araignée qui suit la souris */}
-      <SpiderCursor />
+      {christmas ? <SnowmanCursor/> : <SpiderCursor />}
 
       {/* Côté gauche : accueil et services */}
       <aside className="lg-left">
@@ -541,6 +560,7 @@ export default function LoginPage({ onLogin, error }) {
         {/* Slogan drôle selon le service choisi (Consultation ou Cantine) */}
         <ServiceSlogans service={service} />
 
+        {christmas && <ChristmasLandscape/>}
       </aside>
 
       {/* Côté droit : connexion */}
@@ -564,7 +584,7 @@ export default function LoginPage({ onLogin, error }) {
 
         <div className="lg-card">
           {christmas && <div className="lg-xmas-greeting"><span aria-hidden="true"><ChristmasFlake/></span> Joyeuses fêtes de fin d’année <span aria-hidden="true"><ChristmasFlake/></span></div>}
-          <form className="lg-form" onSubmit={submit}>
+          {!registerOpen && <form className="lg-form" onSubmit={submit}>
             <div>
               <div className="lg-pills">
                 {/* <span className="lg-pill"><ShieldIcon /> Espace sécurisé</span> */}
@@ -634,13 +654,37 @@ export default function LoginPage({ onLogin, error }) {
               {/* Accès réservé au personnel autorisé.<br /> */}
               Un souci de connexion ? <strong>Contactez le RH.</strong>
             </p>
-          </form>
+          </form>}
+          {registerOpen && <form className="lg-form" onSubmit={register} style={{display:"grid",gap:8}}>{[["employee_number","Matricule"],["first_name","Prénom"],["last_name","Nom"],["username","Identifiant"],["password","Mot de passe"],["confirm","Confirmer le mot de passe"]].map(([key,label])=><label key={key}>{label}<input style={{width:"100%",boxSizing:"border-box",padding:8,borderRadius:8,border:"1px solid #b5ceca"}} required minLength={["password","confirm"].includes(key)?12:key==="username"?2:1} maxLength={["password","confirm"].includes(key)?256:key==="employee_number"?50:key==="username"?80:100} type={["password","confirm"].includes(key)?"password":"text"} value={registration[key]} onChange={e=>setRegistration({...registration,[key]:e.target.value})}/></label>)}<button type="submit" disabled={registerBusy}>Envoyer la demande</button></form>}
+          <button type="button" style={{background:"transparent",border:0,color:"#08766f",fontWeight:700,cursor:"pointer",padding:8}} onClick={()=>{setRegisterOpen(!registerOpen);setRegistrationMessage("");setRegistration({...registration,password:"",confirm:""})}}>{registerOpen?"Retour à la connexion":"Créer un compte"}</button>{registrationMessage && <p role="status" style={{color:"#164e48",fontSize:12}}>{registrationMessage}</p>}
         </div>
       </section>
     </main>
   );
 }
 const CHRISTMAS_CSS = `
+.lg-snowman-cursor{position:fixed;top:0;left:0;z-index:60;pointer-events:none;opacity:0;filter:drop-shadow(0 3px 5px #142d4633)}
+.lg-snowman-cursor svg{display:block;transform:translateY(var(--bob,0px));transition:scale .2s}
+.lg-snowman-message{position:absolute;bottom:100%;left:50%;transform:translateX(-50%);white-space:nowrap;background:white;color:#14532d;border:1px solid #b91c1c;border-radius:10px;padding:8px;font-size:12px;font-weight:700;display:none}
+.lg-snowman-cursor[data-happy="true"] .lg-snowman-message{display:block}.lg-snowman-cursor[data-happy="true"] svg{scale:1.15}
+
+.lg-xmas-ornament{position:fixed;top:0;left:0;width:clamp(42px,5vw,76px);z-index:6;transform-origin:50% 0;animation:lg-ornament-sway 4s ease-in-out infinite;filter:drop-shadow(0 5px 7px #64112630);pointer-events:none}
+.lg-xmas-ornament svg{width:100%;height:auto;display:block;pointer-events:auto}
+@keyframes lg-ornament-sway{0%,100%{transform:rotate(calc(-5deg + var(--swing,0deg)))}50%{transform:rotate(calc(5deg + var(--swing,0deg)))}}
+.lg-xmas-sparkles{animation:lg-ornament-glow 2.5s ease-in-out infinite alternate}
+@keyframes lg-ornament-glow{from{opacity:.35}to{opacity:1}}
+@media(prefers-reduced-motion:reduce){.lg-xmas-ornament,.lg-xmas-sparkles{animation:none!important}}
+
+#root .lg-christmas{position:relative;isolation:isolate}
+.lg-xmas-global-snow{position:absolute;inset:0;z-index:5;pointer-events:none;overflow:hidden}
+.lg-xmas-global-snow .lg-xmas-flake{color:#fff;opacity:.65;filter:drop-shadow(0 0 1px #427c8b)}
+.lg-xmas-landscape{position:relative;flex:1 0 180px;min-height:180px;max-height:360px;margin-top:auto;display:flex;align-items:flex-end;justify-content:center;overflow:hidden;border-radius:18px;background:linear-gradient(180deg,#e8f5ef00,#d9ebe9)}
+.lg-xmas-landscape svg{display:block;width:100%;height:100%;max-height:360px}
+.lg-xmas-landscape-message{position:absolute;top:12%;left:0;right:0;text-align:center;color:#14532d;font-size:clamp(16px,2vw,30px);font-weight:800;letter-spacing:-.03em}
+.lg-xmas-landscape-message small{display:block;font-size:12px;font-weight:500;letter-spacing:0;color:#47665a;margin-top:5px}
+@media(max-width:600px){.lg-xmas-landscape{flex-basis:180px;max-height:220px}.lg-xmas-landscape-message{font-size:18px}}
+@media(prefers-reduced-motion:reduce){.lg-xmas-global-snow{display:none}}
+
 .lg-xmas-flake svg{display:block;width:1em;height:1em}
 .lg-xmas-greeting span{display:inline-flex;width:13px;height:13px;vertical-align:middle;margin:0 4px;color:#b91c1c}
 .lg-xmas-glass>svg{display:block;width:100%;height:100%}
@@ -695,3 +739,172 @@ function ChristmasScene(){
     <path d="M15 35Q20 15 42 9" stroke="#fff" strokeOpacity=".6" strokeWidth="3" strokeLinecap="round" fill="none"/>
   </svg>;
 }
+
+function ChristmasLandscape(){
+  return <div className="lg-xmas-landscape" aria-hidden="true">
+    <svg viewBox="0 0 1000 300" preserveAspectRatio="xMidYMax meet">
+      <defs><linearGradient id="winterHill" x2="0" y2="1"><stop stopColor="#fff"/><stop offset="1" stopColor="#dcebed"/></linearGradient></defs>
+      <path d="M0 210Q140 150 300 220T620 205T1000 190V300H0Z" fill="#c6dfdf"/>
+      <path d="M0 250Q180 195 350 255T690 235T1000 230V300H0Z" fill="url(#winterHill)"/>
+      {[{x:55,y:82,s:1.3},{x:180,y:145,s:.85},{x:820,y:105,s:1.15},{x:920,y:65,s:1.5}].map(({x,y,s},i)=><g key={i} transform={`translate(${x} ${y}) scale(${s})`}>
+        <rect x="38" y="100" width="12" height="25" fill="#80513a"/>
+        <path d="M44 0 12 48h15L2 80h18L-8 112H96L68 80h18L61 48h15Z" fill={i%2?"#276b49":"#14532d"}/>
+        <path d="M44 0 12 48 44 38 76 48ZM27 55 2 80 44 69 86 80ZM20 88-8 112 44 100 96 112Z" fill="#f8fafc"/>
+        {[ [30,60],[58,86],[18,96],[50,44] ].map(([cx,cy],j)=><circle key={j} cx={cx} cy={cy} r="3.5" fill={j%2?"#d9aa4e":"#b91c1c"}/>)}
+      </g>)}
+      {[{x:270,y:242,c:"#b91c1c"},{x:315,y:254,c:"#0f766e"},{x:730,y:242,c:"#b91c1c"}].map(({x,y,c},i)=><g key={i} transform={`translate(${x} ${y})`}><rect width="42" height="32" rx="3" fill={c}/><rect x="18" width="6" height="32" fill="#f5d078"/><rect y="9" width="42" height="5" fill="#f5d078"/><path d="M21 0C0-20 0 2 21 0C42-20 42 2 21 0" fill="none" stroke="#d9aa4e" strokeWidth="3"/></g>)}
+      <svg x="435" y="150" width="130" height="130" viewBox="0 0 120 120"><ChristmasScene/></svg>
+      {Array.from({length:28},(_,i)=><circle key={i} cx={i*97%1000} cy={i*53%270} r={1+i%3} fill="#fff" opacity=".8"/>)}
+    </svg>
+    <div className="lg-xmas-landscape-message">Joyeuses fêtes de fin d’année<small>Consulteo vous accompagne, même pendant les fêtes.</small></div>
+  </div>;
+}
+
+
+function SnowmanCursor(){
+  const ref=useRef(null);
+  useEffect(()=>{
+    if(window.matchMedia("(prefers-reduced-motion: reduce), (pointer: coarse)").matches)return;
+    const root=ref.current, el=root.querySelector(".lg-snowman-cursor"), rig=el.querySelector(".sm-rig");
+    const legs=[el.querySelector(".sm-leg-l"),el.querySelector(".sm-leg-r")], arms=[el.querySelector(".sm-arm-l"),el.querySelector(".sm-arm-r")];
+    const marks=[...root.querySelectorAll(".sm-print")];
+    const face=el.querySelector(".sm-face"), eyes=el.querySelector(".sm-eyes"), nose=el.querySelector(".sm-nose"), head=el.querySelector(".sm-head");
+    let lookX=0,lookY=0;
+    const armPose=[{reach:0},{reach:0}];
+    let x=50,y=70,tx=x,ty=y,raf=0,last=0,until=0,seen=false,over=false,phase=0,travel=0,slot=0,side=1,heading=0,blend=0;
+    const footprints=Array(4).fill(null);
+    const blocked=()=>over||Boolean(document.activeElement?.closest(".lg-field"));
+    const move=e=>{seen=true;tx=e.clientX;ty=e.clientY;over=e.target instanceof Element&&Boolean(e.target.closest(".lg-field"));};
+    const click=e=>{if(!blocked()&&Math.hypot(e.clientX-x,e.clientY-y)<45)until=performance.now()+2800;};
+    const frame=t=>{
+      const dt=Math.min(40,t-last||16);last=t;
+      const dx=tx-x,dy=ty-y,d=Math.hypot(dx,dy),ox=x,oy=y;
+      if(d>55){const step=Math.min(d-55,dt*.24);x+=dx/d*step;y+=dy/d*step;}
+      x=Math.max(42,Math.min(window.innerWidth-42,x));y=Math.max(65,Math.min(window.innerHeight-65,y));
+      const moved=Math.hypot(x-ox,y-oy),visible=seen&&!blocked();
+      if(moved>.05)heading=Math.atan2(y-oy,x-ox);
+      blend+=(Math.min(1,moved/(dt*.16||1))-blend)*.18;
+      phase+=moved*Math.PI/18;
+      travel+=moved;
+      if(travel>=18){travel%=18;side=-side;if(visible){footprints[slot]={x:x-Math.cos(heading)*14-Math.sin(heading)*side*9,y:y+48-Math.sin(heading)*14+Math.cos(heading)*side*9,a:heading*180/Math.PI+90,born:t};slot=(slot+1)%4;}}
+      root.style.visibility=visible?"visible":"hidden";
+      el.style.transform="translate("+x+"px,"+y+"px) translate(-50%,-50%)";
+      el.style.opacity=visible?"1":"0";
+      const swing=Math.sin(phase)*blend, bob=Math.abs(Math.sin(phase))*3*blend;
+      rig.setAttribute("transform","translate(0 "+(-bob)+") rotate("+(swing*3)+" 55 78)");
+      legs.forEach((leg,i)=>{const q=i? -swing:swing;leg.setAttribute("transform","translate("+(q*3)+" "+(-Math.max(0,q)*7)+") rotate("+(q*23)+" "+(i?65:45)+" 104)");});
+      arms.forEach((arm,i)=>{
+        const sign=i?1:-1, sx=i?79:31, sy=73;
+        const matrix=rig.getScreenCTM();
+        if(!matrix)return;
+        const target=new DOMPoint(tx,ty).matrixTransform(matrix.inverse());
+        const vx=target.x-sx,vy=target.y-sy,dist=Math.hypot(vx,vy);
+        const active=visible&&(Math.abs(dx)<22||Math.sign(dx)===sign);
+        const weight=active?Math.max(0,Math.min(1,(155-dist)/65)):0;
+        const pose=armPose[i];
+        const smooth=1-Math.exp(-dt/110);
+        pose.reach+=(weight-pose.reach)*smooth;
+        const w=pose.reach;
+        const ux=vx/Math.max(1,dist),uy=vy/Math.max(1,dist);
+        const stretch=Math.min(49,Math.max(26,dist-3));
+        const hx=sx+sign*22*(1-w)+ux*stretch*w;
+        const hy=sy+(swing*sign*8+4)*(1-w)+uy*stretch*w;
+        const ex=(sx+hx)/2-sign*uy*7*w+sign*4*(1-w);
+        const ey=(sy+hy)/2+sign*ux*7*w+8*(1-w);
+        const angle=Math.atan2(hy-ey,hx-ex);
+        const grip=w*Math.max(0,Math.min(1,(75-dist)/30))*(.65+.35*Math.sin(t/180));
+        const paths=arm.querySelectorAll("path");
+        const limb="M"+sx+" "+sy+" Q"+ex+" "+ey+" "+hx+" "+hy;
+        paths[0].setAttribute("d",limb);
+        paths[2].setAttribute("d",limb);
+        paths[2].setAttribute("stroke-width","1.2");
+        const finger=(offset,len)=>{const a=angle+offset*(1-grip*.45);return "M"+hx+" "+hy+" q"+(Math.cos(a)*len*.65)+" "+(Math.sin(a)*len*.65)+" "+(Math.cos(a+offset*grip)*len)+" "+(Math.sin(a+offset*grip)*len);};
+        paths[1].setAttribute("d",finger(-.85,12)+finger(.1,14)+finger(.95,11));
+      });
+      const gazeX=tx-x,gazeY=ty-(y-18),gazeLength=Math.max(35,Math.hypot(gazeX,gazeY));
+      const easing=1-Math.exp(-dt/95);
+      lookX+=(gazeX/gazeLength-lookX)*easing;
+      lookY+=(gazeY/gazeLength-lookY)*easing;
+      head.setAttribute("transform","rotate("+(lookX*7)+" 55 70)");
+      face.setAttribute("transform","translate("+(lookX*8)+" "+(lookY*5)+")");
+      eyes.setAttribute("transform","translate("+(lookX*2)+" "+(lookY*2)+")");
+      nose.setAttribute("d","M54 53 Q"+(54+lookX*7)+" "+(53+lookY*7)+" "+(54+lookX*19)+" "+(57+lookY*15)+" L54 61Z");
+      el.dataset.happy=String(t<until);
+      marks.forEach((mark,i)=>{const p=footprints[i];mark.style.opacity=p?String(Math.max(0,1-(t-p.born)/3200)*.65):"0";if(p)mark.style.transform="translate("+p.x+"px,"+p.y+"px) translate(-50%,-50%) rotate("+p.a+"deg)";});
+      raf=requestAnimationFrame(frame);
+    };
+    window.addEventListener("pointermove",move,{passive:true});window.addEventListener("click",click);raf=requestAnimationFrame(frame);
+    return()=>{cancelAnimationFrame(raf);window.removeEventListener("pointermove",move);window.removeEventListener("click",click);};
+  },[]);
+  return <div ref={ref} aria-hidden="true" style={{position:"fixed",inset:0,zIndex:60,pointerEvents:"none",visibility:"hidden"}}>
+    {Array.from({length:4},(_,i)=><svg key={i} className="sm-print" viewBox="0 0 18 26" width="12" height="18" style={{position:"absolute",top:0,left:0,opacity:0}}><path d="M5 2Q9-1 13 3L16 11Q16 16 11 17L6 17Q2 16 2 11Z M5 20Q9 18 13 20L12 25H6Z" fill="#8caeb7" stroke="#f8fafc" strokeWidth=".8"/><path d="M4 7h10M4 11h10" stroke="#d9e9ed" strokeWidth="1"/></svg>)}
+    <div className="lg-snowman-cursor"><div className="lg-snowman-message">Joyeuses fêtes !</div>
+    <svg viewBox="0 0 110 150" width="90" height="123" style={{overflow:"visible"}}>
+      <defs>
+        <radialGradient id="smSnow" cx=".28" cy=".22" r=".8"><stop stopColor="#fff"/><stop offset=".55" stopColor="#f3f8fa"/><stop offset="1" stopColor="#a7c6d3"/></radialGradient>
+        <linearGradient id="smHat"><stop stopColor="#101c29"/><stop offset=".45" stopColor="#455766"/><stop offset="1" stopColor="#101c29"/></linearGradient>
+        <linearGradient id="smRed" x2="1" y2="1"><stop stopColor="#f05252"/><stop offset=".5" stopColor="#b91c1c"/><stop offset="1" stopColor="#70182a"/></linearGradient>
+        <linearGradient id="smBoot" x2="0" y2="1"><stop stopColor="#5b4034"/><stop offset="1" stopColor="#201b1a"/></linearGradient>
+      </defs>
+      <ellipse cx="55" cy="139" rx="33" ry="6" fill="#233f4b" opacity=".16"/>
+      <g className="sm-leg-l"><path d="M45 103 42 121 39 132" fill="none" stroke="#c2d7e0" strokeWidth="11" strokeLinecap="round"/><path d="M36 124q7-3 13 2l1 10H28q-4-8 8-12" fill="url(#smBoot)" stroke="#32251f"/><path d="M29 136h21" stroke="#101820" strokeWidth="3" strokeLinecap="round"/></g>
+      <g className="sm-leg-r"><path d="M65 103 68 121 71 132" fill="none" stroke="#c2d7e0" strokeWidth="11" strokeLinecap="round"/><path d="M74 124q-7-3-13 2l-1 10h22q4-8-8-12" fill="url(#smBoot)" stroke="#32251f"/><path d="M60 136h21" stroke="#101820" strokeWidth="3" strokeLinecap="round"/></g>
+      <g className="sm-rig">
+        <ellipse cx="55" cy="96" rx="29" ry="29" fill="url(#smSnow)" stroke="#a9c6d1"/>
+        <g className="sm-head"><ellipse cx="55" cy="53" rx="23" ry="24" fill="url(#smSnow)" stroke="#a9c6d1"/>
+        <ellipse cx="55" cy="32" rx="33" ry="6" fill="#14232e"/><path d="M35 31 37 9Q55 4 73 9L75 31Z" fill="url(#smHat)"/><ellipse cx="55" cy="9" rx="18" ry="4" fill="#394957"/><path d="M36 23Q55 28 74 23L75 31Q55 35 35 31Z" fill="url(#smRed)"/>
+        </g><path d="M33 69Q55 80 77 69L75 80Q55 90 35 80Z" fill="url(#smRed)"/><path d="M62 80Q69 94 65 109L77 111Q81 92 72 78Z" fill="url(#smRed)"/><path d="M66 108l-1 5m5-4v5m5-4v5" stroke="#8b1726" strokeWidth="2"/>
+        <g fill="#25313b"><circle cx="55" cy="94" r="3"/><circle cx="55" cy="108" r="3"/></g><g className="sm-face"><g className="sm-eyes"><g fill="#25313b"><circle cx="47" cy="49" r="3"/><circle cx="63" cy="49" r="3"/></g><g fill="#fff"><circle cx="46" cy="48" r=".9"/><circle cx="62" cy="48" r=".9"/></g></g>
+        <path className="sm-nose" d="M54 53Q61 52 72 57L54 61Z" fill="#e88b37" stroke="#bd6427" strokeWidth=".7"/><path d="M45 63Q55 71 65 63" fill="none" stroke="#34434d" strokeWidth="1.8" strokeLinecap="round"/>
+        <ellipse cx="39" cy="58" rx="4" ry="2" fill="#e9a6a6" opacity=".45"/><ellipse cx="70" cy="58" rx="4" ry="2" fill="#e9a6a6" opacity=".45"/></g>
+        <g className="sm-arm-l" fill="none" strokeLinecap="round" strokeLinejoin="round"><path d="M31 73 16 84 9 73" stroke="#644536" strokeWidth="6"/><path d="M9 73 5 65M9 73 15 66" stroke="#644536" strokeWidth="3"/><path d="M30 72 16 82" stroke="#ad8260" strokeWidth="1.5"/></g>
+        <g className="sm-arm-r" fill="none" strokeLinecap="round" strokeLinejoin="round"><path d="M79 73 94 84 101 73" stroke="#644536" strokeWidth="6"/><path d="M101 73 105 65M101 73 95 66" stroke="#644536" strokeWidth="3"/><path d="M80 72 94 82" stroke="#ad8260" strokeWidth="1.5"/></g>
+      </g>
+    </svg></div>
+  </div>;
+}
+
+const CHRISTMAS_FIT_CSS = `
+/* Compact desktop layout: fit the available viewport, not the browser zoom. */
+@media (min-width:901px) {
+  .lg-root.lg-christmas {height:100dvh;min-height:0;grid-template-columns:minmax(0,1fr) clamp(285px,27vw,440px);}
+  .lg-root.lg-christmas .lg-left {padding:clamp(12px,3vh,30px) clamp(16px,3vw,44px);gap:clamp(8px,1.6vh,16px);overflow-y:auto;}
+  .lg-christmas .lg-brand-logo {width:clamp(115px,11vw,165px);max-height:clamp(26px,5vh,42px);}
+  .lg-christmas .lg-intro-copy {grid-template-columns:minmax(0,1.05fr) minmax(0,.95fr);gap:12px;}
+  .lg-christmas .lg-headline {font-size:clamp(21px,min(2.5vw,4.2vh),36px);letter-spacing:-.6px;}
+  .lg-christmas .lg-lead {display:block;font-size:clamp(11px,1vw,14px);line-height:1.4;}
+  .lg-christmas .lg-announcements {grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;}
+  .lg-christmas .rh-card {min-height:0;padding:12px;gap:7px;border-radius:14px;grid-template-rows:auto auto auto auto;}
+  .lg-christmas .rh-head {gap:6px;}
+  .lg-christmas .rh-icon {width:26px;height:26px;flex-basis:26px;}
+  .lg-christmas .rh-label {font-size:9px;}
+  .lg-christmas .rh-live {padding:3px 7px;font-size:10px;gap:4px;}
+  .lg-christmas .rh-live>svg:first-child {width:18px;height:18px;flex-basis:18px;}
+  .lg-christmas .rh-text {font-size:clamp(12px,1vw,15px);line-height:1.4;max-height:none;overflow:visible;}
+  .lg-christmas .cb-card {grid-template-columns:clamp(54px,5.5vw,84px) minmax(0,1fr);gap:8px;padding:10px;border-radius:14px;}
+  .lg-christmas .cb-photo {height:clamp(65px,12vh,105px);}
+  .lg-christmas .cb-copy .ss-banner-text {font-size:clamp(12px,1.2vw,17px);}
+  .lg-christmas .cb-tag {font-size:10px;}
+  .lg-christmas .cb-cta,.lg-christmas .rh-cta {min-height:34px;font-size:11px;}
+  .lg-christmas .lg-services {gap:10px;}
+  .lg-christmas .lg-service {padding:10px;gap:10px;border-radius:12px;}
+  .lg-christmas .lg-service-icon {width:34px;height:34px;border-radius:9px;}
+  .lg-christmas .lg-service-name {font-size:15px;}
+  .lg-christmas .lg-service-desc {font-size:11px;}
+  .lg-christmas .lg-left>.lg-xmas-landscape {flex:1 0 105px;min-height:105px;max-height:240px;margin-top:auto;}
+  .lg-christmas .lg-xmas-landscape-message {top:5%;font-size:clamp(15px,2vw,24px);}
+  .lg-christmas .lg-xmas-landscape-message small {font-size:10px;}
+  .lg-christmas .lg-right {padding:48px clamp(14px,2.5vw,32px) 60px;overflow-y:auto;}
+  .lg-christmas .lg-card {padding:clamp(16px,3vh,28px);max-width:360px;margin:auto;}
+  .lg-christmas .lg-form {gap:clamp(9px,1.7vh,16px);}
+  .lg-christmas .lg-title {font-size:25px;margin-top:7px;}
+  .lg-christmas .lg-field {height:40px;}
+  .lg-christmas .lg-field input {font-size:14px;}
+  .lg-christmas .lg-label,.lg-christmas .lg-foot {font-size:12px;}
+  .lg-christmas .lg-group {gap:5px;}
+  .lg-christmas .lg-btn {height:42px;font-size:14px;}
+  .lg-christmas .lg-xmas-greeting {margin-bottom:10px;padding:6px;font-size:11px;}
+  .lg-christmas .lg-xmas-globe {width:76px;bottom:6px;right:8px;}
+  .lg-christmas .lg-xmas-glass {height:72px;}
+}
+`;
