@@ -1,3 +1,5 @@
+from conge_maternite.router import router as conge_maternite_router
+from arret_maladie.router import router as arret_maladie_router
 import logging
 import os
 from datetime import datetime, timezone
@@ -10,7 +12,8 @@ from sqlalchemy import text
 from sqlalchemy.exc import SQLAlchemyError
 
 from auth import hash_password
-from hospitalisation import router as hospitalisation_router
+from hospitalisation.router import router as hospitalisation_router
+from modules.absences.router import router as absences_router
 import models
 from cantine import models as cantine_models
 from cantine.router import router as cantine_router
@@ -353,6 +356,9 @@ async def audit_successful_mutations(request: Request, call_next):
 
 
 app.include_router(hospitalisation_router)
+app.include_router(arret_maladie_router)
+app.include_router(conge_maternite_router)
+app.include_router(absences_router)
 app.include_router(system_router)
 app.include_router(consultation_router)
 app.include_router(cantine_router)

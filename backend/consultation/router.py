@@ -5,8 +5,7 @@ from fastapi import APIRouter, Depends, HTTPException, Query, Request
 from sqlalchemy import text
 from sqlalchemy.orm import Session
 
-import crud
-import schemas
+from consultation import crud, schemas
 from auth import require_role
 from consultation.guards import (
     ensure_simple_consultation_not_early,

@@ -7,10 +7,11 @@ from fastapi.openapi.docs import get_swagger_ui_html
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
-import schemas
+from system import schemas
 from auth import authenticate, docs_user, hash_password, require_role
 from database import get_db
-from models import AppRole, AppUser, AuditLog, RhInformation, RdvOstie
+from system.models import AppRole, AppUser, AuditLog, RhInformation
+from consultation.models import RdvOstie
 
 router = APIRouter(tags=["Système"])
 
