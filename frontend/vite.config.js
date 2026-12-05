@@ -8,6 +8,7 @@ export default defineConfig({
     host: '0.0.0.0',
     watch: { usePolling: true },
     proxy: {
+      '/absences': { target: process.env.VITE_API_PROXY_TARGET || 'http://localhost:8000', changeOrigin: true },
       '/hospitalisation': {
         target: process.env.VITE_API_PROXY_TARGET || 'http://localhost:8000',
         changeOrigin: true,
