@@ -2,6 +2,7 @@ from datetime import date, datetime, time, timedelta
 from typing import List
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Request
+from sqlalchemy import text
 from sqlalchemy.orm import Session
 
 import crud
@@ -135,6 +136,8 @@ def create_rdv(
     appointment_date = schemas.normalize_local_datetime(payload.rdv_manager)
     if appointment_date.date() < local_now().date():
         raise HTTPException(409, "Un rendez-vous ne peut pas être créé pour une date passée.")
+    # Serialize appointment creation and rescheduling until the transaction commits.
+    db.execute(text("LOCK TABLE rdvostie IN SHARE ROW EXCLUSIVE MODE"))
     if crud.is_slot_blocked(db, appointment_date):
         raise HTTPException(409, "Ce créneau est bloqué par le RH car l'OSTIE est bondé.")
     if payload.lieu_consultation == "antenne":
@@ -177,6 +180,7 @@ def validate_rh(
     user: dict = Depends(require_role("production", "rh", "support")),
     db: Session = Depends(get_db),
 ):
+    db.execute(text("LOCK TABLE rdvostie IN SHARE ROW EXCLUSIVE MODE"))
     rdv = crud.get_rdv(db, rdv_id)
     if not rdv:
         raise HTTPException(404, "RDV introuvable")
