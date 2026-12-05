@@ -82,7 +82,7 @@ function Cord({ label, length, onPull, uid, inside = false }) {
         <path d="M5 66h24" stroke={`url(#cf-s-${uid})`} strokeWidth="1.5" />
       </svg>
       <span className="cf-label">{uid === "reg" ? <>Règlement intérieur<br />Connecteo</> : label}</span>
-      {!inside && <span className={`cf-discovery${dy >= threshold ? " is-ready" : ""}`} aria-hidden="true"><svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M12 5v14m-6-6 6 6 6-6"/></svg><span>{dy >= threshold ? "Relâchez pour ouvrir" : dragging ? "Continuez" : ""}</span></span>}
+      {!inside && dragging && <span className={`cf-discovery${dy >= threshold ? " is-ready" : ""}`} aria-hidden="true"><svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M12 5v14m-6-6 6 6 6-6"/></svg><span>{dy >= threshold ? "Relâchez pour ouvrir" : dragging ? "Continuez" : ""}</span></span>}
     </div>
   );
 }
@@ -244,9 +244,9 @@ export default function CurtainFaq({ sections = [], regulation = REGLEMENT_INTER
     <>
       <style>{CF_CSS}</style>
       <div className="cf-cord-area"><div className="cf-cords">
-        <Cord uid="services" label="Services" length={24} onPull={() => show("tools")} />
-        <Cord uid="reg" label="Règlement intérieur Connecteo" length={24} onPull={() => show("regle")} />
-      </div><p className="cf-common-hint">Tirez un cordon vers le bas</p></div>
+        <Cord uid="services" label="Services" length={12} onPull={() => show("tools")} />
+        <Cord uid="reg" label="Règlement intérieur Connecteo" length={12} onPull={() => show("regle")} />
+      </div><p className="cf-common-hint">↓ Tirez un cordon pour ouvrir</p></div>
       {typeof document !== "undefined" ? createPortal(curtain, document.body) : null}
     </>
   );
@@ -480,4 +480,13 @@ const CF_CSS = `
 .cf-cord-area .cf-discovery.is-ready{color:#15613c;background:#d5f5df}
 .cf-common-hint{margin:2px 0 0;text-align:center;font:600 11px system-ui;color:#365d54;background:#f2faf5;border-radius:8px;padding:4px 6px}
 .cf-cord-area .cf-cords .cf-label{animation:none}
+
+.cf-cord-area{box-sizing:border-box;padding:8px 12px 10px;border-radius:16px;background:#103e2d;flex:0 0 auto;max-width:440px}
+.cf-cord-area .cf-cords{grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:12px}
+.cf-cord-area .cf-cord{min-height:86px}
+.cf-cord-area .cf-tassel{height:30px;width:18px}
+.cf-cord-area .cf-cord .cf-label{box-sizing:border-box;min-height:34px;font-size:12px;overflow-wrap:normal;word-break:normal}
+.cf-cord-area .cf-discovery{position:absolute;top:100%;z-index:8;background:#fff3d1;color:#654514;padding:3px 6px}
+.cf-common-hint{background:none;color:#e4f4ed;font-size:11px;padding:3px;margin-top:5px}
+.cf-cord-area .cf-cord:focus-visible{outline:2px solid #e6bd70;outline-offset:3px}
 `;

@@ -185,9 +185,7 @@ export default function App() {
       .catch((prefetchError) => console.error("Préchargement Cantine impossible :", prefetchError));
   }, [role, token]);
 
-  useEffect(() => {
-    warmCantineData();
-  }, [warmCantineData]);
+
 
   if (!token) return <LoginPage onLogin={login} error={error} />;
 

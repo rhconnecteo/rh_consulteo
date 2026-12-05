@@ -34,18 +34,18 @@ async function fetchCantineData(token, role, weekStart, includeCollaborators) {
   const week = encodeURIComponent(weekStart);
   const canManage = ["production", "rh", "support"].includes(role);
   const requests = [
-    fetch(`${API}/cantine?week_start=${week}`, { headers }),
-    fetch(`${API}/cantine/disponibles?week_start=${week}`, { headers }),
+    fetch(`${API}/cantine?week_start=${week}`, { headers, signal: AbortSignal.timeout(15000) }),
+    fetch(`${API}/cantine/disponibles?week_start=${week}`, { headers, signal: AbortSignal.timeout(15000) }),
   ];
   let collaboratorsIndex = -1;
   if (canManage && includeCollaborators) {
     collaboratorsIndex = requests.length;
-    requests.push(fetch(`${API}/cantine/collaborateurs`, { headers }));
+    requests.push(fetch(`${API}/cantine/collaborateurs`, { headers, signal: AbortSignal.timeout(15000) }));
   }
   let mailActionsIndex = -1;
   if (role === "rh") {
     mailActionsIndex = requests.length;
-    requests.push(fetch(`${API}/cantine/rh/actions-mail?week_start=${week}`, { headers }));
+    requests.push(fetch(`${API}/cantine/rh/actions-mail?week_start=${week}`, { headers, signal: AbortSignal.timeout(15000) }));
   }
   const responses = await Promise.all(requests);
   if (responses.some((response) => response.status === 401)) {
@@ -76,7 +76,7 @@ async function fetchCantineData(token, role, weekStart, includeCollaborators) {
     || (collaboratorsResponse?.ok && !Array.isArray(collaboratorsData))
     || (mailActionsResponse?.ok && !Array.isArray(mailActionsData))
   ) {
-    console.error("Réponse Cantine inattendue :", { entriesData, mealsData, collaboratorsData, mailActionsData });
+    console.warn("Réponse Cantine inattendue.");
   }
   const errors = [];
   if (!entriesValid) {
