@@ -7,6 +7,7 @@ from sqlalchemy import (
     DateTime,
     ForeignKey,
     Integer,
+    Numeric,
     SmallInteger,
     String,
     Text,
@@ -76,7 +77,7 @@ class RdvOstie(Base):
     rdv_manager     = Column(DateTime, nullable=False)
     lieu_consultation = Column(String(255), nullable=True)
     resultat        = Column(Text, nullable=True)
-    nombre_jour_absence = Column(Integer, nullable=True)
+    nombre_jour_absence = Column(Numeric(asdecimal=False), nullable=True)
     type_consultation = Column(Text, nullable=True)
     planning_jour_j_debut = Column(String(5), nullable=False, default="08:00")
     planning_jour_j_fin = Column(String(5), nullable=False, default="14:00")
