@@ -486,7 +486,7 @@ export default function LoginPage({ onLogin, error }) {
       <style>{CSS}{SHINE_CSS}</style>
 
       {/* Araignée qui suit la souris */}
-      <SpiderCursor />
+      {christmas ? <ChristmasOrnament/> : <SpiderCursor />}
 
       {/* Côté gauche : accueil et services */}
       <aside className="lg-left">
@@ -642,6 +642,13 @@ export default function LoginPage({ onLogin, error }) {
   );
 }
 const CHRISTMAS_CSS = `
+.lg-xmas-ornament{position:fixed;top:0;left:0;width:clamp(42px,5vw,76px);z-index:6;transform-origin:50% 0;animation:lg-ornament-sway 4s ease-in-out infinite;filter:drop-shadow(0 5px 7px #64112630);pointer-events:none}
+.lg-xmas-ornament svg{width:100%;height:auto;display:block;pointer-events:auto}
+@keyframes lg-ornament-sway{0%,100%{transform:rotate(calc(-5deg + var(--swing,0deg)))}50%{transform:rotate(calc(5deg + var(--swing,0deg)))}}
+.lg-xmas-sparkles{animation:lg-ornament-glow 2.5s ease-in-out infinite alternate}
+@keyframes lg-ornament-glow{from{opacity:.35}to{opacity:1}}
+@media(prefers-reduced-motion:reduce){.lg-xmas-ornament,.lg-xmas-sparkles{animation:none!important}}
+
 #root .lg-christmas{position:relative;isolation:isolate}
 .lg-xmas-global-snow{position:absolute;inset:0;z-index:5;pointer-events:none;overflow:hidden}
 .lg-xmas-global-snow .lg-xmas-flake{color:#fff;opacity:.65;filter:drop-shadow(0 0 1px #427c8b)}
@@ -724,5 +731,27 @@ function ChristmasLandscape(){
       {Array.from({length:28},(_,i)=><circle key={i} cx={i*97%1000} cy={i*53%270} r={1+i%3} fill="#fff" opacity=".8"/>)}
     </svg>
     <div className="lg-xmas-landscape-message">Joyeuses fêtes de fin d’année<small>Consulteo vous accompagne, même pendant les fêtes.</small></div>
+  </div>;
+}
+
+function ChristmasOrnament(){
+  return <div className="lg-xmas-ornament" aria-hidden="true" onPointerMove={e=>{const b=e.currentTarget.getBoundingClientRect();e.currentTarget.style.setProperty("--swing",Math.max(-12,Math.min(12,(e.clientX-b.left-b.width/2)/4))+"deg");}} onPointerLeave={e=>e.currentTarget.style.setProperty("--swing","0deg")}>
+    <svg viewBox="0 0 110 160" width="110" height="160">
+      <defs>
+        <radialGradient id="ornamentRed" cx=".3" cy=".25" r=".8"><stop stopColor="#ff9a91"/><stop offset=".35" stopColor="#d73543"/><stop offset="1" stopColor="#740e24"/></radialGradient>
+        <linearGradient id="ornamentGold"><stop stopColor="#a87528"/><stop offset=".45" stopColor="#fff0b5"/><stop offset="1" stopColor="#b58330"/></linearGradient>
+        <clipPath id="ornamentClip"><circle cx="55" cy="106" r="38"/></clipPath>
+      </defs>
+      <path d="M55 0V55" stroke="url(#ornamentGold)" strokeWidth="2"/>
+      <path d="M55 58C15 20 10 66 55 58C100 20 105 66 55 58Z" fill="#b91c1c" stroke="#f3cc82"/>
+      <path d="m52 58-17 27 13-6 5 8 5-29m0 0 17 27-13-6-5 8" fill="#a51930"/>
+      <rect x="45" y="59" width="20" height="13" rx="3" fill="url(#ornamentGold)"/>
+      <circle cx="55" cy="106" r="38" fill="url(#ornamentRed)" stroke="#e9b96a" strokeWidth="1.2"/>
+      <g clipPath="url(#ornamentClip)" fill="none" stroke="url(#ornamentGold)" strokeWidth="2">
+        <path d="M10 91Q55 125 100 91M10 103Q55 137 100 103M10 115Q55 149 100 115"/>
+      </g>
+      <path d="M28 97Q31 80 46 77" fill="none" stroke="#fff" strokeOpacity=".65" strokeWidth="4" strokeLinecap="round"/>
+      <g fill="#fff0b5" className="lg-xmas-sparkles"><path d="M79 77l3 8 8 3-8 3-3 8-3-8-8-3 8-3z"/><path d="M16 65l2 5 5 2-5 2-2 5-2-5-5-2 5-2z"/><circle cx="95" cy="115" r="2"/></g>
+    </svg>
   </div>;
 }
