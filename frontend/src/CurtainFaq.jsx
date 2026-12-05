@@ -61,9 +61,9 @@ function Cord({ label, length, onPull, uid, inside = false }) {
       <svg className="cf-tassel" width="34" height="74" viewBox="0 0 34 74" aria-hidden="true">
         <defs>
           <linearGradient id={`cf-t-${uid}`} x1="0" x2="1">
-            <stop offset="0" stopColor="#079A96" />
-            <stop offset=".45" stopColor="#7FE9E3" />
-            <stop offset="1" stopColor="#068A86" />
+            <stop offset="0" stopColor="#07554F" />
+            <stop offset=".45" stopColor="#A5E2D5" />
+            <stop offset="1" stopColor="#063B37" />
           </linearGradient>
           <linearGradient id={`cf-s-${uid}`} x1="0" x2="1">
             <stop offset="0" stopColor="#8FA5A8" />
@@ -78,7 +78,7 @@ function Cord({ label, length, onPull, uid, inside = false }) {
         {[9, 12.5, 16, 19.5, 23, 26.5].map((x) => (
           <path key={x} d={`M${x} 30L${x + (x - 17) * 0.35} 72`} stroke="#04605D" strokeWidth=".9" opacity=".5" />
         ))}
-        <path d="M5 66h24" stroke="url(#cf-s-uid)" strokeWidth="0" />
+        <path d="M5 66h24" stroke={`url(#cf-s-${uid})`} strokeWidth="1.5" />
       </svg>
       <span className="cf-label">{label}</span>
     </div>
@@ -428,4 +428,32 @@ const CF_CSS = `
   .cf-close{display:grid;place-items:center}
   @media(max-width:640px){.cf-card{width:94vw}.cf-card-head,.cf-body{padding:14px}.cf-cord-inside{display:none}.cf-title{font-size:19px}.cf-cords .cf-label{max-width:115px;font-size:10px}}
   @media(prefers-reduced-motion:reduce){.cf-overlay.is-open .cf-card,.cf-panel{animation:none!important;transition:none!important}}
+
+  /* Heavy velvet stage curtain: layered folds, stitched edges and brass hardware. */
+  .cf-assembly{inset:2vh 0;max-height:96vh;transition:transform .75s cubic-bezier(.55,0,.6,1)}
+  .cf-overlay.is-open .cf-assembly{transition:transform .45s cubic-bezier(.2,.8,.3,1)}
+  .cf-overlay{transition:visibility 0s .8s}
+  .cf-rod,.cf-cords::before{background:linear-gradient(180deg,#fff4d1 0%,#c9a45d 24%,#75501e 49%,#e9c989 65%,#604018 100%);box-shadow:0 5px 12px #001b18aa}
+  .cf-finial{background:radial-gradient(circle at 30% 22%,#fff5d6,#c9a45d 36%,#78501e 72%,#39250d)}
+  .cf-valance{height:52px;background:linear-gradient(180deg,#001d19aa,transparent 35%,#001b19bb),repeating-linear-gradient(90deg,#052d28 0%,#0b5448 2%,#237d6c 3.5%,#0b493e 5%,#032720 7%);border-radius:0 0 45% 45% / 0 0 18% 18%}
+  .cf-valance-trim{height:7px;background:linear-gradient(#fff0c1,#b38a44,#66451c)}
+  .cf-valance-trim::after{height:13px;background:repeating-linear-gradient(90deg,#d8b56d 0 2px,#795222 2px 3px,#f4d99a 3px 4px,transparent 4px 6px)}
+  .cf-panel{z-index:5;width:51%;transition:translate 1.25s cubic-bezier(.42,0,.18,1);filter:drop-shadow(8px 8px 12px #001b19aa)}
+  .cf-overlay.is-open .cf-panel-left{translate:-84% 0}
+  .cf-overlay.is-open .cf-panel-right{translate:84% 0}
+  .cf-fabric{clip-path:none;border-radius:0 0 4px 4px;background:radial-gradient(ellipse at 65% 25%,#75c4a42b,transparent 65%),linear-gradient(180deg,#001b19aa,transparent 22%,#001b1922 70%,#001b19aa),repeating-linear-gradient(90deg,#031e1b 0%,#083c33 1.4%,#196653 3%,#358b73 4.2%,#206d59 5.1%,#0a3d33 7%,#031e1b 9%);background-size:100% 100%;border-right:3px solid #a47c42;box-shadow:inset -12px 0 18px #001c18aa}
+  .cf-fabric::after{opacity:.25;mix-blend-mode:overlay}
+  .cf-fabric::before{background:repeating-linear-gradient(0deg,transparent 0 4px,#e6c48c66 4px 5px,transparent 5px 8px);inset:0 3px 0 auto;width:3px}
+  .cf-tieback{left:auto;right:4%;top:56%;transform:scale(.72);transform-origin:right center}
+  .cf-overlay.is-open .cf-wind{filter:none;animation:cf-velvet-settle 3.8s ease-in-out infinite}
+  .cf-overlay.is-open .cf-fabric{animation:none}
+  .cf-overlay.is-open .cf-sheer{animation:none}
+  .cf-sheer{background:radial-gradient(ellipse at 50% 0%,#d7f3e52b,transparent 70%)}
+  .cf-overlay.is-open .cf-card{animation:cf-rise .5s .55s both}
+  .cf-card{width:80vw}
+  .cf-rope{background:repeating-linear-gradient(145deg,#f4dfaa 0 3px,#96703c 3px 5px,#e2c78a 5px 7px,#476e61 7px 9px);box-shadow:2px 1px 4px #001c18aa}
+  .cf-tassel{filter:drop-shadow(2px 5px 3px #001b1988)}
+  @keyframes cf-velvet-settle{0%,100%{transform:skewX(0)}50%{transform:skewX(.45deg) scaleX(1.015)}}
+  @media(max-width:640px){.cf-card{width:94vw}.cf-overlay.is-open .cf-panel-left{translate:-96% 0}.cf-overlay.is-open .cf-panel-right{translate:96% 0}.cf-valance{height:32px}}
+  @media(prefers-reduced-motion:reduce){.cf-overlay,.cf-assembly,.cf-panel,.cf-overlay.is-open .cf-assembly,.cf-overlay.is-open .cf-wind,.cf-overlay.is-open .cf-card{animation:none!important;transition:none!important}.cf-card{opacity:1}}
 `;
