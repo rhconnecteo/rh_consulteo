@@ -1,3 +1,4 @@
+import "./sidebar-compact.css";
 import { lazy, Suspense, useCallback, useEffect, useRef, useState } from "react";
 import LoginPage from "./Loginpage.jsx";
 import { CONSULTEO_LOGO_BASE64 } from "./consulteoLogo.js";
