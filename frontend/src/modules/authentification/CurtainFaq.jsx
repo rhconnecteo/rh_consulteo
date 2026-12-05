@@ -489,4 +489,18 @@ const CF_CSS = `
 .cf-cord-area .cf-discovery{position:absolute;top:100%;z-index:8;background:#fff3d1;color:#654514;padding:3px 6px}
 .cf-common-hint{background:none;color:#e4f4ed;font-size:11px;padding:3px;margin-top:5px}
 .cf-cord-area .cf-cord:focus-visible{outline:2px solid #e6bd70;outline-offset:3px}
+
+/* Lightweight hanging pulls, in normal document flow. */
+.cf-cord-area{background:none;border-radius:0;padding:0 4px 2px;max-width:380px}
+.cf-cord-area .cf-cords{gap:18px;padding:0 6px}
+.cf-cord-area .cf-cords::before{left:12px;right:12px;height:4px;border-radius:8px;background:linear-gradient(#fff2c9,#bd9450,#735022)}
+.cf-cord-area .cf-cord{min-height:92px;padding-top:2px}
+.cf-cord-area .cf-rope{width:5px}
+.cf-cord-area .cf-tassel{width:25px;height:43px}
+.cf-cord-area .cf-cord .cf-label{width:100%;min-height:34px;padding:4px 2px;background:transparent;border:0;box-shadow:none;color:#174b43;font-size:12px;line-height:1.35}
+.lg-christmas .cf-cord-area .cf-cord .cf-label{color:#fff6dc;text-shadow:0 1px 3px #09271e}
+.cf-cord-area .cf-cord:hover .cf-label{background:transparent;box-shadow:none;text-decoration:underline;text-underline-offset:3px}
+.cf-cord-area .cf-common-hint{color:#365d54;background:none;font-size:11px}
+.lg-christmas .cf-cord-area .cf-common-hint{color:#e4f4ed}
+.cf-cord-area .cf-discovery{top:auto;bottom:0;transform:translateY(100%);white-space:normal;text-align:center}
 `;
