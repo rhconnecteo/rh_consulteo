@@ -1,0 +1,58 @@
+/* Consulteo — shared clay design system. Layout and business logic stay independent. */
+:root {
+  --clay-bg: #edf3f4;
+  --clay-ink: #193b46;
+  --clay-muted: #526b76;
+  --clay-primary: #08766f;
+  --clay-surface: linear-gradient(145deg,#ffffff,#edf5f4);
+  --clay-border: #d8e7e7;
+  --clay-raised: 7px 9px 18px #254e5920,inset 3px 3px 7px #ffffffed,inset -4px -5px 9px #b8d1d33d;
+  --clay-small: 3px 4px 9px #254e5920,inset 2px 2px 4px #ffffffc9,inset -2px -3px 5px #b8d1d344;
+  --clay-inset: inset 3px 3px 7px #254e5917,inset -3px -3px 7px #ffffffc9;
+  --clay-action: linear-gradient(145deg,#14958a,#08665f);
+  --clay-action-shadow: 4px 5px 10px #075e6540,inset 2px 2px 4px #ffffff40,inset -3px -4px 6px #034b5138;
+}
+#root .app-shell,#root .app-main,#root .hosp-page,#root .admin-page,#root .cantine-page,#root .rdv-page {
+  background: radial-gradient(ellipse at 10% 0%,#d9eeea88,transparent 45%),radial-gradient(ellipse at 95% 0%,#e2e3fa88,transparent 40%),var(--clay-bg);
+  color:var(--clay-ink);
+}
+#root .app-sidebar {background:linear-gradient(155deg,#244b60,#132d43);border-right:1px solid #35566b;box-shadow:5px 0 18px #193b4620,inset 2px 0 5px #ffffff12;}
+#root .app-sidebar :is(.app-sidebar-button,.app-sidebar-settings,.app-sidebar-toggle){border-radius:11px;}
+#root .app-sidebar-button.is-active {background:linear-gradient(145deg,#249d91,#08736f);box-shadow:4px 5px 9px #071f3555,inset 2px 2px 5px #ffffff35,inset -3px -3px 6px #073f4d44;}
+#root .app-sidebar-settings-menu {background:linear-gradient(145deg,#31566b,#203d57);box-shadow:0 8px 20px #081d3560;border-radius:15px;}
+#root :is(.hosp-card,.admin-panel,.cantine-header,.cantine-search,.cantine-employee-week,.cantine-addition,.cantine-roster,.cantine-week-nav,.cantine-rh-chart-panel,.cantine-rh-stat,.cantine-day-card,.cantine-dialog,.rdv-cal,.rdv-dashboard-panel,.rdv-dashboard-chart,.rdv-return-dashboard,.rdv-collaborator-appointment-card,.app-module-placeholder-card) {
+  background:var(--clay-surface);border:1px solid var(--clay-border);border-radius:19px;box-shadow:var(--clay-raised);
+}
+#root .hosp-kpis .hosp-card:nth-child(4n+1){background:linear-gradient(145deg,#f3fffc,#ccece6);}
+#root .hosp-kpis .hosp-card:nth-child(4n+2){background:linear-gradient(145deg,#fffaf0,#f9e5bd);}
+#root .hosp-kpis .hosp-card:nth-child(4n+3){background:linear-gradient(145deg,#f4f6ff,#dce6fa);}
+#root .hosp-kpis .hosp-card:nth-child(4n+4){background:linear-gradient(145deg,#fcf5ff,#e9dcf6);}
+#root .hosp-kpis strong {font-size:clamp(25px,2.5vw,34px);font-weight:750;letter-spacing:-.04em;}
+#root .hosp-track {height:10px;background:#dce9e8;box-shadow:var(--clay-inset);}
+#root .hosp-track div {background:var(--clay-action);box-shadow:inset 0 2px 3px #ffffff55;}
+#root :is(.hosp-page,.admin-page,.cantine-page,.rdv-page) :is(input:not([type=checkbox]):not([type=radio]),select,textarea) {background:#f1f7f7;border:1px solid #cddfdf;border-radius:11px;box-shadow:var(--clay-inset);color:var(--clay-ink);}
+#root .hosp-page button:not(.hosp-secondary):not(.hosp-icon-button),#root .admin-page button {background:var(--clay-action);border-radius:11px;box-shadow:var(--clay-action-shadow);color:white;}
+#root .hosp-page :is(.hosp-secondary,.hosp-icon-button) {background:var(--clay-surface);box-shadow:var(--clay-small);border:1px solid var(--clay-border);border-radius:9px;color:#08665f;}
+#root .hosp-page .hosp-icon-button:hover {background:#d4eee8;}
+#root :is(.hosp-table,.admin-table-wrap,.rdv-dashboard-table-wrap,.cantine-rh-daily-scroll) {border-radius:12px;}
+#root :is(.hosp-table,.admin-table,.rdv-dashboard-table,.cantine-rh-daily-table) th {background:#dcebe9;color:#254c55;}
+#root .hosp-table .hosp-action-cell {background:#f5faf9;}
+#root .hosp-table th.hosp-action-cell {background:#dcebe9;}
+#root :is(.hosp-table,.admin-table,.rdv-dashboard-table,.cantine-rh-daily-table) tbody tr:hover {background:#e1f1ee;}
+#root .cantine-page {--c-primary:#08766f;--c-primary-dark:#075b55;--c-primary-soft:#dcefeb;--c-surface:#f8fcfb;--c-surface-2:#e5f0ee;--c-ink:#193b46;--c-muted:#526b76;--c-line:#d8e7e7;--c-bg:#edf3f4;--shadow-sm:var(--clay-small);--shadow-md:var(--clay-raised);}
+#root .lg-root {--lg-clay-raised:var(--clay-raised);}
+#root .lg-left {background:radial-gradient(ellipse at 0% 0%,#d4eee7,transparent 60%),linear-gradient(145deg,#f9fbfc,#e8f1f1);}
+#root .lg-right {background:radial-gradient(ellipse at 80% 0%,#70b9ae66,transparent 55%),linear-gradient(155deg,#245b66,#123b48);}
+#root .lg-card {background:linear-gradient(145deg,#ffffff,#eaf4f1);border:1px solid #ffffffb0;border-radius:24px;box-shadow:12px 15px 28px #082e3d55,inset 4px 4px 8px #ffffff,inset -5px -5px 10px #b7d3ce66;}
+#root .lg-field {background:#edf5f3;border:1px solid #d1e2df;border-radius:12px;box-shadow:var(--clay-inset);}
+#root .lg-btn {background:var(--clay-action);border-radius:13px;box-shadow:var(--clay-action-shadow);}
+#root .lg-service,#root .lg-guide,#root .cb-card {background:var(--clay-surface);border-radius:17px;box-shadow:var(--clay-raised);}
+#root .rh-card {border-radius:17px;box-shadow:var(--clay-raised);}
+#root .lg-service-icon,#root .cb-cta,#root .rh-cta {border-radius:11px;box-shadow:var(--clay-action-shadow);}
+#root .lg-christmas .lg-right {background:radial-gradient(ellipse at 80% 0%,#86c8a455,transparent 55%),linear-gradient(155deg,#215c43,#092f28);}
+#root .lg-christmas .lg-btn {background:linear-gradient(145deg,#db4545,#9c171d);box-shadow:4px 6px 12px #76151d44,inset 2px 2px 5px #ffffff40,inset -3px -4px 7px #70151d55;}
+#root .lg-christmas .cb-card {background:linear-gradient(145deg,#fffdf4,#f6eacb);}
+#root .lg-christmas .lg-xmas-landscape {border-radius:18px;box-shadow:var(--clay-small);}
+#root :is(.hosp-page,.admin-page,.cantine-page,.rdv-page,.lg-root) button {transition:box-shadow .16s ease,filter .16s ease;}
+#root :is(.hosp-page,.admin-page,.cantine-page,.rdv-page,.lg-root) button:active:not(:disabled) {filter:brightness(.96);}
+@media(prefers-reduced-motion:reduce){#root :is(.hosp-page,.admin-page,.cantine-page,.rdv-page,.lg-root) button{transition:none;}}
