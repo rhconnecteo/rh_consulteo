@@ -5,6 +5,7 @@ import { CONSULTEO_LOGO_BASE64 } from "./consulteoLogo.js";
 import Icon from "./shared/Icon.jsx";
 import { preloadCantineData } from "./cantine/cantineData.js";
 import {
+  SOUND_CHOICES,
   NotificationSoundProvider,
   useNotificationSoundControl,
 } from "./shared/useNotificationSound.jsx";
@@ -254,7 +255,7 @@ function ModulePlaceholder({ title }) {
 }
 
 function AppSidebar({ role, activeModule, onChange, onWarmCantine, onLogout, onOpenRhInformation }) {
-  const { enabled: soundEnabled, error: soundError, toggle: toggleSound } = useNotificationSoundControl();
+  const { enabled: soundEnabled, error: soundError, toggle: toggleSound, sound, volume, chooseSound, changeVolume, preview } = useNotificationSoundControl();
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [collapsed, setCollapsed] = useState(
     () => localStorage.getItem("rdvSidebarCollapsed") === "true",
@@ -373,6 +374,7 @@ function AppSidebar({ role, activeModule, onChange, onWarmCantine, onLogout, onO
               <span className="app-sidebar-icon"><Icon name={soundEnabled ? "bell" : "bellOff"} /></span>
               <span className="app-sidebar-label">{soundEnabled ? "Désactiver le son" : "Activer le son"}</span>
             </button>
+            <div style={{padding:"8px",display:"grid",gap:"6px",color:"#fff"}}><label>Son<select aria-label="Son de notification" value={sound} onChange={e=>chooseSound(e.target.value)}>{Object.entries(SOUND_CHOICES).map(([key,[label]])=><option key={key} value={key}>{label}</option>)}</select></label><label>Volume<input type="range" min="0" max="1" step=".1" value={volume} onChange={e=>changeVolume(Number(e.target.value))}/></label><button className="app-sidebar-sound" onClick={()=>void preview()}>Tester le son</button></div>
             {soundError && (
               <span className="app-sidebar-sound-error" role="status" title={soundError}>
                 <Icon name="warning" size={16} /> {soundError}
