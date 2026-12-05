@@ -157,8 +157,9 @@ with engine.begin() as connection:
         "ALTER TABLE rdvostie ADD COLUMN IF NOT EXISTS resultat TEXT"
     ))
     connection.execute(text(
-        "ALTER TABLE rdvostie ADD COLUMN IF NOT EXISTS nombre_jour_absence INTEGER"
+        "ALTER TABLE rdvostie ADD COLUMN IF NOT EXISTS nombre_jour_absence NUMERIC"
     ))
+    connection.execute(text("ALTER TABLE rdvostie ALTER COLUMN nombre_jour_absence TYPE NUMERIC USING nombre_jour_absence::numeric"))
     connection.execute(text(
         "ALTER TABLE rdvostie ADD COLUMN IF NOT EXISTS type_consultation TEXT"
     ))
