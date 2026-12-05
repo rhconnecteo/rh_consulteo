@@ -84,6 +84,10 @@ def authenticate(db: Session, username: str, password: str) -> Optional[Dict[str
     if user.locked_until and user.locked_until > now:
         return None
 
+    if user.locked_until and user.locked_until <= now:
+        user.failed_login_attempts = 0
+        user.locked_until = None
+
     if not verify_password(password, user.password_hash):
         user.failed_login_attempts += 1
         if user.failed_login_attempts >= _MAX_LOGIN_ATTEMPTS:
@@ -105,6 +109,7 @@ def authenticate(db: Session, username: str, password: str) -> Optional[Dict[str
         "username": user.username,
         "role": role.code,
         "expires": int(time.time()) + 8 * 60 * 60,
+        "password_version": user.password_changed_at.isoformat() if user.password_changed_at else None,
     }, separators=(",", ":")).encode("utf-8"))
     signature = _encode(hmac.new(_SIGNING_KEY, payload.encode("ascii"), hashlib.sha256).digest())
     return {
@@ -139,6 +144,9 @@ def current_user(
     user = db.query(AppUser).filter(AppUser.user_id == user_id).first()
     if user is None or not user.is_active:
         raise HTTPException(401, "Ce compte est désactivé ou introuvable.", headers={"WWW-Authenticate": "Bearer"})
+    password_version = user.password_changed_at.isoformat() if user.password_changed_at else None
+    if decoded.get("password_version") != password_version:
+        raise HTTPException(401, "Session expirée. Veuillez vous reconnecter.", headers={"WWW-Authenticate": "Bearer"})
     role = db.query(AppRole).filter(AppRole.role_id == user.role_id).first()
     if role is None:
         raise HTTPException(401, "Le rôle de ce compte est introuvable.", headers={"WWW-Authenticate": "Bearer"})
