@@ -19,7 +19,7 @@ const RhInformationSettings = lazy(() => import("./RhInformationSettings.jsx"));
 
 const SESSION_EXPIRED = "Votre session a expiré. Veuillez vous reconnecter.";
 const MODULES = [
-  { id: "consultation", label: "Consultation", icon: "hospital" },
+  { id: "consultation", label: "Consultation", icon: "stethoscope" },
   { id: "cantine", label: "Cantine", icon: "cantine" },
   { id: "hospitalisation", label: "Hospitalisation", icon: "hospital", roles: ["rh"] },
   { id: "arret-maladie", label: "Arrêt maladie", icon: "medical", roles: ["rh"] },
