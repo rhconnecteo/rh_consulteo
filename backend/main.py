@@ -59,6 +59,10 @@ def _audit_summary(method: str, path_parts: list[str], actual_path: str) -> str:
             detail += f" #{path_parts[1]}"
     elif root == "presence":
         detail = "Suivi de présence RH mis à jour"
+    elif root in {"hospitalisation", "arret-maladie", "conge-maternite"}:
+        label = {"hospitalisation": "hospitalisation", "arret-maladie": "arrêt maladie", "conge-maternite": "congé de maternité"}[root]
+        operation = {"POST": "Création", "DELETE": "Suppression"}.get(method, "Modification")
+        detail = f"{operation} du dossier : {label}"
     elif root == "cantine":
         if path_parts[1:3] == ["rh", "rajouts"] and path_parts[-1:] == ["copier-valider"]:
             detail = "Rajouts Cantine copiés et validés"
@@ -301,6 +305,7 @@ async def audit_successful_mutations(request: Request, call_next):
     module = (
         "cantine" if root == "cantine"
         else "consultation" if root in {"rdv", "availability", "blocked-slots", "presence"}
+        else root if root in {"hospitalisation", "arret-maladie", "conge-maternite"}
         else "system"
     )
     entity_types = {
