@@ -775,7 +775,7 @@ function SnowmanCursor(){
     let x=50,y=70,tx=x,ty=y,raf=0,last=0,until=0,seen=false,over=false,phase=0,travel=0,slot=0,side=1,heading=0,blend=0;
     const footprints=Array(4).fill(null);
     const blocked=()=>over;
-    const move=e=>{seen=true;tx=e.clientX;ty=e.clientY;over=e.target instanceof Element&&Boolean(e.target.closest(".lg-card input, .lg-card textarea, .lg-card .lg-field"));};
+    const move=e=>{seen=true;tx=e.clientX;ty=e.clientY;over=Array.from(document.querySelectorAll(".lg-card input")).some(input=>{const b=input.getBoundingClientRect();return e.clientX>=b.left&&e.clientX<=b.right&&e.clientY>=b.top&&e.clientY<=b.bottom;});};
     const click=e=>{if(!blocked()&&Math.hypot(e.clientX-x,e.clientY-y)<45)until=performance.now()+2800;};
     const frame=t=>{
       const dt=Math.min(40,t-last||16);last=t;
@@ -943,4 +943,6 @@ const LOGIN_LAYOUT_CSS = `
 #root .lg-root .lg-right .lg-xmas-garland{top:0}
 #root .lg-root .lg-right .cf-cord-area{margin-top:12px}
 @media(max-width:900px){#root .lg-root .lg-left{height:auto;min-height:0}.lg-festive-area{margin-top:12px}}
+
+#root .lg-root .lg-right .cf-cord-area{margin-top:0;background:transparent;box-shadow:none;border:0}
 `;
