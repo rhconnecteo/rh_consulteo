@@ -88,7 +88,7 @@ class RdvReturnUpdate(BaseModel):
     resultat: Literal["consultation", "RM", "M"]
     type_consultation: str = Field(min_length=1, max_length=1000)
     retour_ostie: time
-    nombre_jour_absence: Optional[int] = Field(default=None, ge=1)
+    nombre_jour_absence: Optional[float] = Field(default=None, ge=0.5, multiple_of=0.5)
 
     @field_validator("type_consultation")
     @classmethod
@@ -108,7 +108,7 @@ class RdvReturnUpdate(BaseModel):
 
 class RdvOutcomeUpdate(BaseModel):
     resultat: Literal["consultation", "RM", "M"]
-    nombre_jour_absence: Optional[int] = Field(default=None, ge=1)
+    nombre_jour_absence: Optional[float] = Field(default=None, ge=0.5, multiple_of=0.5)
     type_consultation: str = Field(min_length=1, max_length=1000)
     retour_ostie: Optional[time] = None
 
@@ -228,7 +228,7 @@ class AuditLogOut(BaseModel):
 class RdvOut(RdvBase):
     id: int
     resultat: Optional[str]
-    nombre_jour_absence: Optional[int]
+    nombre_jour_absence: Optional[float]
     type_consultation: Optional[str]
     validation_rh: bool
     validation_date: Optional[datetime]
