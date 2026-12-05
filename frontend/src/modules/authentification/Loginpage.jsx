@@ -1,3 +1,4 @@
+import { createPortal } from "react-dom";
 import SpiderCursor from "./SpiderCursor.jsx";
 import ServiceSlogans from "./ServiceSlogans.jsx";
 import { useRef } from "react";
@@ -775,7 +776,7 @@ function SnowmanCursor(){
     let x=50,y=70,tx=x,ty=y,raf=0,last=0,until=0,seen=false,over=false,phase=0,travel=0,slot=0,side=1,heading=0,blend=0;
     const footprints=Array(4).fill(null);
     const blocked=()=>over;
-    const move=e=>{seen=true;tx=e.clientX;ty=e.clientY;over=Array.from(document.querySelectorAll(".lg-card input")).some(input=>{const b=input.getBoundingClientRect();return e.clientX>=b.left&&e.clientX<=b.right&&e.clientY>=b.top&&e.clientY<=b.bottom;});};
+    const move=e=>{seen=true;tx=e.clientX;ty=e.clientY;over=Array.from(document.querySelectorAll(".lg-right .lg-card input:not([type=checkbox])")).some(input=>{const b=input.getBoundingClientRect();return e.clientX>=b.left&&e.clientX<=b.right&&e.clientY>=b.top&&e.clientY<=b.bottom;});};
     const click=e=>{if(!blocked()&&Math.hypot(e.clientX-x,e.clientY-y)<45)until=performance.now()+2800;};
     const frame=t=>{
       const dt=Math.min(40,t-last||16);last=t;
@@ -839,7 +840,7 @@ function SnowmanCursor(){
     window.addEventListener("pointermove",move,{passive:true});window.addEventListener("click",click);visibility();
     return()=>{cancelAnimationFrame(raf);document.removeEventListener("visibilitychange",visibility);window.removeEventListener("pointermove",move);window.removeEventListener("click",click);};
   },[]);
-  return <div ref={ref} aria-hidden="true" style={{position:"fixed",inset:0,zIndex:60,pointerEvents:"none",visibility:"hidden"}}>
+  return createPortal(<div ref={ref} aria-hidden="true" style={{position:"fixed",inset:0,zIndex:9999,pointerEvents:"none",visibility:"hidden"}}>
     {Array.from({length:4},(_,i)=><svg key={i} className="sm-print" viewBox="0 0 18 26" width="12" height="18" style={{position:"absolute",top:0,left:0,opacity:0}}><path d="M5 2Q9-1 13 3L16 11Q16 16 11 17L6 17Q2 16 2 11Z M5 20Q9 18 13 20L12 25H6Z" fill="#8caeb7" stroke="#f8fafc" strokeWidth=".8"/><path d="M4 7h10M4 11h10" stroke="#d9e9ed" strokeWidth="1"/></svg>)}
     <div className="lg-snowman-cursor">
     <svg viewBox="0 0 110 150" width="90" height="123" style={{overflow:"visible"}}>
@@ -864,7 +865,7 @@ function SnowmanCursor(){
         <g className="sm-arm-r" fill="none" strokeLinecap="round" strokeLinejoin="round"><path d="M79 73 94 84 101 73" stroke="#644536" strokeWidth="6"/><path d="M101 73 105 65M101 73 95 66" stroke="#644536" strokeWidth="3"/><path d="M80 72 94 82" stroke="#ad8260" strokeWidth="1.5"/></g>
       </g>
     </svg></div>
-  </div>;
+  </div>, document.body);
 }
 
 const CHRISTMAS_FIT_CSS = `
