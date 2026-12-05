@@ -1,0 +1,299 @@
+from datetime import datetime, timezone
+from ipaddress import ip_address
+from typing import Optional
+
+from fastapi import APIRouter, Depends, HTTPException, Query, Request
+from fastapi.openapi.docs import get_swagger_ui_html
+from sqlalchemy.exc import IntegrityError
+from sqlalchemy.orm import Session
+
+import schemas
+from auth import authenticate, docs_user, hash_password, require_role
+from database import get_db
+from models import AppRole, AppUser, AuditLog, RhInformation
+
+router = APIRouter(tags=["Système"])
+
+
+def _client_ip(request: Request):
+    if not request.client:
+        return None
+    try:
+        return str(ip_address(request.client.host))
+    except ValueError:
+        return None
+
+
+@router.get("/")
+def root():
+    return {"message": "API RDV Ostie opérationnelle 🚀"}
+
+
+@router.get("/docs", include_in_schema=False)
+def swagger_docs(_: dict = Depends(docs_user)):
+    return get_swagger_ui_html(
+        openapi_url="/openapi.json",
+        title="API RDV Ostie - Swagger UI",
+    )
+
+
+@router.get("/openapi.json", include_in_schema=False)
+def openapi_schema(request: Request):
+    return request.app.openapi()
+
+
+@router.post("/auth/login", response_model=schemas.LoginResponse)
+def login(payload: schemas.LoginRequest, request: Request, db: Session = Depends(get_db)):
+    result = authenticate(db, payload.username, payload.password)
+    source_ip = _client_ip(request)
+    user_agent = request.headers.get("user-agent", "")[:500] or None
+    if result is None:
+        db.add(AuditLog(
+            actor_username=payload.username[:80],
+            action="login_failed",
+            module="auth",
+            summary="Échec de connexion",
+            source_ip=source_ip,
+            user_agent=user_agent,
+        ))
+        db.commit()
+        raise HTTPException(401, "Nom d'utilisateur ou mot de passe incorrect.")
+    db.add(AuditLog(
+        actor_user_id=int(result["user_id"]),
+        actor_username=result["username"],
+        action="login",
+        module="auth",
+        summary="Connexion réussie",
+        source_ip=source_ip,
+        user_agent=user_agent,
+    ))
+    db.commit()
+    return result
+
+
+def _user_out(user: AppUser, role: AppRole) -> dict:
+    return {
+        "user_id": user.user_id,
+        "username": user.username,
+        "employee_number": user.employee_number,
+        "first_name": user.first_name,
+        "last_name": user.last_name,
+        "email": user.email,
+        "role_code": role.code,
+        "is_active": user.is_active,
+        "last_login_at": user.last_login_at,
+        "created_at": user.created_at,
+    }
+
+
+def _user_audit_data(user: AppUser, role_code: str) -> dict:
+    return {
+        "user_id": user.user_id,
+        "username": user.username,
+        "employee_number": user.employee_number,
+        "first_name": user.first_name,
+        "last_name": user.last_name,
+        "email": user.email,
+        "role_code": role_code,
+        "is_active": user.is_active,
+    }
+
+
+@router.get("/admin/users", response_model=list[schemas.UserOut])
+def list_users(
+    _: dict = Depends(require_role("rh")),
+    db: Session = Depends(get_db),
+):
+    rows = (
+        db.query(AppUser, AppRole)
+        .join(AppRole, AppRole.role_id == AppUser.role_id)
+        .order_by(AppUser.created_at.desc(), AppUser.user_id.desc())
+        .all()
+    )
+    return [_user_out(user, role) for user, role in rows]
+
+
+@router.post("/admin/users", response_model=schemas.UserOut, status_code=201)
+def create_user(
+    payload: schemas.UserCreate,
+    request: Request,
+    actor: dict = Depends(require_role("rh")),
+    db: Session = Depends(get_db),
+):
+    role = db.query(AppRole).filter(AppRole.code == payload.role_code).first()
+    if role is None:
+        raise HTTPException(422, "Le rôle demandé n'existe pas dans app_roles.")
+    user = AppUser(
+        username=payload.username.strip(),
+        password_hash=hash_password(payload.password),
+        employee_number=payload.employee_number.strip() if payload.employee_number else None,
+        first_name=payload.first_name.strip() if payload.first_name else None,
+        last_name=payload.last_name.strip() if payload.last_name else None,
+        email=payload.email.strip() if payload.email else None,
+        role_id=role.role_id,
+        is_active=True,
+    )
+    db.add(user)
+    try:
+        db.flush()
+        db.add(AuditLog(
+            actor_user_id=int(actor["user_id"]),
+            actor_username=actor["username"],
+            action="create",
+            module="users",
+            entity_type="app_user",
+            entity_id=str(user.user_id),
+            summary=f"Création du compte {user.username}",
+            after_data=_user_audit_data(user, role.code),
+            source_ip=_client_ip(request),
+            user_agent=request.headers.get("user-agent", "")[:500] or None,
+        ))
+        db.commit()
+        db.refresh(user)
+    except IntegrityError as error:
+        db.rollback()
+        raise HTTPException(409, "Ce nom d'utilisateur ou matricule est déjà utilisé.") from error
+    return _user_out(user, role)
+
+
+@router.patch("/admin/users/{user_id}", response_model=schemas.UserOut)
+def update_user(
+    user_id: int,
+    payload: schemas.UserUpdate,
+    request: Request,
+    actor: dict = Depends(require_role("rh")),
+    db: Session = Depends(get_db),
+):
+    user = db.query(AppUser).filter(AppUser.user_id == user_id).first()
+    if user is None:
+        raise HTTPException(404, "Utilisateur introuvable.")
+
+    updates = payload.model_dump(exclude_unset=True)
+    role = db.query(AppRole).filter(AppRole.role_id == user.role_id).first()
+    if role is None:
+        raise HTTPException(409, "Le rôle actuel de cet utilisateur est introuvable.")
+    if int(actor["user_id"]) == user_id and (
+        updates.get("is_active") is False
+        or (updates.get("role_code") is not None and updates["role_code"] != role.code)
+    ):
+        raise HTTPException(409, "Vous ne pouvez pas désactiver votre compte ni modifier votre propre rôle.")
+    if "is_active" in updates and updates["is_active"] is None:
+        raise HTTPException(422, "Le statut du compte doit être actif ou inactif.")
+
+    before = _user_audit_data(user, role.code)
+    password_changed = bool(updates.pop("new_password", None))
+    new_password = payload.new_password if password_changed else None
+    role_code = updates.pop("role_code", None)
+    if role_code:
+        new_role = db.query(AppRole).filter(AppRole.code == role_code).first()
+        if new_role is None:
+            raise HTTPException(422, "Le rôle demandé n'existe pas dans app_roles.")
+        user.role_id = new_role.role_id
+        role = new_role
+    for field in ("username", "employee_number", "first_name", "last_name", "email", "is_active"):
+        if field in updates:
+            value = updates[field]
+            if field in {"employee_number", "first_name", "last_name", "email"}:
+                value = value.strip() if value else None
+            setattr(user, field, value)
+    if password_changed:
+        user.password_hash = hash_password(new_password)
+        user.password_changed_at = datetime.now(timezone.utc)
+    user.updated_at = datetime.now(timezone.utc)
+    after = _user_audit_data(user, role.code)
+    if password_changed:
+        after["password_changed"] = True
+
+    db.add(AuditLog(
+        actor_user_id=int(actor["user_id"]),
+        actor_username=actor["username"],
+        action="update",
+        module="users",
+        entity_type="app_user",
+        entity_id=str(user.user_id),
+        summary=f"Modification du compte {user.username}",
+        before_data=before,
+        after_data=after,
+        source_ip=_client_ip(request),
+        user_agent=request.headers.get("user-agent", "")[:500] or None,
+    ))
+    try:
+        db.commit()
+        db.refresh(user)
+    except IntegrityError as error:
+        db.rollback()
+        raise HTTPException(409, "Le nom d'utilisateur ou le matricule est déjà utilisé.") from error
+    return _user_out(user, role)
+
+
+@router.get("/admin/audit-logs", response_model=list[schemas.AuditLogOut])
+def list_audit_logs(
+    actor_user_id: Optional[int] = None,
+    module: Optional[str] = Query(default=None, max_length=40),
+    start: Optional[datetime] = None,
+    end: Optional[datetime] = None,
+    limit: int = Query(default=100, ge=1, le=200),
+    offset: int = Query(default=0, ge=0),
+    _: dict = Depends(require_role("rh")),
+    db: Session = Depends(get_db),
+):
+    query = db.query(AuditLog)
+    if actor_user_id is not None:
+        query = query.filter(AuditLog.actor_user_id == actor_user_id)
+    if module:
+        query = query.filter(AuditLog.module == module)
+    if start:
+        query = query.filter(AuditLog.occurred_at >= start)
+    if end:
+        query = query.filter(AuditLog.occurred_at <= end)
+    rows = query.order_by(AuditLog.occurred_at.desc(), AuditLog.audit_id.desc()).offset(offset).limit(limit).all()
+    return [
+        {
+            "audit_id": row.audit_id,
+            "occurred_at": row.occurred_at,
+            "actor_user_id": row.actor_user_id,
+            "actor_username": row.actor_username,
+            "action": row.action,
+            "module": row.module,
+            "entity_type": row.entity_type,
+            "entity_id": row.entity_id,
+            "summary": row.summary,
+            "before_data": row.before_data,
+            "after_data": row.after_data,
+            "source_ip": str(row.source_ip) if row.source_ip else None,
+            "user_agent": row.user_agent,
+        }
+        for row in rows
+    ]
+
+
+@router.get("/information-rh", response_model=schemas.RhInformationOut)
+def get_rh_information(db: Session = Depends(get_db)):
+    information = db.query(RhInformation).filter(RhInformation.id == 1).first()
+    return {
+        "text": information.text if information else None,
+        "link": information.link if information else None,
+        "urgent": information.urgent if information else False,
+    }
+
+
+@router.put("/rh/information", response_model=schemas.RhInformationOut)
+def update_rh_information(
+    payload: schemas.RhInformationUpdate,
+    _: dict = Depends(require_role("rh")),
+    db: Session = Depends(get_db),
+):
+    information = db.query(RhInformation).filter(RhInformation.id == 1).first()
+    if information is None:
+        information = RhInformation(id=1)
+        db.add(information)
+    information.text = payload.text
+    information.link = str(payload.link) if payload.link else None
+    information.urgent = payload.urgent
+    db.commit()
+    db.refresh(information)
+    return {
+        "text": information.text,
+        "link": information.link,
+        "urgent": information.urgent,
+    }

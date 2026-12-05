@@ -1,0 +1,482 @@
+@import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap');
+  .rdv-page { font-family: 'Inter', 'Segoe UI', system-ui, -apple-system, sans-serif; }
+  .rdv-role-badge { display: inline-flex; align-items: center; gap: 8px; padding: 5px 13px; border: 1px solid; border-radius: 999px; font-size: .62em; font-weight: 800; line-height: 1.25; letter-spacing: .12em; text-transform: uppercase; vertical-align: middle; animation: rdv-role-glow 2.4s ease-in-out infinite; }
+  .rdv-role-badge.rh { color: #087c78; background: linear-gradient(135deg, #e8fbf8, #c8f4ed); border-color: #75d8cc; box-shadow: 0 4px 14px rgba(8, 124, 120, .16); }
+  .rdv-role-badge.support { color: #3557a0; background: linear-gradient(135deg, #edf3ff, #d9e5ff); border-color: #9bb4e8; box-shadow: 0 4px 14px rgba(53, 87, 160, .16); }
+  .rdv-role-badge.production { color: #99500a; background: linear-gradient(135deg, #fff5df, #ffe2b5); border-color: #f0bc67; box-shadow: 0 4px 14px rgba(153, 80, 10, .16); }
+  .rdv-role-dot { width: 8px; height: 8px; flex: 0 0 8px; border-radius: 50%; background: currentColor; animation: rdv-role-blink 1.4s ease-in-out infinite; }
+  @keyframes rdv-role-glow { 0%, 100% { transform: translateY(0); filter: brightness(1); } 50% { transform: translateY(-1px); filter: brightness(1.06); } }
+  @keyframes rdv-role-blink { 0%, 100% { opacity: 1; box-shadow: 0 0 0 0 currentColor; } 50% { opacity: .45; box-shadow: 0 0 0 4px transparent; } }
+  .rdv-urgent-presence { display: flex; align-items: center; gap: 12px; width: fit-content; max-width: 100%; padding: 10px 16px; border: 2px solid #1F8F5B; border-radius: 10px; background: #DDF3E7; color: #0E6B3D; font-weight: 800; font-size: 1rem; line-height: 1.4; box-shadow: 0 0 0 3px rgba(31, 143, 91, .12); animation: rdv-urgent-flash 1.2s ease-in-out infinite; }
+  .rdv-urgent-icon { display: inline-flex; flex: 0 0 auto; }
+  @keyframes rdv-urgent-flash { 0%, 100% { background: #DDF3E7; box-shadow: 0 0 0 3px rgba(31, 143, 91, .12); } 50% { background: #C8EAD5; box-shadow: 0 0 0 6px rgba(31, 143, 91, .24); } }
+  .cantine-page { min-height: 100%; box-sizing: border-box; padding: 24px clamp(16px, 3vw, 36px); color: #14343B; font: 14px 'Segoe UI', system-ui, sans-serif; background: #F2F5F3; }
+  .cantine-header, .cantine-section-heading, .cantine-week-nav, .cantine-dialog-actions { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+  .cantine-header { flex-wrap: wrap; margin-bottom: 20px; }
+  .cantine-header h1 { margin: 0; font-size: 28px; }
+  .cantine-header p { margin: 5px 0 0; color: #5B6F6C; }
+  .cantine-eyebrow { color: #0F6B73 !important; font-size: 12px; font-weight: 800; letter-spacing: .12em; text-transform: uppercase; }
+  .cantine-week-nav, .cantine-search, .cantine-employee-week, .cantine-addition, .cantine-roster { padding: 14px; border: 1px solid #E4EBE8; border-radius: 12px; background: #fff; }
+  .cantine-week-nav button, .cantine-addition button, .cantine-actions button, .cantine-dialog button { min-height: 36px; padding: 8px 12px; border: 0; border-radius: 7px; background: #0F6B73; color: #fff; cursor: pointer; font: inherit; font-weight: 650; }
+  .cantine-week-nav button { min-width: 36px; font-size: 20px; }
+  .cantine-search { margin-bottom: 16px; }
+  .cantine-search label { display: grid; gap: 6px; color: #14343B; font-weight: 700; }
+  .cantine-search label > span { color: #5B6F6C; font-size: 12px; font-weight: 400; }
+  .cantine-search-row { display: flex; gap: 8px; }
+  .cantine-search-row input, .cantine-addition input, .cantine-dialog input { box-sizing: border-box; min-height: 38px; padding: 8px 10px; border: 1px solid #CBD6D2; border-radius: 7px; color: #14343B; font: inherit; font-size: 14px; }
+  .cantine-search-row input { flex: 1; min-width: 0; }
+  .cantine-search-row button, .cantine-available-list button { min-height: 36px; padding: 8px 12px; border: 0; border-radius: 7px; background: #0F6B73; color: #fff; cursor: pointer; font: inherit; font-weight: 650; }
+  .cantine-search-row .cantine-secondary { border: 1px solid #CBD6D2; background: #fff; color: #14343B; }
+  .cantine-employee-week { margin-bottom: 16px; }
+  .cantine-day-grid { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 8px; }
+  .cantine-day-card { min-width: 0; min-height: 150px; padding: 10px; border: 1px solid #B9D7C8; border-radius: 9px; background: #E8F2ED; }
+  .cantine-day-card.is-missing { border-color: #F0C3BE; background: #FCEBE9; }
+  .cantine-day-card h3 { margin: 7px 0 1px; font-size: 13px; text-transform: uppercase; }
+  .cantine-day-card > small { color: #5B6F6C; }
+  .cantine-day-card p { display: grid; gap: 2px; margin: 7px 0 0; padding: 6px; border-radius: 5px; background: rgba(255,255,255,.7); font-size: 11px; }
+  .cantine-day-card p b { color: #5B6F6C; font-size: 9px; text-transform: uppercase; }
+  .cantine-day-status { color: #0F6B73; font-size: 9px; font-weight: 800; }
+  .cantine-day-card.is-missing .cantine-day-status { color: #B73D34; }
+  .cantine-addition { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); align-items: end; gap: 12px; margin-bottom: 16px; }
+  .cantine-addition h2, .cantine-addition p { grid-column: 1 / -1; margin: 0; }
+  .cantine-addition p { margin-top: -8px; color: #5B6F6C; }
+  .cantine-addition label, .cantine-dialog label { display: grid; gap: 5px; color: #526561; font-size: 12px; font-weight: 650; }
+  .cantine-addition input { width: 100%; }
+  .cantine-collaborator-empty { padding: 10px; color: #5B6F6C; }
+  .cantine-addition .cantine-new-collaborator { justify-self: start; border: 1px solid #CBD6D2; background: #fff; color: #14343B; }
+  .cantine-day-picker { display: flex; flex-wrap: wrap; gap: 6px; grid-column: 1 / -1; margin: 0; padding: 10px; border: 1px solid #E4EBE8; border-radius: 8px; }
+  .cantine-day-picker legend { color: #526561; font-size: 12px; font-weight: 650; }
+  .cantine-day-picker button { flex: 1 1 100px; background: #FCEBE9; color: #14343B; }
+  .cantine-day-picker button.is-selected { background: #0F6B73; color: #fff; }
+  .cantine-day-picker button:disabled { opacity: .5; cursor: not-allowed; }
+  .cantine-addition .cantine-selected-person { margin: 0; color: #14343B; font-size: 13px; }
+  .cantine-simple-add { background: #F4F8F6; }
+  .cantine-section-heading { margin-bottom: 10px; }
+  .cantine-section-heading h2, .cantine-addition h2 { margin: 0; font-size: 18px; }
+  .cantine-section-heading span { color: #5B6F6C; }
+  .cantine-rh-stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 10px; margin-bottom: 12px; }
+  .cantine-rh-stats article, .cantine-rh-pending-stat { display: grid; gap: 3px; padding: 12px; border: 1px solid #E4EBE8; border-radius: 8px; background: #F4F8F6; text-align: left; }
+  .cantine-rh-pending-stat { cursor: pointer; font: inherit; }
+  .cantine-rh-pending-stat:hover, .cantine-rh-pending-stat[aria-expanded="true"] { border-color: #0F6B73; background: #E8F2ED; }
+  .cantine-rh-pending-stat strong, .cantine-rh-pending-stat span { display: block; }
+  .cantine-rh-stats strong { color: #0F6B73; font-size: 22px; }
+  .cantine-rh-stats span { color: #5B6F6C; font-size: 12px; }
+  .cantine-pending-approvals { display: grid; gap: 8px; margin-top: 12px; }
+  .cantine-pending-approvals h3 { margin: 0; color: #14343B; font-size: 14px; }
+  .cantine-pending-approvals article { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 10px; border: 1px solid #E4EBE8; border-radius: 8px; background: #fff; }
+  .cantine-pending-approvals article > div:first-child { display: grid; gap: 4px; }
+  .cantine-pending-approvals article span { color: #5B6F6C; font-size: 12px; }
+  .cantine-rh-dashboard button, .cantine-day-card .cantine-actions button { min-height: 34px; margin: 2px; padding: 7px 10px; border: 0; border-radius: 7px; background: #0F6B73; color: #fff; cursor: pointer; font: inherit; font-weight: 650; }
+  .cantine-day-card .cantine-actions button.cantine-reject, .cantine-day-card > button.cantine-reject { background: #B73D34; }
+  .cantine-rh-dashboard button:disabled, .cantine-day-card button:disabled { opacity: .6; cursor: wait; }
+  .cantine-rh-dashboard .cantine-rh-pending-stat { margin: 0; background: #F4F8F6; color: #14343B; }
+  .cantine-rh-dashboard .cantine-rh-pending-stat:hover, .cantine-rh-dashboard .cantine-rh-pending-stat[aria-expanded="true"] { background: #E8F2ED; }
+  .cantine-table-wrap { overflow: auto; }
+  .cantine-table { width: 100%; border-collapse: collapse; text-align: left; }
+  .cantine-table th, .cantine-table td { padding: 11px 9px; border-bottom: 1px solid #E4EBE8; vertical-align: middle; }
+  .cantine-table th { color: #5B6F6C; font-size: 12px; }
+  .cantine-table td small { display: block; margin-top: 3px; color: #70827E; }
+  .cantine-actions { display: flex; flex-wrap: wrap; gap: 6px; }
+  .cantine-actions button:disabled, .cantine-addition button:disabled, .cantine-dialog button:disabled { opacity: .6; cursor: wait; }
+  .cantine-actions .cantine-reject { background: #B73D34; }
+  .cantine-available { margin-top: 16px; }
+  .cantine-available-list { display: grid; gap: 8px; }
+  .cantine-available-list article { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 10px; border: 1px solid #E4EBE8; border-radius: 8px; }
+  .cantine-available-list small { display: block; margin-top: 4px; color: #5B6F6C; }
+  .cantine-badge { display: inline-block; padding: 4px 8px; border-radius: 99px; font-size: 12px; font-weight: 700; }
+  .cantine-free { background: #E8F3FF; color: #1D5A96; }
+  .cantine-pending { background: #FFF3D5; color: #815600; }
+  .cantine-approved { background: #DDF3E7; color: #12643E; }
+  .cantine-empty, .cantine-note { padding: 14px; color: #5B6F6C; }
+  .cantine-message { margin-bottom: 12px; padding: 11px 14px; border-radius: 8px; }
+  .cantine-error { background: #FBE1DE; color: #8F1D14; }
+  .cantine-success { background: #DDF3E7; color: #12643E; }
+  .cantine-dialog-backdrop { position: fixed; inset: 0; z-index: 20; display: grid; place-items: center; padding: 16px; background: rgba(12, 31, 34, .42); }
+  .cantine-dialog { display: grid; gap: 14px; width: min(440px, 100%); box-sizing: border-box; padding: 22px; border-radius: 12px; background: #fff; box-shadow: 0 12px 50px rgba(0,0,0,.2); }
+  .cantine-dialog h2, .cantine-dialog p { margin: 0; }
+  .cantine-dialog p { color: #5B6F6C; }
+  .cantine-dialog-actions { justify-content: flex-end; }
+  .cantine-dialog .cantine-secondary { border: 1px solid #CBD6D2; background: #fff; color: #14343B; }
+  .rdv-presence-count { display: flex; align-items: center; gap: 12px; padding: 8px 14px; border: 2px solid #E5A0BC; border-radius: 10px; background: #FCE8F0; color: #007F7B; }
+  .rdv-presence-count-number { font-size: 2rem; font-weight: 900; line-height: 1; }
+  .rdv-presence-count-label { font-size: .9rem; font-weight: 800; }
+  .rdv-presence-count-source { display: block; margin-top: 3px; font-size: .72rem; font-weight: 600; }
+  .rdv-collaborator-presence { display: flex; align-items: center; gap: 14px; width: fit-content; max-width: 100%; margin-bottom: 16px; padding: 14px 20px; border: 3px solid #E5A0BC; border-radius: 12px; background: #FCE8F0; color: #007F7B; box-shadow: 0 3px 12px rgba(143, 49, 90, .14); }
+  .rdv-collaborator-presence-number { font-size: clamp(2.5rem, 8vw, 3.5rem); font-weight: 900; line-height: 1; }
+  .rdv-collaborator-presence-label { font-size: clamp(1rem, 3vw, 1.25rem); font-weight: 800; }
+  .rdv-collaborator-layout { display: grid; grid-template-columns: minmax(0, 1fr) minmax(250px, 320px); align-items: start; gap: 14px; transition: grid-template-columns .25s ease; }
+  .rdv-collaborator-layout.is-sidebar-collapsed { grid-template-columns: minmax(0, 1fr) 58px; }
+  .rdv-collaborator-slots, .rdv-collaborator-appointments { min-width: 0; }
+  .rdv-collaborator-slots { padding: 14px; }
+  .rdv-collaborator-calendar-bar { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 12px; }
+  .rdv-collaborator-calendar-controls { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 7px; }
+  .rdv-collaborator-calendar-controls button { min-height: 36px; }
+  .rdv-availability-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(175px, 1fr)); gap: 10px; max-height: min(620px, calc(100vh - 270px)); overflow-y: auto; padding: 2px; }
+  .rdv-availability-day { min-width: 0; min-height: 112px; padding: 12px; border: 1px solid #DCE8E4; border-radius: 14px; background: linear-gradient(155deg, #FFFFFF 0%, #F7FBF9 100%); }
+  .rdv-availability-day.is-today { border-color: #75C7BB; background: linear-gradient(145deg, #F0FBF8 0%, #FFFFFF 100%); box-shadow: inset 0 0 0 1px rgba(15,118,110,.07); }
+  .rdv-availability-day-header { display: flex; align-items: center; justify-content: space-between; gap: 6px; margin-bottom: 11px; }
+  .rdv-availability-day-header h3 { margin: 0; color: #17383D; font-size: 13px; font-weight: 750; }
+  .rdv-availability-count { display: inline-block; margin-bottom: 8px; color: #647975; font-size: 10px; font-weight: 700; text-transform: uppercase; letter-spacing: .04em; }
+  .rdv-availability-today { padding: 2px 6px; border-radius: 999px; background: #DDF3E7; color: #12643E; font-size: 10px; font-weight: 800; }
+  .rdv-availability-times { display: flex; flex-wrap: wrap; gap: 6px; }
+  .rdv-availability-time { min-width: 55px; padding: 6px 8px; border: 1px solid #CBE8E1; border-radius: 8px; background: #E8F7F3; color: #0B6B63; font-size: 12px; font-weight: 750; font-variant-numeric: tabular-nums; text-align: center; }
+  .rdv-availability-empty { display: flex; align-items: center; min-height: 28px; margin: 0; color: #82938E; font-size: 12px; }
+  .rdv-collaborator-appointments { display: flex; flex-direction: column; gap: 10px; max-height: calc(100vh - 190px); overflow: hidden; padding: 12px; transition: padding .25s ease; }
+  .rdv-collaborator-appointments.is-collapsed { padding: 0; }
+  .rdv-collaborator-appointments-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+  .rdv-collaborator-appointments-title { display: flex; align-items: center; flex-wrap: wrap; gap: 7px; margin: 0; color: #17383D; font-size: 14px; }
+  .rdv-collaborator-appointments-count { display: inline-grid; min-width: 24px; height: 24px; place-items: center; padding: 0 6px; border-radius: 999px; background: #E8F7F3; color: #0B6B63; font-size: 12px; }
+  .rdv-collaborator-side-toggle { display: grid; width: 34px; height: 34px; flex: 0 0 34px; place-items: center; padding: 0; border: 1px solid #DCE8E4; border-radius: 10px; background: #F5F8F7; color: #355A55; font-size: 20px; font-weight: 700; cursor: pointer; }
+  .rdv-collaborator-appointments-list { display: grid; gap: 8px; min-height: 0; overflow-y: auto; padding: 1px 3px 1px 1px; }
+  .rdv-collaborator-appointment-card { display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap; padding: 10px 11px; border: 1px solid #E1EAE7; border-radius: 11px; background: #fff; box-shadow: 0 2px 6px rgba(21,59,61,.045); }
+  .rdv-collaborator-side-rail { display: flex; flex: 1; flex-direction: column; align-items: center; gap: 12px; width: 100%; padding: 12px 0; border: 0; border-radius: 14px; background: transparent; color: #355A55; cursor: pointer; }
+  .rdv-collaborator-side-rail-arrow { display: grid; width: 34px; height: 34px; place-items: center; border: 1px solid #DCE8E4; border-radius: 10px; background: #F5F8F7; font-size: 20px; font-weight: 700; }
+  .rdv-collaborator-side-rail-count { display: grid; min-width: 28px; height: 28px; place-items: center; padding: 0 6px; border-radius: 999px; background: #E8F7F3; color: #0B6B63; font-size: 13px; font-weight: 800; }
+  .rdv-collaborator-side-rail-label { writing-mode: vertical-rl; font-size: 11px; font-weight: 750; }
+  .rdv-page { color: #17383D !important; background: radial-gradient(ellipse at 92% 0%, rgba(15,107,115,.045), transparent 34%), #F3F7F6 !important; }
+  .rdv-page h1, .rdv-page h2, .rdv-page h3 { color: #17383D; letter-spacing: -.025em; }
+  .rdv-page .rdv-page-title { color: #14343B !important; -webkit-text-fill-color: #14343B; font-family: 'Segoe UI', Inter, system-ui, sans-serif; font-size: clamp(20px, 2vw, 26px); font-weight: 700; letter-spacing: -.02em; text-shadow: none; filter: none; -webkit-font-smoothing: auto; }
+  .rdv-page > header { padding-bottom: 16px; border-bottom: 1px solid #E1EAE7; }
+  .rdv-page > header h1 { margin-block: 0 5px !important; }
+  .rdv-page > header p { color: #647975 !important; }
+  .rdv-header-buttons { align-items: center; }
+  .rdv-header-buttons > button { min-height: 42px; border-radius: 11px !important; font-weight: 700 !important; transition: transform .18s ease, box-shadow .18s ease, background .18s ease; }
+  .rdv-header-buttons > button:hover { transform: translateY(-1px); box-shadow: 0 8px 18px rgba(18,57,62,.13); }
+  .rdv-segmented { padding: 4px; border: 1px solid #DFE8E5; border-radius: 12px; background: #EAF0EE; }
+  .rdv-cal, .rdv-side, .rdv-return-dashboard, .rdv-collaborator-slots, .rdv-collaborator-appointments { border: 1px solid #E3ECE9 !important; border-radius: 16px !important; background: rgba(255,255,255,.96) !important; box-shadow: 0 8px 24px rgba(21,59,61,.055), 0 1px 2px rgba(21,59,61,.04); }
+  .rdv-cal, .rdv-side { transition: box-shadow .2s ease, border-color .2s ease; }
+  .rdv-cal:hover, .rdv-side:hover { border-color: #D5E4E0 !important; box-shadow: 0 12px 30px rgba(21,59,61,.08), 0 1px 2px rgba(21,59,61,.04); }
+  .rdv-page input:not([type="checkbox"]):not([type="radio"]), .rdv-page select, .rdv-page textarea { border-color: #D3E0DC !important; border-radius: 10px !important; background: #fff; color: #17383D; transition: border-color .16s ease, box-shadow .16s ease; }
+  .rdv-page input:focus, .rdv-page select:focus, .rdv-page textarea:focus { border-color: #19828A !important; box-shadow: 0 0 0 3px rgba(15,107,115,.12); outline: none; }
+  .rdv-page button { transition: filter .16s ease, box-shadow .16s ease, transform .16s ease; }
+  .rdv-page button:not(:disabled):hover { filter: brightness(.98); }
+  .rdv-page button:disabled { cursor: not-allowed !important; }
+  .rdv-kpi-row { gap: 10px !important; }
+  .rdv-stats > button { border-radius: 10px !important; font-weight: 650 !important; }
+  .rdv-presence-count { border-radius: 13px !important; box-shadow: 0 5px 16px rgba(143,49,90,.08); }
+  .rdv-presence-editor { display: flex; align-items: end; gap: 8px; flex-wrap: wrap; width: 100%; }
+  .rdv-presence-editor > label { flex: 1 1 220px; min-width: min(220px, 100%); }
+  .rdv-presence-editor textarea { width: 100%; }
+  .rdv-presence-editor button { min-height: 40px; }
+  .rdv-presence-editor-toggle { margin-left: auto; }
+  .rdv-calendar-controls { display: flex; align-items: center; justify-content: flex-end; gap: 6px; flex-wrap: wrap; }
+  .rdv-calendar-controls button { min-height: 38px; }
+  .rdv-week-grid.is-day-view .rdv-week-appointment { white-space: normal !important; overflow-wrap: anywhere; }
+  .cantine-page { color: #17383D; background: radial-gradient(ellipse at 95% 0%, rgba(15,107,115,.05), transparent 36%), #F3F7F6; }
+  .cantine-header { margin-bottom: 24px; }
+  .cantine-header h1 { color: #17383D; font-size: clamp(26px, 3vw, 34px); font-weight: 750; letter-spacing: -.035em; }
+  .cantine-header p { color: #647975; }
+  .cantine-week-nav, .cantine-search, .cantine-employee-week, .cantine-addition, .cantine-roster { border-color: #E3ECE9; border-radius: 16px; box-shadow: 0 8px 24px rgba(21,59,61,.055); }
+  .cantine-week-nav { gap: 16px; padding: 10px 14px; }
+  .cantine-week-nav strong { color: #17383D; font-size: 14px; }
+  .cantine-page button { transition: transform .16s ease, box-shadow .16s ease, background .16s ease, border-color .16s ease; }
+  .cantine-page button:not(:disabled):hover { transform: translateY(-1px); box-shadow: 0 6px 14px rgba(16,71,73,.14); }
+  .cantine-page button:disabled { cursor: not-allowed; }
+  .cantine-page input, .cantine-page select { border-color: #D3E0DC; border-radius: 10px; }
+  .cantine-page input:focus, .cantine-page select:focus { border-color: #19828A; box-shadow: 0 0 0 3px rgba(15,107,115,.12); outline: none; }
+  .cantine-employee-week, .cantine-roster { padding: 20px; }
+  .cantine-day-card { border-radius: 12px; box-shadow: 0 3px 10px rgba(24,70,69,.04); }
+  .cantine-day-card.is-ready { border-color: #B6D8C6; background: linear-gradient(145deg, #EDF7F1, #E5F1EA); }
+  .cantine-rh-stats article, .cantine-rh-pending-stat { border-radius: 12px; }
+  .cantine-table th { background: #F5F8F7; }
+  .cantine-dialog { border: 1px solid #E3ECE9; border-radius: 18px; box-shadow: 0 24px 70px rgba(9,39,42,.22); }
+  .rdv-modal { border: 1px solid #E3ECE9 !important; border-radius: 18px !important; box-shadow: 0 24px 70px rgba(9,39,42,.2) !important; }
+
+  /* ===== Design v2 : police, boutons, interactions ===== */
+  .rdv-page, .rdv-page button, .rdv-page input, .rdv-page select, .rdv-page textarea,
+  .app-module-content, .app-module-content button { font-family: 'Inter', 'Segoe UI', system-ui, -apple-system, sans-serif !important; -webkit-font-smoothing: antialiased; }
+  .rdv-page { font-variant-numeric: tabular-nums; }
+  .rdv-page h1, .rdv-page h2, .rdv-page h3, .rdv-page h4 { font-weight: 700; letter-spacing: -.02em; }
+  .rdv-page button:not(:disabled), .app-module-content button:not(:disabled) { cursor: pointer; }
+  .rdv-page button { transition: transform .15s ease, box-shadow .15s ease, background-color .15s ease, border-color .15s ease, filter .15s ease, opacity .15s ease; }
+  .rdv-page button:not(:disabled):hover { transform: translateY(-1px); box-shadow: 0 6px 16px rgba(15,43,51,.14); filter: brightness(1.04); }
+  .rdv-page button:not(:disabled):active { transform: translateY(0) scale(.97); box-shadow: none; filter: brightness(.96); }
+  .rdv-page button:disabled { opacity: .5; cursor: not-allowed !important; }
+  .rdv-page :is(button, a, input, select, textarea):focus-visible { outline: 3px solid rgba(15,107,115,.35); outline-offset: 2px; }
+  .rdv-page input:not([type="checkbox"]):not([type="radio"]):hover, .rdv-page select:hover, .rdv-page textarea:hover { border-color: #9DB8B4 !important; }
+  .rdv-page input[type="checkbox"] { width: 17px; height: 17px; accent-color: #0F6B73; cursor: pointer; }
+
+  /* Planning : les boutons "+" apparaissent au survol de la case */
+  .rdv-slot-btn { opacity: .85; }
+  .rdv-slot-btn:hover { opacity: 1; background: #E3F3F2 !important; border-color: #0F6B73 !important; color: #0B565D !important; box-shadow: none !important; transform: none !important; filter: none !important; }
+  .rdv-cal button[title*="—"]:hover { transform: translateY(-1px) scale(1.01); box-shadow: 0 6px 14px rgba(15,43,51,.18); position: relative; z-index: 1; }
+
+  .rdv-page *::-webkit-scrollbar { width: 10px; height: 10px; }
+  .rdv-page *::-webkit-scrollbar-thumb { background: #C3D2CF; border: 3px solid transparent; background-clip: padding-box; border-radius: 99px; }
+  .rdv-page *::-webkit-scrollbar-thumb:hover { background: #9DB8B4; background-clip: padding-box; border: 3px solid transparent; }
+  .rdv-side [role="tabpanel"] > div:hover { background: #F4F9F8; }
+  .rdv-page tbody tr { transition: background-color .12s ease; }
+  .rdv-page tbody tr:hover { background: #EEF6F5; }
+  .rdv-page thead th { position: sticky; top: 0; z-index: 1; }
+
+  @keyframes rdv-fade { from { opacity: 0 } to { opacity: 1 } }
+  @keyframes rdv-pop { from { opacity: 0; transform: translateY(12px) scale(.97) } to { opacity: 1; transform: none } }
+  @keyframes rdv-toast { from { opacity: 0; transform: translateX(24px) } to { opacity: 1; transform: none } }
+  .rdv-modal { animation: rdv-pop .22s cubic-bezier(.2,.8,.2,1); }
+  .rdv-toast { animation: rdv-toast .3s cubic-bezier(.2,.8,.2,1); }
+  .rdv-page [role="alert"] { animation: rdv-fade .25s ease; }
+
+  @media (prefers-reduced-motion: reduce) { .rdv-role-badge, .rdv-role-dot, .rdv-urgent-presence { animation: none; } .rdv-page *, .rdv-modal, .rdv-toast { animation: none !important; transition: none !important; } }
+  @media (max-width: 900px) {
+    .rdv-page { height: auto !important; min-height: 100vh; overflow: visible !important; padding: 12px !important; }
+    .rdv-layout { flex-direction: column !important; }
+    .rdv-page > header { align-items: stretch !important; }
+    .rdv-page > header > div:first-child { min-width: 0; }
+    .rdv-page > header h1 { font-size: clamp(20px, 5vw, 26px) !important; }
+    .rdv-page > header .rdv-header-buttons { width: 100%; }
+    .rdv-page > header .rdv-header-buttons > * { flex: 1 1 auto; }
+    .rdv-cal { min-height: 560px; }
+    .rdv-side { min-height: 420px; }
+    .rdv-dashboard-body { grid-template-columns: 1fr !important; }
+    .rdv-collaborator-layout { grid-template-columns: 1fr; }
+    .rdv-collaborator-layout.is-sidebar-collapsed { grid-template-columns: 1fr; }
+    .rdv-collaborator-appointments.is-collapsed { max-height: none; }
+    .rdv-collaborator-appointments.is-collapsed .rdv-collaborator-side-rail { flex-direction: row; justify-content: flex-start; min-height: 46px; padding: 6px 10px; }
+    .rdv-collaborator-side-rail-label { writing-mode: horizontal-tb; }
+    .rdv-dashboard-aside { max-height: none !important; }
+    .rdv-calendar-bar { align-items: flex-start !important; flex-direction: column !important; gap: 8px !important; }
+    .rdv-calendar-bar > div { width: 100%; justify-content: space-between; }
+    .rdv-kpi-row { align-items: stretch !important; }
+    .rdv-kpi-row > input { width: 100% !important; }
+    .rdv-stats { width: 100%; }
+    .rdv-stats > * { flex: 1 1 auto; }
+    .rdv-return-dashboard { align-items: flex-start !important; }
+    .rdv-return-metrics { width: 100%; }
+    .rdv-return-metrics > * { flex: 1 1 150px; }
+    .rdv-urgent-presence { width: 100%; min-width: 0; overflow-wrap: anywhere; }
+    .rdv-dashboard-chart { overflow-x: auto; }
+    .rdv-dashboard-chart svg { min-width: 500px !important; }
+    .rdv-modal { width: min(620px, calc(100vw - 24px)) !important; max-height: calc(100vh - 24px) !important; }
+    .cantine-page { padding: 16px 12px; }
+    .cantine-table { min-width: 900px; }
+    .cantine-day-grid { grid-template-columns: repeat(7, minmax(0, 1fr)); }
+  }
+  @media (max-width: 600px) {
+    .rdv-page { padding: 10px !important; }
+    .rdv-page > header { gap: 6px !important; padding-bottom: 8px; margin-bottom: 8px !important; }
+    .rdv-page > header > div:first-child { width: 100%; }
+    .rdv-page > header h1 { font-size: clamp(18px, 4.5vw, 22px) !important; }
+    .rdv-page > header p { margin-top: 2px !important; font-size: 12px !important; }
+    .rdv-page > header .rdv-header-buttons { display: grid !important; grid-template-columns: 1fr 1fr; gap: 8px !important; }
+    .rdv-page > header .rdv-header-buttons > .rdv-segmented { grid-column: 1 / -1; }
+    .rdv-page > header .rdv-header-buttons > button { width: 100%; min-height: 36px !important; padding: 7px 9px !important; font-size: 12px !important; }
+    .rdv-segmented { padding: 3px !important; }
+    .rdv-segmented > button { min-height: 34px !important; padding: 6px 8px !important; font-size: 11.5px !important; }
+    .rdv-kpi-row { gap: 6px !important; margin-bottom: 8px !important; }
+    .rdv-kpi-row > span { font-size: 12px !important; }
+    .rdv-kpi-row > input { min-height: 36px !important; padding: 7px 10px !important; font-size: 12px !important; }
+    .rdv-cal, .rdv-side { padding: 10px !important; border-radius: 10px !important; }
+    .rdv-collaborator-slots { padding: 10px; }
+    .rdv-availability-grid { grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); max-height: none; }
+    .rdv-month { font-size: 17px !important; }
+    .rdv-return-dashboard { align-items: stretch !important; gap: 6px !important; padding: 8px !important; margin-bottom: 8px !important; }
+    .rdv-return-dashboard > span:first-child { margin-bottom: 0; font-size: 11px !important; }
+    .rdv-return-metrics { display: grid !important; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 5px !important; }
+    .rdv-return-metrics > * { min-width: 0; padding: 6px 7px !important; }
+    .rdv-return-metrics > .rdv-presence-count { grid-column: 1 / -1; }
+    .rdv-presence-count { gap: 7px !important; }
+    .rdv-presence-count-number { font-size: 1.5rem !important; }
+    .rdv-presence-count-label { font-size: .74rem !important; line-height: 1.2; }
+    .rdv-presence-count-source { font-size: .68rem !important; }
+    .rdv-return-metrics > .rdv-return-metric { justify-content: flex-start; font-size: 11px; }
+    .rdv-return-metric-label { font-size: 10px !important; line-height: 1.2; }
+    .rdv-presence-editor { display: grid; grid-template-columns: minmax(0, 1fr); gap: 8px; }
+    .rdv-presence-editor > label { min-width: 0; }
+    .rdv-presence-editor button { width: 100%; }
+    .rdv-presence-editor-toggle { width: 100%; min-height: 34px !important; margin-left: 0; padding: 6px 9px !important; font-size: 12px !important; }
+    .rdv-urgent-presence { align-items: flex-start !important; gap: 7px !important; padding: 7px 8px !important; font-size: .8rem !important; }
+    .rdv-calendar-controls { justify-content: stretch; }
+    .rdv-calendar-controls button { flex: 1 1 auto; }
+    .rdv-stats { display: grid !important; grid-template-columns: 1fr 1fr; gap: 5px !important; }
+    .rdv-stats > * { min-width: 0; justify-content: center; }
+    .rdv-stats > button { gap: 6px !important; padding: 6px 7px !important; }
+    .rdv-stats > button span:last-child { font-size: 10.5px !important; line-height: 1.15; }
+    .rdv-stats > button span:nth-child(2) { font-size: 13px !important; }
+    .rdv-dashboard-heading { align-items: stretch !important; }
+    .rdv-dashboard-filters { width: 100%; }
+    .rdv-dashboard-filters > label { flex: 1 1 130px; }
+    .rdv-dashboard-filters input { width: 100%; }
+    .rdv-modal form > div[style*="grid-template-columns"] { grid-template-columns: 1fr !important; }
+  }
+  @media (max-height: 760px) and (min-width: 901px) {
+    .rdv-page { height: 100vh !important; min-height: 0 !important; overflow: hidden !important; padding: 8px clamp(12px, 2vw, 24px) !important; }
+    .rdv-page > header { gap: 8px !important; margin-bottom: 6px !important; }
+    .rdv-page > header p { font-size: 11px !important; line-height: 1.2; }
+    .rdv-role-badge { padding: 3px 8px; }
+    .rdv-kpi-row { gap: 6px !important; margin-bottom: 6px !important; }
+    .rdv-kpi-row > span { font-size: 11px !important; }
+    .rdv-kpi-row > input { width: 220px !important; min-height: 32px !important; padding: 5px 8px !important; font-size: 11px !important; }
+    .rdv-stats { flex-wrap: nowrap; gap: 4px !important; }
+    .rdv-stats > span { gap: 5px !important; padding: 5px 8px !important; }
+    .rdv-stats > span > span:nth-child(2) { font-size: 12px !important; }
+    .rdv-stats > span > span:last-child { font-size: 10px !important; }
+    .rdv-page .rhi-access { gap: 8px; margin-block: 6px; padding: 8px 12px; }
+    .rdv-page .rhi-access-heading { font-size: 13px; }
+    .rdv-page .rhi-access-label { font-size: 11px; line-height: 1.25; }
+    .rdv-page .rhi-access-action { min-height: 34px; padding-inline: 12px; font-size: 11px; }
+    .rdv-return-dashboard { gap: 8px !important; margin-bottom: 6px !important; padding: 6px 10px !important; }
+    .rdv-return-dashboard-title { font-size: 10px !important; }
+    .rdv-return-metrics { gap: 6px !important; }
+    .rdv-presence-count { gap: 7px !important; padding: 5px 8px !important; }
+    .rdv-presence-count-number { font-size: 1.5rem !important; }
+    .rdv-presence-count-label { font-size: .78rem !important; line-height: 1.2; }
+    .rdv-presence-count-source { font-size: .62rem !important; }
+    .rdv-return-metric { gap: 6px !important; padding: 5px 8px !important; }
+    .rdv-layout { flex: 1 1 0 !important; min-height: 0 !important; }
+    .rdv-cal, .rdv-side { min-height: 0 !important; padding: 8px !important; }
+    .rdv-calendar-bar { gap: 6px !important; margin-bottom: 6px !important; }
+    .rdv-calendar-controls { gap: 4px !important; }
+    .rdv-calendar-controls button { min-height: 32px !important; padding: 5px 8px !important; font-size: 11px !important; }
+  }
+
+.rdv-page, .rdv-page button, .rdv-page input, .rdv-page select, .rdv-page textarea,
+  .app-module-content, .app-module-content button { font-family: 'Inter', 'Segoe UI', system-ui, sans-serif !important; }
+  .rdv-page h1, .rdv-page h2, .rdv-page h3, .rdv-page h4 { font-family: 'Inter', 'Segoe UI', system-ui, sans-serif !important; color: #17383D; letter-spacing: -.02em; }
+  .rdv-page .rdv-page-title {
+    color: #14343B !important;
+    -webkit-text-fill-color: #14343B;
+    background: none;
+    background-clip: border-box;
+    -webkit-background-clip: border-box;
+    text-shadow: none;
+    filter: none;
+    animation: none;
+  }
+
+  .rdv-page { color: #17383D !important; background: radial-gradient(circle at 8% 4%, rgba(201,238,226,.5), transparent 29%), radial-gradient(circle at 94% 0%, rgba(221,232,255,.38), transparent 31%), #EFF5F2 !important; }
+  .rdv-page > header { border-bottom: 1px solid #E1EAE7; }
+  .rdv-page h2, .rdv-page h3, .rdv-page h4 { text-shadow: none; }
+
+  .rdv-cal, .rdv-side, .rdv-return-dashboard, .rdv-collaborator-slots, .rdv-collaborator-appointments, .rdv-modal {
+    border: 1px solid #DCE8E2 !important;
+    border-radius: 18px !important;
+    background: linear-gradient(145deg, #FBFDFC 0%, #EFF6F2 100%) !important;
+    box-shadow: 9px 10px 22px rgba(73,101,92,.13), -7px -7px 18px rgba(255,255,255,.9), inset 1px 1px 0 rgba(255,255,255,.78) !important;
+  }
+  .rdv-cal, .rdv-side, .rdv-return-dashboard { transition: box-shadow .18s ease, transform .18s ease; }
+  .rdv-cal:hover, .rdv-side:hover, .rdv-return-dashboard:hover { box-shadow: 12px 13px 26px rgba(73,101,92,.15), -8px -8px 20px rgba(255,255,255,.92), inset 1px 1px 0 rgba(255,255,255,.8) !important; }
+
+  .rdv-page input:not([type="checkbox"]):not([type="radio"]), .rdv-page select, .rdv-page textarea {
+    border: 1px solid #D5E3DC !important;
+    border-radius: 11px !important;
+    background: linear-gradient(145deg, #EDF4F0, #FBFDFC) !important;
+    box-shadow: inset 3px 3px 6px rgba(73,101,92,.1), inset -3px -3px 6px rgba(255,255,255,.88) !important;
+  }
+  .rdv-page input:focus, .rdv-page select:focus, .rdv-page textarea:focus {
+    border-color: #0F6B73 !important;
+    box-shadow: 0 0 0 3px rgba(15,107,115,.14) !important;
+  }
+
+  .rdv-page button { transition: background-color .15s ease, border-color .15s ease, box-shadow .15s ease; }
+  .rdv-page button:not(:disabled):hover { transform: translateY(-1px); filter: none; }
+  .rdv-page button:not(:disabled):active { transform: none; filter: none; }
+  .rdv-slot-btn:hover { background: #E8F4F2 !important; color: #0B565D !important; box-shadow: 4px 5px 11px rgba(73,101,92,.12), -3px -3px 9px rgba(255,255,255,.86), inset 1px 1px 0 rgba(255,255,255,.72) !important; }
+
+  .rdv-role-badge { border: 1px solid currentColor; padding: 5px 12px; box-shadow: none; animation: none; }
+  .rdv-role-dot { animation: none; }
+  .rdv-role-badge.rh { background: #E5F3F0; }
+  .rdv-role-badge.support { background: #EAF1F8; }
+  .rdv-role-badge.production { background: #FFF2DE; }
+
+  .rdv-presence-count, .rdv-collaborator-presence, .rdv-urgent-presence {
+    border-radius: 12px !important;
+    box-shadow: 9px 10px 22px rgba(73,101,92,.13), -7px -7px 18px rgba(255,255,255,.9), inset 1px 1px 0 rgba(255,255,255,.78) !important;
+  }
+  .rdv-presence-count-number { font-family: 'Inter', 'Segoe UI', system-ui, sans-serif; }
+  .rdv-availability-day, .rdv-collaborator-appointment-card {
+    border: 1px solid #DCE8E2;
+    border-radius: 12px;
+    background: #FFFFFF;
+    box-shadow: 4px 5px 11px rgba(73,101,92,.12), -3px -3px 9px rgba(255,255,255,.86), inset 1px 1px 0 rgba(255,255,255,.72);
+  }
+  .rdv-availability-time { border-radius: 8px; background: #E8F4F0; box-shadow: none; }
+
+  @media (prefers-reduced-motion: reduce) {
+    .rdv-page *, .rdv-modal, .rdv-toast { animation: none !important; transition: none !important; }
+  }
+
+.rdv-dashboard-panel {
+  min-width: 0;
+}
+
+.rdv-dashboard-table-wrap {
+  width: 100%;
+  height: 340px;
+  overflow: auto;
+  overscroll-behavior: contain;
+  border-radius: 10px;
+}
+
+.rdv-dashboard-table {
+  width: 100%;
+  table-layout: fixed;
+}
+
+.rdv-dashboard-table th:nth-child(1),
+.rdv-dashboard-table td:nth-child(1) {
+  width: 18%;
+}
+
+.rdv-dashboard-table th:nth-child(2),
+.rdv-dashboard-table td:nth-child(2) {
+  width: 26%;
+}
+
+.rdv-dashboard-table th:nth-child(3),
+.rdv-dashboard-table td:nth-child(3) {
+  width: 38%;
+}
+
+.rdv-dashboard-table th:nth-child(4),
+.rdv-dashboard-table td:nth-child(4) {
+  width: 18%;
+}
+
+.rdv-dashboard-table td {
+  overflow-wrap: anywhere;
+}
+
+.rdv-dashboard-pagination {
+  flex-wrap: wrap;
+}
+
+.rdv-dashboard-pagination > span {
+  text-align: center;
+}
+
+@media (min-width: 601px) and (max-width: 1100px) {
+  .rdv-dashboard-table {
+    min-width: 680px;
+  }
+}
+
+@media (max-width: 900px) {
+  .rdv-dashboard-panel {
+    padding: 14px !important;
+  }
+}
+
+@media (max-width: 600px) {
+  .rdv-dashboard-panel {
+    padding: 10px !important;
+  }
+
+  .rdv-dashboard-table {
+    min-width: 600px;
+  }
+
+  .rdv-dashboard-pagination {
+    width: 100%;
+    gap: 6px;
+  }
+
+  .rdv-dashboard-pagination > button {
+    flex: 1;
+  }
+
+  .rdv-dashboard-pagination > span {
+    flex: 1 1 100%;
+    order: 1;
+  }
+}
+

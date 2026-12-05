@@ -1,0 +1,553 @@
+@import url('https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=Nunito:wght@500;600;700;800;900&display=swap');
+
+.cantine-page {
+  --c-primary: #6552e8;
+  --c-primary-dark: #4f3dcc;
+  --c-primary-soft: #eeebff;
+  --c-accent: #f29a3d;
+  --c-accent-soft: #fef3c7;
+  --c-success: #15803d;
+  --c-success-soft: #dcfce7;
+  --c-danger: #b91c1c;
+  --c-danger-soft: #fee2e2;
+  --c-bg: #f3f6f5;
+  --c-surface: #fbfaff;
+  --c-surface-2: #f1efff;
+  --c-ink: #2b2d5c;
+  --c-muted: #6b6e9e;
+  --c-line: #dddaf5;
+  --radius: clamp(16px, 1.5vw, 24px);
+  --radius-sm: clamp(12px, 1vw, 16px);
+  --shadow-sm: 4px 5px 11px rgba(86,92,160,.16), inset 2px 2px 4px rgba(255,255,255,.9), inset -2px -3px 5px rgba(120,126,190,.12);
+  --shadow-md: 10px 12px 26px rgba(86,92,160,.18), inset 4px 4px 8px rgba(255,255,255,.92), inset -5px -5px 10px rgba(120,126,190,.14);
+
+  min-height: 100%;
+  padding: clamp(10px, 1.5vw, 18px) clamp(10px, 2vw, 28px) 20px;
+  background:
+    radial-gradient(circle at 8% 4%, rgba(255,225,240,.85), transparent 26%),
+    radial-gradient(circle at 94% 2%, rgba(217,246,255,.9), transparent 28%),
+    radial-gradient(circle at 72% 100%, rgba(255,240,204,.82), transparent 30%),
+    #eeebff;
+  color: var(--c-ink);
+  font-family: "Nunito", "Segoe UI", system-ui, -apple-system, sans-serif;
+  font-size: clamp(12.5px, .82vw, 15px);
+  line-height: 1.5;
+  -webkit-font-smoothing: antialiased;
+}
+@media (prefers-color-scheme: dark) {
+  .cantine-page {
+    --c-primary: #2dd4bf;
+    --c-primary-dark: #14b8a6;
+    --c-primary-soft: #134e4a;
+    --c-accent-soft: #422006;
+    --c-success: #4ade80;
+    --c-success-soft: #14532d;
+    --c-danger: #f87171;
+    --c-danger-soft: #450a0a;
+    --c-bg: #0b1412;
+    --c-surface: #121f1c;
+    --c-surface-2: #172824;
+    --c-ink: #ecf5f3;
+    --c-muted: #9db3ad;
+    --c-line: #25403a;
+    --shadow-sm: none;
+    --shadow-md: 0 8px 24px rgba(0, 0, 0, .35);
+  }
+}
+.cantine-page *, .cantine-page *::before, .cantine-page *::after { box-sizing: border-box; }
+.cantine-page h1, .cantine-page h2, .cantine-page h3, .cantine-page p { margin: 0; }
+
+/* ---------- En-tête ---------- */
+.cantine-header {
+  display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px;
+  padding: 10px clamp(12px, 1.5vw, 18px);
+  border: 1px solid #E3ECE9; border-radius: 12px;
+  background: linear-gradient(115deg, #fff 0%, #F5FBFA 100%);
+  box-shadow: 0 8px 24px rgba(21, 59, 61, .055);
+  color: #17383D;
+}
+.cantine-header h1 { color: #17383D; font-size: clamp(23px, 2vw, 27px); line-height: 1.1; font-weight: 800; letter-spacing: -.035em; }
+.cantine-header p { margin-top: 4px; color: #647975; max-width: 60ch; font-size: 13px; }
+.cantine-header-tools { display: flex; align-items: center; justify-content: flex-end; flex-wrap: wrap; gap: 10px; }
+.cantine-week-nav {
+  display: flex; align-items: center; gap: 4px; padding: 3px;
+  background: #fff; border: 1px solid #DCE8E5;
+  border-radius: 12px; box-shadow: 0 2px 8px rgba(21, 59, 61, .06);
+}
+.cantine-week-nav strong { min-width: 150px; text-align: center; color: #17383D; font-size: 12px; font-weight: 700; text-transform: capitalize; }
+.cantine-week-nav button {
+  width: 30px; height: 30px; padding: 0; border-radius: 50%;
+  background: #E8F5F3; color: #0F6B73; font-size: 22px; line-height: 1;
+}
+.cantine-week-nav button.cantine-today-btn {
+  width: auto; padding: 0 10px; border-radius: 999px; font-size: 11px; font-weight: 700;
+}
+.cantine-week-nav button:hover:not(:disabled) { background: #fff; transform: translateY(-1px); }
+
+/* ---------- Contenu ---------- */
+.cantine-page > section, .cantine-page > form, .cantine-page > .cantine-columns,
+.cantine-page > .cantine-message, .cantine-page > .cantine-note {
+  width: 100%; margin-inline: 0;
+}
+.cantine-page > * + * { margin-top: 8px; }
+.cantine-page.is-dashboard-open > :not(style):not(.cantine-header):not(.cantine-rh-dashboard):not(.cantine-message) {
+  display: none !important;
+}
+.cantine-page .cantine-dashboard-toggle { min-width: 112px; display: inline-flex; align-items: center; justify-content: center; gap: 8px; }
+.cantine-dashboard-count { display: inline-grid; min-width: 20px; height: 20px; place-items: center; padding: 0 5px; border-radius: 999px; background: #d84b43; color: #fff; font-size: 11px; font-weight: 900; line-height: 1; }
+.cantine-page.is-dashboard-open .cantine-dashboard-toggle { background: var(--c-surface-2); color: var(--c-primary-dark); }
+.cantine-rh-dashboard.is-dashboard-hidden { display: none; }
+
+.cantine-message {
+  display: flex; align-items: center; gap: 10px; padding: 14px 18px; border-radius: var(--radius-sm);
+  font-weight: 500; box-shadow: var(--shadow-sm); border: 1px solid transparent;
+  animation: cantine-pop .25s ease-out;
+}
+.cantine-error { background: var(--c-danger-soft); color: var(--c-danger); border-color: rgba(185, 28, 28, .25); }
+.cantine-success { background: var(--c-success-soft); color: var(--c-success); border-color: rgba(21, 128, 61, .25); }
+.cantine-message > svg { flex: 0 0 auto; }
+@keyframes cantine-pop { from { opacity: 0; transform: translateY(-6px); } to { opacity: 1; transform: none; } }
+
+/* ---------- Cartes génériques ---------- */
+.cantine-search, .cantine-employee-week, .cantine-addition, .cantine-roster {
+  background: var(--c-surface); border: 1px solid var(--c-line);
+  border-radius: 12px; padding: 12px; box-shadow: var(--shadow-md);
+}
+.cantine-section-heading {
+  display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px; margin-bottom: 8px;
+}
+.cantine-section-heading h2, .cantine-addition h2 { font-size: 16px; font-weight: 700; letter-spacing: -.01em; }
+.cantine-section-heading > span {
+  padding: 4px 12px; border-radius: 999px; background: var(--c-primary-soft); color: var(--c-primary-dark);
+  font-size: 13px; font-weight: 600;
+}
+@media (prefers-color-scheme: dark) { .cantine-section-heading > span { color: var(--c-primary); } }
+.cantine-page .cantine-choice-link {
+  display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 14px 20px;
+  padding: 18px; border: 1.5px solid #E8BF5A; border-left: 6px solid #E99A10; border-radius: 16px;
+  background: linear-gradient(110deg, #FFF7DF 0%, #FFFCF2 60%, #F4FAF8 100%);
+  box-shadow: 0 10px 24px rgba(138, 75, 8, .12);
+}
+.cantine-choice-link-main { display: flex; align-items: center; gap: 14px; min-width: 0; }
+.cantine-choice-link-icon { display: grid; place-items: center; width: 52px; height: 52px; flex: 0 0 52px; border-radius: 15px; background: linear-gradient(145deg, #F59E0B, #FBC95A); color: #17383D; box-shadow: 0 5px 12px rgba(138, 75, 8, .18); }
+.cantine-choice-link-copy { display: grid; gap: 3px; min-width: 0; }
+.cantine-choice-link-eyebrow { color: #8A4B08; font-size: 10px; font-weight: 800; letter-spacing: .13em; }
+.cantine-choice-link h2 { color: #17383D; font-size: clamp(17px, 1.5vw, 21px); line-height: 1.2; }
+.cantine-choice-link p { color: #526963; }
+.cantine-page .cantine-choice-link-cta { display: inline-flex; align-items: center; justify-content: center; gap: 10px; min-height: 48px; padding: 0 18px; border: 1px solid #0B4F4A; border-radius: 12px; background: linear-gradient(110deg, #08403B, #0B756B); color: #fff !important; font: inherit; font-weight: 800; text-decoration: none !important; box-shadow: 0 7px 16px rgba(8, 64, 59, .2); transition: transform .18s ease, box-shadow .18s ease, filter .18s ease; }
+.cantine-page .cantine-choice-link-cta:hover:not(:disabled) { transform: translateY(-2px); filter: brightness(1.08); box-shadow: 0 10px 20px rgba(8, 64, 59, .25); }
+.cantine-page .cantine-choice-link-cta:disabled { cursor: not-allowed; opacity: .55; }
+.cantine-choice-link-empty { grid-column: 1 / -1; padding-top: 10px; border-top: 1px solid #E8D9AE; color: #6C6450 !important; }
+.cantine-choice-link form { display: grid; grid-column: 1 / -1; gap: 8px; padding-top: 14px; border-top: 1px solid #E8D9AE; }
+.cantine-choice-link form label { display: grid; gap: 3px; font-weight: 700; }
+.cantine-choice-link form label span { color: #526963; font-size: 12px; font-weight: 400; }
+.cantine-choice-link textarea {
+  width: 100%; min-height: 60px; padding: 9px 10px; border: 1.5px solid var(--c-line); border-radius: 8px;
+  background: var(--c-surface-2); color: var(--c-ink); font: inherit; resize: vertical;
+}
+.cantine-choice-link textarea:focus { outline: none; border-color: var(--c-primary); background: var(--c-surface); box-shadow: 0 0 0 4px rgba(15, 118, 110, .18); }
+.cantine-choice-link-error { color: var(--c-danger) !important; }
+.cantine-choice-link-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+@media (max-width: 700px) {
+  .cantine-page .cantine-choice-link { grid-template-columns: minmax(0, 1fr); padding: 14px; }
+  .cantine-choice-link-main { align-items: flex-start; }
+  .cantine-choice-link-cta { width: 100%; }
+}
+
+/* ---------- Formulaires ---------- */
+.cantine-page label { display: grid; gap: 4px; font-weight: 600; font-size: 13px; }
+.cantine-page label > span { font-weight: 400; color: var(--c-muted); font-size: 12px; }
+.cantine-page input {
+  width: 100%; height: 36px; padding: 0 10px; border: 1.5px solid var(--c-line); border-radius: 8px;
+  background: var(--c-surface-2); color: var(--c-ink); font: inherit; transition: border-color .15s, box-shadow .15s, background .15s;
+}
+.cantine-page select {
+  width: 100%; min-width: 0; height: 36px; padding: 0 10px; border: 1.5px solid var(--c-line);
+  border-radius: var(--radius-sm); background: var(--c-surface-2); color: var(--c-ink); font: inherit;
+}
+.cantine-page select:focus { outline: none; border-color: var(--c-primary); background: var(--c-surface); box-shadow: 0 0 0 4px rgba(15, 118, 110, .18); }
+.cantine-page input::placeholder { color: var(--c-muted); opacity: .8; }
+.cantine-page input:hover:not(:disabled) { border-color: var(--c-primary); }
+.cantine-page input:focus { outline: none; border-color: var(--c-primary); background: var(--c-surface); box-shadow: 0 0 0 4px rgba(15, 118, 110, .18); }
+.cantine-page input:disabled { opacity: .55; cursor: not-allowed; }
+
+.cantine-page button {
+  display: inline-flex; align-items: center; justify-content: center; gap: 6px;
+  min-width: 0; max-width: 100%; min-height: 36px; height: auto; padding: 7px 12px;
+  border: 0; border-radius: 8px; cursor: pointer;
+  background: var(--c-primary); color: #fff; font: inherit; font-weight: 600;
+  white-space: normal; overflow-wrap: anywhere; line-height: 1.25; text-align: center;
+  transition: transform .12s, background .15s, box-shadow .15s, opacity .15s;
+}
+.cantine-week-nav button { min-height: 30px; height: 30px; padding: 0; white-space: nowrap; overflow-wrap: normal; }
+.cantine-week-nav button.cantine-today-btn { height: 30px; padding: 0 10px; }
+@media (prefers-color-scheme: dark) { .cantine-page button { color: #05211d; } }
+.cantine-page button:hover:not(:disabled) { background: var(--c-primary-dark); transform: translateY(-1px); box-shadow: var(--shadow-sm); }
+.cantine-page button:active:not(:disabled) { transform: none; }
+.cantine-page button:focus-visible { outline: 3px solid var(--c-accent); outline-offset: 2px; }
+.cantine-page button:disabled { opacity: .45; cursor: not-allowed; }
+.cantine-page button.cantine-secondary, .cantine-page button.cantine-new-collaborator {
+  background: transparent; color: var(--c-primary-dark); border: 1.5px solid var(--c-line);
+}
+@media (prefers-color-scheme: dark) {
+  .cantine-page button.cantine-secondary, .cantine-page button.cantine-new-collaborator { color: var(--c-primary); }
+}
+.cantine-page button.cantine-secondary:hover:not(:disabled),
+.cantine-page button.cantine-new-collaborator:hover:not(:disabled) { background: var(--c-primary-soft); border-color: var(--c-primary); }
+.cantine-page button.cantine-reject { background: var(--c-danger-soft); color: var(--c-danger); }
+.cantine-page button.cantine-reject:hover:not(:disabled) { background: var(--c-danger); color: #fff; }
+
+/* ---------- Recherche ---------- */
+.cantine-search-row { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 1px; }
+.cantine-search-row input { flex: 1 1 240px; width: auto; }
+
+/* ---------- Grille de la semaine ---------- */
+.cantine-day-grid { display: grid; width: 100%; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: clamp(8px, 1vw, 14px); }
+.cantine-day-card {
+  position: relative; display: flex; min-width: 0; flex-direction: column; gap: 6px; padding: 16px;
+  background: var(--c-surface-2); border: 1.5px solid var(--c-line); border-top: 5px solid var(--c-line);
+  border-radius: var(--radius); transition: transform .15s, box-shadow .15s;
+}
+.cantine-day-card.is-actionable { cursor: pointer; }
+.cantine-day-card.is-actionable:focus-visible { outline: 3px solid var(--c-primary); outline-offset: 3px; }
+.cantine-day-card:hover { transform: translateY(-2px); box-shadow: var(--shadow-md); }
+.cantine-day-card.is-ready {
+  border-color: var(--c-success-soft);
+  border-top-color: var(--c-success);
+  background: linear-gradient(145deg, var(--c-success-soft), var(--c-surface));
+}
+.cantine-day-card.is-warn, .cantine-day-card.is-missing {
+  border-color: var(--c-danger-soft);
+  border-top-color: var(--c-danger);
+  background: linear-gradient(145deg, var(--c-danger-soft), var(--c-surface));
+}
+.cantine-day-card.is-missing { opacity: .8; }
+.cantine-day-card.is-today { border-color: var(--c-primary); box-shadow: 0 0 0 3px rgba(15, 118, 110, .18); }
+.cantine-day-card.is-past { opacity: .6; }
+.cantine-day-card h3 { font-size: 17px; font-weight: 700; }
+.cantine-day-card small { color: var(--c-muted); font-size: 13px; margin-top: -4px; }
+.cantine-day-card .cantine-assigned-matricule { margin-top: 2px; font-size: 12px; color: var(--c-muted); }
+.cantine-card-action { margin-top: 4px; color: var(--c-primary-dark); font-size: 12px; font-weight: 700; }
+.cantine-day-card p { display: grid; min-width: 0; overflow-wrap: anywhere; font-size: 14px; }
+.cantine-day-card p b { font-size: 11px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: var(--c-muted); }
+.cantine-day-card-topline { display: flex; min-width: 0; align-items: flex-start; justify-content: space-between; flex-wrap: wrap; gap: 5px; }
+.cantine-day-status {
+  max-width: 100%; padding: 3px 10px; border-radius: 999px; overflow-wrap: anywhere; font-size: 10.5px; line-height: 1.3; font-weight: 800; letter-spacing: .06em;
+  background: var(--c-line); color: var(--c-muted);
+}
+.is-ready .cantine-day-status { background: var(--c-success-soft); color: var(--c-success); }
+.is-warn .cantine-day-status { background: var(--c-danger-soft); color: var(--c-danger); }
+.is-missing .cantine-day-status { background: var(--c-danger-soft); color: var(--c-danger); }
+.cantine-today-tag { margin-left: auto; padding: 3px 8px; border-radius: 999px; background: var(--c-primary-soft); color: var(--c-primary-dark); font-size: 11px; font-weight: 700; white-space: nowrap; }
+@media (prefers-color-scheme: dark) { .cantine-today-tag { color: var(--c-primary); } }
+.cantine-badge { align-self: flex-start; padding: 3px 10px; border-radius: 999px; font-size: 12px; font-weight: 700; }
+.cantine-addition-comment { margin-top: 2px; color: var(--c-muted); font-size: 12px; }
+.cantine-approved { background: var(--c-success-soft); color: var(--c-success); }
+.cantine-pending { background: var(--c-accent-soft); color: #b45309; }
+.cantine-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 6px; }
+.cantine-day-card .cantine-actions button, .cantine-day-card > button { height: 36px; padding: 0 12px; font-size: 13px; white-space: normal; text-align: center; }
+
+/* ---------- Formulaire de rajout ---------- */
+.cantine-columns { display: grid; grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr); gap: 20px; align-items: start; }
+.cantine-columns > * { margin: 0 !important; width: 100% !important; }
+@media (max-width: 900px) { .cantine-columns { grid-template-columns: 1fr; } }
+@media (max-width: 1100px) { .cantine-day-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
+.cantine-addition { display: grid; grid-template-columns: minmax(0, 1fr); min-width: 0; gap: 14px; }
+.cantine-addition > * { min-width: 0; }
+.cantine-addition-actions { align-content: start; }
+.cantine-addition-actions button { width: 100%; min-height: 44px; }
+.cantine-addition-form-heading { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 8px; }
+.cantine-addition > p { color: var(--c-muted); }
+.cantine-addition > small { color: var(--c-muted); }
+.cantine-addition > label { position: relative; }
+.cantine-addition > label > button { margin-top: 4px; }
+.cantine-new-collaborator { justify-self: start; max-width: 100%; min-width: 0; height: auto !important; min-height: 44px; padding: 8px 12px !important; white-space: normal !important; line-height: 1.25; text-align: center; }
+.cantine-addition > button[type="submit"] { width: 100%; max-width: 100%; min-width: 0; height: auto; min-height: 44px; padding: 10px 12px; white-space: normal; line-height: 1.25; overflow-wrap: anywhere; }
+.cantine-collaborator-empty { color: var(--c-muted); font-size: 14px; padding: 10px 14px; background: var(--c-surface-2); border-radius: var(--radius-sm); }
+.cantine-suggestions { display: grid; gap: 6px; padding: 0; margin: 0; list-style: none; }
+.cantine-suggestions button {
+  width: 100%; justify-content: flex-start; gap: 12px; height: auto; padding: 10px 14px;
+  background: var(--c-surface-2); color: var(--c-ink); border: 1.5px solid var(--c-line); font-weight: 500; white-space: normal; text-align: left;
+}
+.cantine-suggestions button:hover:not(:disabled) { background: var(--c-primary-soft); border-color: var(--c-primary); }
+@media (prefers-color-scheme: dark) { .cantine-suggestions button { color: var(--c-ink); } }
+.cantine-avatar {
+  flex: none; display: grid; place-items: center; width: 34px; height: 34px; border-radius: 50%;
+  background: var(--c-primary); color: #fff; font-size: 12px; font-weight: 800;
+}
+@media (prefers-color-scheme: dark) { .cantine-avatar { color: #05211d; } }
+.cantine-selected-person {
+  display: flex; align-items: center; flex-wrap: wrap; min-width: 0; gap: 10px; padding: 12px 14px; border-radius: var(--radius-sm);
+  background: var(--c-primary-soft); color: var(--c-primary-dark); font-weight: 600;
+}
+@media (prefers-color-scheme: dark) { .cantine-selected-person { color: var(--c-primary); } }
+.cantine-day-picker { display: flex; flex-wrap: wrap; gap: 8px; margin: 0; padding: 14px; border: 1.5px dashed var(--c-line); border-radius: var(--radius-sm); }
+.cantine-day-picker legend { padding: 0 8px; font-weight: 700; font-size: 14px; }
+.cantine-day-picker button {
+  height: 38px; padding: 0 16px; border-radius: 999px; background: var(--c-surface-2); color: var(--c-ink);
+  border: 1.5px solid var(--c-line); font-weight: 600;
+}
+.cantine-day-picker button:hover:not(:disabled) { background: var(--c-primary-soft); border-color: var(--c-primary); }
+.cantine-day-picker button.is-selected { background: var(--c-primary); color: #fff; border-color: var(--c-primary); }
+@media (prefers-color-scheme: dark) {
+  .cantine-day-picker button { color: var(--c-ink); }
+  .cantine-day-picker button.is-selected { color: #05211d; }
+}
+
+/* ---------- Tableau de bord RH ---------- */
+.cantine-rh-stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 8px; align-items: stretch; }
+.cantine-page .cantine-rh-stats > article, .cantine-page .cantine-rh-stats > button {
+  display: grid; gap: 2px; align-content: center; justify-items: start; height: auto; min-height: 48px;
+  box-sizing: border-box; padding: 6px 10px; text-align: left;
+  background: var(--c-surface-2); color: var(--c-ink); border: 1.5px solid var(--c-line); border-radius: var(--radius); white-space: normal;
+}
+.cantine-rh-stats strong { font-size: 20px; line-height: 1.1; font-weight: 800; letter-spacing: -.02em; }
+.cantine-rh-stats span { color: var(--c-muted); font-size: 11px; font-weight: 500; }
+.cantine-rh-pending-stat { cursor: pointer; background: var(--c-accent-soft) !important; border-color: var(--c-accent) !important; }
+.cantine-rh-pending-stat strong { color: #b45309; }
+.cantine-rh-pending-stat span { color: #92400e; font-weight: 600; }
+.cantine-rh-pending-stat:hover:not(:disabled) { background: var(--c-accent-soft) !important; box-shadow: var(--shadow-md) !important; }
+.cantine-pending-approvals { display: grid; gap: 6px; margin-top: 10px; padding-top: 10px; border-top: 1px solid var(--c-line); }
+.cantine-pending-approvals h3 { font-size: 16px; font-weight: 700; }
+.cantine-pending-approvals article {
+  display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px;
+  padding: 14px 16px; background: var(--c-surface-2); border: 1.5px solid var(--c-line); border-left: 5px solid var(--c-accent); border-radius: var(--radius-sm);
+}
+.cantine-pending-approvals article > div:first-child { display: grid; gap: 2px; min-width: 0; }
+.cantine-pending-approvals article span { color: var(--c-muted); font-size: 13px; text-transform: capitalize; }
+.cantine-mail-queue { display: grid; gap: 8px; margin-top: 10px; padding-top: 10px; border-top: 1px solid var(--c-line); }
+.cantine-mail-queue-header { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; }
+.cantine-mail-queue-header h3 { font-size: 16px; font-weight: 700; }
+.cantine-mail-queue .cantine-empty { margin: 0; }
+.cantine-rh-notice {
+  margin: 8px 0; padding: 10px 12px; border-radius: var(--radius-sm);
+  background: var(--c-accent-soft); color: #92400e; font-weight: 700;
+}
+.cantine-copy-help { margin: 8px 0; color: var(--c-muted); font-size: 13px; line-height: 1.45; }
+.cantine-rh-tabs { display: flex; flex-wrap: wrap; gap: 7px; margin: 10px 0; }
+.cantine-page .cantine-rh-tabs button {
+  flex: 1 1 145px; min-height: 42px; padding: 8px 12px;
+  background: var(--c-surface-2); color: var(--c-ink); box-shadow: var(--shadow-sm);
+}
+.cantine-page .cantine-rh-tabs button[aria-current="page"] {
+  background: var(--c-primary); color: #fff;
+}
+.cantine-rh-tab-content { min-width: 0; }
+.cantine-rh-chart-panel {
+  min-width: 0; margin-bottom: 12px; padding: 14px;
+  border: 1px solid var(--c-line); border-radius: var(--radius-sm);
+  background: var(--c-surface); box-shadow: var(--shadow-sm);
+}
+.cantine-rh-chart-legend { display: flex; flex-wrap: wrap; gap: 8px 18px; margin-bottom: 10px; }
+.cantine-rh-chart-legend-item { display: inline-flex; align-items: center; gap: 7px; color: var(--c-muted); font-size: 12px; font-weight: 700; }
+.cantine-rh-chart-swatch { width: 11px; height: 11px; flex: 0 0 11px; border-radius: 3px; }
+.cantine-rh-chart-scroll { width: 100%; max-width: 100%; overflow-x: auto; }
+.cantine-rh-chart-svg { display: block; width: 100%; min-width: 620px; height: auto; }
+.cantine-rh-daily-scroll { max-width: 100%; overflow-x: auto; overscroll-behavior-x: contain; border-radius: var(--radius-sm); }
+.cantine-rh-daily-table { width: 100%; min-width: 980px; border-collapse: separate; border-spacing: 6px; table-layout: fixed; }
+.cantine-rh-daily-table th { padding: 10px; background: var(--c-surface-2); border-radius: 9px; color: var(--c-ink); text-align: left; font-size: 12px; text-transform: capitalize; }
+.cantine-rh-daily-table td { width: 14.285%; padding: 10px; background: var(--c-surface-2); border-radius: 9px; overflow-wrap: anywhere; vertical-align: top; }
+.cantine-rh-daily-people { display: grid; gap: 5px; }
+.cantine-rh-daily-people span { color: var(--c-ink); }
+
+/* ---------- Repas disponibles ---------- */
+.cantine-available-list { display: grid; gap: 10px; }
+.cantine-available-list article {
+  display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px;
+  padding: 14px 16px; background: var(--c-surface-2); border: 1.5px solid var(--c-line); border-left: 5px solid var(--c-success); border-radius: var(--radius-sm);
+}
+.cantine-available-list article > div { display: grid; gap: 2px; }
+.cantine-available-list small { color: var(--c-muted); font-size: 13px; text-transform: capitalize; }
+.cantine-empty { padding: 28px 16px; text-align: center; color: var(--c-muted); background: var(--c-surface-2); border: 1.5px dashed var(--c-line); border-radius: var(--radius-sm); }
+.cantine-note {
+  display: flex; align-items: center; gap: 14px; padding: 15px 20px;
+  border: 1px solid #F0D27D; border-left: 5px solid #D79B17; border-radius: 9px;
+  background: linear-gradient(105deg, #FFF4CF 0%, #FFF9E8 72%, #F1F8F3 100%);
+  color: #624508; box-shadow: 0 3px 12px rgba(109, 77, 12, .08);
+}
+.cantine-note-icon {
+  display: grid; width: 36px; height: 36px; flex: 0 0 36px; place-items: center;
+  border: 1px solid #E8C968; border-radius: 50%; background: #FFFBEE; color: #A46D00;
+}
+.cantine-note-copy { display: grid; min-width: 0; gap: 3px; }
+.cantine-note-copy strong { color: #79550D; font-size: 12px; font-weight: 800; text-transform: uppercase; }
+.cantine-note-copy p { margin: 0; color: #624508; font-size: 14px; line-height: 1.5; }
+@media (max-width: 600px) {
+  .cantine-note { align-items: flex-start; gap: 10px; padding: 13px 14px; }
+  .cantine-note-icon { width: 32px; height: 32px; flex-basis: 32px; }
+}
+
+/* ---------- Dialogue ---------- */
+.cantine-dialog-backdrop {
+  position: fixed; inset: 0; z-index: 50; display: grid; place-items: center; padding: 20px;
+  background: rgba(8, 20, 18, .55); backdrop-filter: blur(4px); animation: cantine-fade .15s ease-out;
+}
+.cantine-dialog {
+  display: grid; gap: 14px; width: min(460px, 100%); padding: 28px;
+  background: var(--c-surface); border: 1px solid var(--c-line); border-radius: 20px; box-shadow: 0 24px 60px rgba(0, 0, 0, .35);
+  animation: cantine-pop .2s ease-out;
+}
+.cantine-dialog h2 { font-size: 22px; font-weight: 800; }
+.cantine-dialog > p { padding: 10px 14px; background: var(--c-primary-soft); color: var(--c-primary-dark); border-radius: var(--radius-sm); font-weight: 600; text-transform: capitalize; }
+@media (prefers-color-scheme: dark) { .cantine-dialog > p { color: var(--c-primary); } }
+.cantine-dialog-actions { display: flex; justify-content: flex-end; gap: 10px; margin-top: 6px; }
+@keyframes cantine-fade { from { opacity: 0; } to { opacity: 1; } }
+
+/* ---------- Mobile & accessibilité ---------- */
+/* ----- Surfaces Claymorphism ----- */
+.cantine-page h1, .cantine-page h2, .cantine-page h3 {
+  font-family: "Fredoka", "Nunito", system-ui, sans-serif;
+  letter-spacing: -.01em;
+  text-wrap: balance;
+}
+.cantine-header {
+  border: 0;
+  border-radius: var(--radius);
+  background: rgba(251,250,255,.92);
+  box-shadow: var(--shadow-md);
+}
+.cantine-header h1 { font-size: clamp(22px, 2vw, 29px); }
+.cantine-header p { font-size: clamp(12px, .9vw, 14px); }
+.cantine-week-nav {
+  border: 0;
+  background: #e4e1fa;
+  box-shadow: inset 3px 3px 7px rgba(86,92,160,.18), inset -3px -3px 7px rgba(255,255,255,.95);
+}
+.cantine-week-nav strong { min-width: clamp(110px, 12vw, 150px); font-size: clamp(10.5px, .78vw, 12px); }
+.cantine-search, .cantine-employee-week, .cantine-addition, .cantine-roster,
+.cantine-choice-link, .cantine-note, .cantine-dialog {
+  border: 0;
+  border-radius: var(--radius);
+  background: var(--c-surface);
+  box-shadow: var(--shadow-md);
+}
+.cantine-choice-link {
+  background: linear-gradient(145deg, #fffaf1 0%, #fbfaff 62%, #edfaff 100%);
+  padding: clamp(12px, 1.4vw, 18px);
+}
+.cantine-choice-link-icon { width: clamp(42px, 4vw, 52px); height: clamp(42px, 4vw, 52px); flex-basis: clamp(42px, 4vw, 52px); border-radius: 16px; }
+.cantine-choice-link h2 { font-size: clamp(16px, 1.35vw, 21px); }
+.cantine-choice-link p { font-size: clamp(12px, .85vw, 14px); }
+.cantine-choice-link-cta, .cantine-page button {
+  border: 0 !important;
+  border-radius: clamp(12px, 1vw, 16px) !important;
+  box-shadow: 5px 7px 14px rgba(86,92,160,.22), inset 3px 3px 6px rgba(255,255,255,.35), inset -3px -4px 8px rgba(40,20,90,.16);
+  transition: transform .18s cubic-bezier(.2,.9,.3,1.25), box-shadow .18s ease, filter .18s ease;
+}
+.cantine-page button:not(:disabled):hover {
+  transform: translateY(-2px) scale(1.015);
+  filter: brightness(1.04) saturate(1.06);
+  box-shadow: 7px 9px 18px rgba(86,92,160,.24), inset 3px 3px 6px rgba(255,255,255,.35);
+}
+.cantine-page button:not(:disabled):active { transform: translateY(1px) scale(.96); }
+.cantine-page input, .cantine-page textarea, .cantine-page select {
+  border: 2px solid transparent;
+  border-radius: var(--radius-sm);
+  background: #f1efff;
+  box-shadow: inset 3px 3px 7px rgba(86,92,160,.16), inset -3px -3px 7px rgba(255,255,255,.95);
+  font-size: clamp(12px, .82vw, 14px);
+}
+.cantine-page input:focus, .cantine-page textarea:focus, .cantine-page select:focus {
+  border-color: #8b7cff !important;
+  box-shadow: 0 0 0 4px rgba(139,124,255,.18) !important;
+}
+.cantine-section-heading h2, .cantine-addition h2 { font-size: clamp(15px, 1.15vw, 18px); }
+.cantine-section-heading > span { border: 0; font-size: clamp(10.5px, .78vw, 13px); box-shadow: var(--shadow-sm); }
+.cantine-day-grid {
+  grid-template-columns: repeat(auto-fit, minmax(clamp(150px, 12.5vw, 190px), 1fr));
+  gap: clamp(6px, .75vw, 12px);
+}
+.cantine-day-card {
+  min-height: 0;
+  gap: clamp(4px, .45vw, 7px);
+  padding: clamp(9px, 1vw, 15px);
+  border: 0;
+  border-top: 4px solid var(--c-line);
+  border-radius: var(--radius);
+  background: var(--c-surface);
+  box-shadow: var(--shadow-sm);
+}
+.cantine-day-card:hover { transform: translateY(-3px); box-shadow: var(--shadow-md); }
+.cantine-day-card h3 { font-size: clamp(14px, 1.1vw, 17px); }
+.cantine-day-card small, .cantine-day-card p, .cantine-assigned-matricule,
+.cantine-card-action, .cantine-addition-comment { font-size: clamp(10.5px, .72vw, 13px); }
+.cantine-day-status { font-size: clamp(9px, .65vw, 11px); }
+.cantine-today-tag { font-size: clamp(9px, .65vw, 11px); }
+.cantine-rh-stats { grid-template-columns: repeat(auto-fit, minmax(clamp(120px, 10vw, 170px), 1fr)); }
+.cantine-page .cantine-rh-stats > article, .cantine-page .cantine-rh-stats > button {
+  border: 0;
+  border-radius: var(--radius-sm);
+  box-shadow: var(--shadow-sm);
+}
+.cantine-rh-stats strong { font-size: clamp(17px, 1.45vw, 22px); }
+.cantine-rh-stats span { font-size: clamp(9.5px, .7vw, 11px); }
+.cantine-pending-approvals article, .cantine-available-list article,
+.cantine-collaborator-empty {
+  border: 0;
+  border-radius: var(--radius-sm);
+  box-shadow: var(--shadow-sm);
+}
+.cantine-dialog { border: 0; }
+
+@media (max-width: 1100px) {
+  .cantine-page { padding-inline: clamp(8px, 1.5vw, 16px); }
+  .cantine-day-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+  .cantine-columns { grid-template-columns: minmax(0, 1fr); }
+}
+@media (max-width: 760px) {
+  .cantine-header { align-items: flex-start; }
+  .cantine-header-tools { width: 100%; }
+  .cantine-week-nav { width: 100%; }
+  .cantine-week-nav strong { min-width: 0; flex: 1; }
+  .cantine-day-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .cantine-choice-link-main { align-items: flex-start; }
+  .cantine-choice-link-cta { min-height: 44px; }
+  .cantine-rh-stats { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .cantine-dialog-actions { width: 100%; }
+  .cantine-dialog-actions button { flex: 1 1 130px; white-space: normal; }
+}
+@media (max-width: 380px) {
+  .cantine-page { padding-inline: 6px; }
+  .cantine-day-grid { grid-template-columns: minmax(0, 1fr); }
+  .cantine-rh-stats { grid-template-columns: minmax(0, 1fr); }
+  .cantine-choice-link-main { display: grid; grid-template-columns: 42px minmax(0, 1fr); }
+  .cantine-choice-link-icon { width: 42px; height: 42px; }
+  .cantine-dialog-backdrop { padding: 8px; }
+  .cantine-dialog { max-height: calc(100vh - 16px); overflow-y: auto; padding: 16px; }
+}
+
+@media (max-width: 600px) {
+  .cantine-header { padding: 8px 10px; margin-bottom: 8px; }
+  .cantine-header h1 { font-size: 24px; }
+  .cantine-week-nav { width: 100%; justify-content: space-between; border-radius: var(--radius); }
+  .cantine-week-nav strong { flex: 1; min-width: 0; font-size: clamp(11px, 3vw, 13px); }
+  .cantine-search, .cantine-employee-week, .cantine-addition, .cantine-roster { padding: 10px; }
+  .cantine-rh-dashboard .cantine-section-heading { gap: 6px; margin-bottom: 8px; }
+  .cantine-rh-dashboard .cantine-section-heading h2 { font-size: 16px; }
+  .cantine-rh-dashboard .cantine-section-heading > span { padding: 3px 8px; font-size: 11px; }
+  .cantine-rh-stats { grid-template-columns: repeat(auto-fit, minmax(min(100%, 130px), 1fr)); gap: 7px; margin-bottom: 8px; }
+  .cantine-page .cantine-rh-stats > article, .cantine-page .cantine-rh-stats > button { min-height: 46px; padding: 6px 8px; border-radius: 8px; }
+  .cantine-rh-stats strong { font-size: 18px; }
+  .cantine-rh-stats span { font-size: 10px; line-height: 1.2; }
+  .cantine-rh-pending-stat span { font-size: 10.5px; }
+  .cantine-day-grid { grid-template-columns: 1fr 1fr; }
+  .cantine-search-row { align-items: stretch; }
+  .cantine-search-row input { flex-basis: 100%; }
+  .cantine-search-row button { flex: 1 1 auto; }
+  .cantine-pending-approvals article, .cantine-available-list article { align-items: stretch; flex-direction: column; }
+  .cantine-dialog { padding: 20px; }
+}
+@media (max-width: 760px) {
+  .cantine-week-nav { width: auto; flex: 1 1 240px; }
+  .cantine-dashboard-toggle { flex: 0 0 auto; }
+}
+@media (max-width: 420px) {
+  .cantine-week-nav { width: 100%; flex-basis: 100%; }
+  .cantine-dashboard-toggle { width: 100%; }
+}
+@media (max-width: 380px) {
+  .cantine-day-grid { grid-template-columns: minmax(0, 1fr); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .cantine-page * { animation: none !important; transition: none !important; }
+}
