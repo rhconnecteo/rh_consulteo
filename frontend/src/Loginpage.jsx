@@ -396,6 +396,7 @@ const CSS = `
 
 /* ---------- Page de connexion ---------- */
 export default function LoginPage({ onLogin, error }) {
+  const christmas = new Intl.DateTimeFormat("en-US", {month:"numeric", timeZone:"Indian/Antananarivo"}).format(new Date()) === "12";
   const [credentials, setCredentials] = useState({ username: "", password: "" });
   const [showPassword, setShowPassword] = useState(false);
   const [capsOn, setCapsOn] = useState(false);
@@ -480,7 +481,8 @@ export default function LoginPage({ onLogin, error }) {
   const checkCaps = (e) => setCapsOn(!!e.getModifierState?.("CapsLock"));
 
   return (
-    <main className="lg-root">
+    <main className={`lg-root${christmas ? " lg-christmas" : ""}`}>
+      {christmas && <style>{CHRISTMAS_CSS}</style>}
       <style>{CSS}{SHINE_CSS}</style>
 
       {/* Araignée qui suit la souris */}
@@ -543,6 +545,11 @@ export default function LoginPage({ onLogin, error }) {
 
       {/* Côté droit : connexion */}
       <section className="lg-right">
+        {christmas && <div className="lg-xmas-decor" aria-hidden="true">
+          <div className="lg-xmas-garland">{Array.from({length:12},(_,i)=><i key={i} style={{"--i":i}} />)}</div>
+          {Array.from({length:32},(_,i)=><span className="lg-xmas-flake" key={i} style={{left:((i*37)%100)+"%",animationDelay:-(i%13)+"s",animationDuration:(8+i%9)+"s",fontSize:(9+i%13)+"px"}}>{i%3===0?<ChristmasFlake/>:<svg viewBox="0 0 12 12" width="100%" height="100%"><circle cx="6" cy="6" r="2.4" fill="currentColor"/></svg>}</span>)}
+          <div className="lg-xmas-globe"><div className="lg-xmas-glass"><ChristmasScene/></div><div className="lg-xmas-base">JOYEUSES FÊTES</div></div>
+        </div>}
         <div className="lg-blob lg-blob-1" aria-hidden="true" />
         <div className="lg-blob lg-blob-2" aria-hidden="true" />
         <div className="lg-blob lg-blob-3" aria-hidden="true" />
@@ -556,6 +563,7 @@ export default function LoginPage({ onLogin, error }) {
         <div className="lg-chip-float lg-chip-float-2" aria-hidden="true"><ForkIcon /></div>
 
         <div className="lg-card">
+          {christmas && <div className="lg-xmas-greeting"><span aria-hidden="true"><ChristmasFlake/></span> Joyeuses fêtes de fin d’année <span aria-hidden="true"><ChristmasFlake/></span></div>}
           <form className="lg-form" onSubmit={submit}>
             <div>
               <div className="lg-pills">
@@ -631,4 +639,59 @@ export default function LoginPage({ onLogin, error }) {
       </section>
     </main>
   );
+}
+const CHRISTMAS_CSS = `
+.lg-xmas-flake svg{display:block;width:1em;height:1em}
+.lg-xmas-greeting span{display:inline-flex;width:13px;height:13px;vertical-align:middle;margin:0 4px;color:#b91c1c}
+.lg-xmas-glass>svg{display:block;width:100%;height:100%}
+.lg-xmas-garland i:nth-child(2n){margin-top:15px}
+
+#root .lg-christmas .lg-left{background:radial-gradient(circle at 0 0,#e1f3e8,transparent 42%),#fffafa}
+#root .lg-christmas .lg-headline{color:#14532d}
+#root .lg-christmas .lg-mark{background:linear-gradient(transparent 65%,#fecaca 65%)}
+#root .lg-christmas .lg-right{isolation:isolate;background:radial-gradient(ellipse at 80% 0,#276b49,transparent 65%),linear-gradient(150deg,#103e2d,#09271e)}
+#root .lg-christmas .lg-card{z-index:2;background:linear-gradient(145deg,#fff,#fff8f8);border:1px solid #f3d3d3;box-shadow:0 20px 60px #071c1870}
+#root .lg-christmas .lg-btn{background:linear-gradient(145deg,#b91c1c,#991b1b);border-color:#991b1b;box-shadow:0 8px 20px #991b1b30}
+.lg-xmas-greeting{color:#991b1b;background:#fff0f0;border:1px solid #fecaca;border-radius:10px;padding:9px 6px;text-align:center;font-size:12px;font-weight:700;margin-bottom:16px}
+.lg-xmas-decor{position:absolute;inset:0;overflow:hidden;pointer-events:none;z-index:0}
+.lg-xmas-flake{position:absolute;top:-25px;color:#fff;opacity:.8;animation:lg-xmas-fall 12s linear infinite}
+@keyframes lg-xmas-fall{0%{transform:translate(0,-30px) rotate(0deg)}100%{transform:translate(45px,110vh) rotate(180deg)}}
+.lg-xmas-garland{position:absolute;top:0;left:0;right:0;height:35px;display:flex;justify-content:space-around;border-top:3px solid #8ca98a}
+.lg-xmas-garland i{width:12px;height:19px;border-radius:50%;background:#f8e6a4;box-shadow:0 0 14px #f8e6a4;margin-top:8px}
+.lg-xmas-garland i:nth-child(3n){background:#ef4444;box-shadow:0 0 14px #ef4444}.lg-xmas-garland i:nth-child(3n + 1){background:#86efac;box-shadow:0 0 14px #86efac}
+.lg-xmas-globe{position:absolute;right:16px;bottom:14px;width:118px;filter:drop-shadow(0 6px 12px #0005)}
+.lg-xmas-glass{position:relative;height:112px;border-radius:50%;overflow:hidden;border:2px solid #ffffffaa;background:radial-gradient(circle at 25% 18%,#ffffff88,transparent 25%),radial-gradient(circle at 50% 90%,#d9f3ff,#77b6c655 70%);box-shadow:inset 0 0 16px #ffffff55}
+.lg-xmas-glass::after{content:"";position:absolute;inset:0;background-image:radial-gradient(circle,#fff 1px,transparent 2px);background-size:17px 23px;animation:lg-xmas-globe-snow 5s linear infinite}
+@keyframes lg-xmas-globe-snow{to{background-position:15px 46px}}
+.lg-xmas-tree,.lg-xmas-snowman{position:absolute;bottom:13px;z-index:1;font-size:45px;left:10px}.lg-xmas-snowman{font-size:32px;left:59px;bottom:11px}
+.lg-xmas-ground{position:absolute;bottom:-8px;left:-10%;width:120%;height:29px;background:white;border-radius:50%}
+.lg-xmas-base{background:linear-gradient(#b91c1c,#7f1d1d);color:#fff;border-radius:8px;text-align:center;font-size:8px;letter-spacing:.08em;font-weight:800;padding:9px 2px;margin-top:-6px;position:relative}
+@media(max-width:1100px){.lg-xmas-globe{width:88px;right:8px;bottom:8px}.lg-xmas-glass{height:84px}.lg-xmas-tree{font-size:32px;left:5px}.lg-xmas-snowman{font-size:24px;left:44px}}
+@media(max-width:600px){#root .lg-christmas .lg-right{padding-bottom:115px}.lg-xmas-globe{right:calc(50% - 44px)}}
+@media(prefers-reduced-motion:reduce){.lg-xmas-flake,.lg-xmas-glass::after{animation:none!important}.lg-xmas-flake{top:12%}}
+`;
+
+function ChristmasFlake(){
+  return <svg viewBox="0 0 24 24" width="100%" height="100%" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" aria-hidden="true">
+    {[0,60,120].map(a=><g key={a} transform={`rotate(${a} 12 12)`}><path d="M12 2v20M8.5 5.5 12 9l3.5-3.5M8.5 18.5 12 15l3.5 3.5"/></g>)}
+  </svg>;
+}
+function ChristmasScene(){
+  return <svg viewBox="0 0 120 120" aria-hidden="true">
+    <path d="M0 98Q28 85 60 98T120 94V120H0Z" fill="#f8fafc"/>
+    <path d="M38 78h8v24h-8z" fill="#80513a"/>
+    <path d="M42 18 18 55h12L12 77h15L8 96h68L57 77h15L54 55h12Z" fill="#14532d"/>
+    <path d="m42 18-24 37 24-8 24 8Zm-12 42L12 77l30-7 30 7ZM27 81 8 96l34-8 34 8Z" fill="#d9f2e4"/>
+    <path d="m42 9 2.4 5.5 6 .5-4.6 4 1.4 5.8-5.2-3-5.2 3 1.4-5.8-4.6-4 6-.5Z" fill="#f5d078"/>
+    <g fill="#c52b39"><circle cx="29" cy="62" r="3"/><circle cx="55" cy="80" r="3"/><circle cx="43" cy="53" r="2.5"/></g>
+    <g fill="#f5d078"><circle cx="48" cy="65" r="2.5"/><circle cx="24" cy="84" r="2.5"/></g>
+    <path d="m76 80-11-8m31 8 11-10" stroke="#80513a" strokeWidth="2.5" strokeLinecap="round"/>
+    <circle cx="86" cy="90" r="15" fill="#f8fafc" stroke="#c8dce5"/>
+    <circle cx="86" cy="69" r="11" fill="#fff" stroke="#c8dce5"/>
+    <path d="M73 61h26v4H73zM78 48h16v13H78z" fill="#19374a"/>
+    <path d="M78 57h16v4H78zM75 77q11 5 22 0v5q-11 5-22 0zM91 81h5v14h-5z" fill="#b91c1c"/>
+    <g fill="#19374a"><circle cx="82" cy="68" r="1.4"/><circle cx="90" cy="68" r="1.4"/><circle cx="86" cy="87" r="1.6"/><circle cx="86" cy="94" r="1.6"/></g>
+    <path d="m86 71 9 2-9 2z" fill="#ea8b37"/>
+    <path d="M15 35Q20 15 42 9" stroke="#fff" strokeOpacity=".6" strokeWidth="3" strokeLinecap="round" fill="none"/>
+  </svg>;
 }
