@@ -81,6 +81,7 @@ function Cord({ label, length, onPull, uid, inside = false }) {
         <path d="M5 66h24" stroke={`url(#cf-s-${uid})`} strokeWidth="1.5" />
       </svg>
       <span className="cf-label">{uid === "reg" ? <>Règlement intérieur<br />Connecteo</> : label}</span>
+      {!inside && <span className="cf-discovery" aria-hidden="true"><svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M12 19V5m-6 6 6-6 6 6"/></svg><span>Cliquer ou tirer</span></span>}
     </div>
   );
 }
@@ -459,4 +460,11 @@ const CF_CSS = `
 
   .cf-cords .cf-label{white-space:normal;overflow:visible;text-overflow:clip;flex-shrink:0}
   .cf-cords .cf-cord:last-child .cf-label{width:max-content;max-width:none;font-size:10px;line-height:1.35;padding:5px 8px;text-align:center}
+
+  .cf-discovery{display:flex;align-items:center;justify-content:center;gap:4px;margin-top:5px;padding:4px 7px;border-radius:8px;background:#fff3d1;color:#654514;font:700 10px system-ui,sans-serif;white-space:nowrap;box-shadow:0 2px 8px #001b1940;pointer-events:none}
+  .cf-discovery svg{animation:cf-point 1.4s ease-in-out 5}
+  .cf-cords .cf-label{animation:cf-label-glow 2s ease-in-out 4}
+  @keyframes cf-point{0%,100%{transform:translateY(2px)}50%{transform:translateY(-3px)}}
+  @keyframes cf-label-glow{0%,100%{box-shadow:0 2px 8px #001b1940}50%{box-shadow:0 0 0 3px #f5d58b88,0 0 14px #ffe6a6}}
+  @media(prefers-reduced-motion:reduce){.cf-discovery svg,.cf-cords .cf-label{animation:none!important}}
 `;
