@@ -21,8 +21,8 @@ const MODULES = [
   { id: "consultation", label: "Consultation", icon: "hospital" },
   { id: "cantine", label: "Cantine", icon: "cantine" },
   { id: "hospitalisation", label: "Hospitalisation", icon: "hospital", roles: ["rh"] },
-  { id: "arret-maladie", label: "Arrêt maladie", icon: "medical", roles: ["rh"], placeholder: true },
-  { id: "conge-maternite", label: "Congé de maternité", icon: "maternity", roles: ["rh"], placeholder: true },
+  { id: "arret-maladie", label: "Arrêt maladie", icon: "medical", roles: ["rh"] },
+  { id: "conge-maternite", label: "Congé de maternité", icon: "maternity", roles: ["rh"] },
 ];
 
 const APP_SHELL_CSS = `
@@ -181,8 +181,8 @@ export default function App() {
   if (!token) return <LoginPage onLogin={login} error={error} />;
 
   const activeItem = getVisibleModules(role).find((item) => item.id === activeModule);
-  const content = activeModule === "hospitalisation" && role === "rh"
-    ? <Hospitalisation token={token} onLogout={logout} />
+  const content = ["hospitalisation","arret-maladie","conge-maternite"].includes(activeModule) && role === "rh"
+    ? <Hospitalisation key={activeModule} category={activeModule} token={token} onLogout={logout} />
     : activeModule === "cantine"
     ? <CantinePage token={token} role={role} onLogout={() => logout(SESSION_EXPIRED)} />
     : activeModule === "administration"
