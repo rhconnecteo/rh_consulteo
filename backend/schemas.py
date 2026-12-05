@@ -176,6 +176,22 @@ class UserCreate(BaseModel):
         return normalized
 
 
+class RegistrationRequest(BaseModel):
+    username: str = Field(min_length=2, max_length=80)
+    password: str = Field(min_length=12, max_length=256)
+    employee_number: str = Field(min_length=1, max_length=50)
+    first_name: str = Field(min_length=1, max_length=100)
+    last_name: str = Field(min_length=1, max_length=100)
+
+    @field_validator("username", "employee_number", "first_name", "last_name")
+    @classmethod
+    def normalize_fields(cls, value: str) -> str:
+        value = value.strip()
+        if not value:
+            raise ValueError("Champ obligatoire.")
+        return value
+
+
 class UserUpdate(BaseModel):
     username: Optional[str] = Field(default=None, min_length=2, max_length=80)
     new_password: Optional[str] = Field(default=None, min_length=12, max_length=256)
