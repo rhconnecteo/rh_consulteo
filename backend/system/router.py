@@ -230,6 +230,8 @@ def update_user(
 def list_audit_logs(
     actor_user_id: Optional[int] = None,
     module: Optional[str] = Query(default=None, max_length=40),
+    action: Optional[str] = Query(default=None, max_length=40),
+    search: Optional[str] = Query(default=None, max_length=100),
     start: Optional[datetime] = None,
     end: Optional[datetime] = None,
     limit: int = Query(default=100, ge=1, le=200),
@@ -242,6 +244,10 @@ def list_audit_logs(
         query = query.filter(AuditLog.actor_user_id == actor_user_id)
     if module:
         query = query.filter(AuditLog.module == module)
+    if action:
+        query = query.filter(AuditLog.action == action)
+    if search:
+        query = query.filter(AuditLog.summary.icontains(search, autoescape=True) | AuditLog.actor_username.icontains(search, autoescape=True))
     if start:
         query = query.filter(AuditLog.occurred_at >= start)
     if end:
