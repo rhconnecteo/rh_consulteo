@@ -10,7 +10,7 @@ from sqlalchemy.orm import Session
 import schemas
 from auth import authenticate, docs_user, hash_password, require_role
 from database import get_db
-from models import AppRole, AppUser, AuditLog, RhInformation
+from models import AppRole, AppUser, AuditLog, RhInformation, RdvOstie
 
 router = APIRouter(tags=["Système"])
 
@@ -275,8 +275,12 @@ def list_audit_logs(
     if end:
         query = query.filter(AuditLog.occurred_at <= end)
     rows = query.order_by(AuditLog.occurred_at.desc(), AuditLog.audit_id.desc()).offset(offset).limit(limit).all()
+    ids = {int(row.entity_id) for row in rows if row.module == "consultation" and row.entity_type == "rdv" and row.entity_id and row.entity_id.isdigit()}
+    appointments = {r.id: r for r in db.query(RdvOstie).filter(RdvOstie.id.in_(ids)).all()} if ids else {}
     return [
         {
+            "appointment_matricule": appointments[int(row.entity_id)].matricule if row.module == "consultation" and row.entity_type == "rdv" and row.entity_id and row.entity_id.isdigit() and int(row.entity_id) in appointments else None,
+            "appointment_date": appointments[int(row.entity_id)].rdv_manager if row.module == "consultation" and row.entity_type == "rdv" and row.entity_id and row.entity_id.isdigit() and int(row.entity_id) in appointments else None,
             "audit_id": row.audit_id,
             "occurred_at": row.occurred_at,
             "actor_user_id": row.actor_user_id,
