@@ -482,7 +482,7 @@ export default function LoginPage({ onLogin, error }) {
 
   return (
     <main className={`lg-root${christmas ? " lg-christmas" : ""}`}>
-      {christmas && <style>{CHRISTMAS_CSS}</style>}
+      {christmas && <><style>{CHRISTMAS_CSS}</style><div className="lg-xmas-global-snow" aria-hidden="true">{Array.from({length:48},(_,i)=><span className="lg-xmas-flake" key={i} style={{left:(i*47%100)+"%",animationDelay:-(i%19)+"s",animationDuration:(12+i%11)+"s",fontSize:(10+i%14)+"px"}}><ChristmasFlake/></span>)}</div></>}
       <style>{CSS}{SHINE_CSS}</style>
 
       {/* Araignée qui suit la souris */}
@@ -541,6 +541,7 @@ export default function LoginPage({ onLogin, error }) {
         {/* Slogan drôle selon le service choisi (Consultation ou Cantine) */}
         <ServiceSlogans service={service} />
 
+        {christmas && <ChristmasLandscape/>}
       </aside>
 
       {/* Côté droit : connexion */}
@@ -641,6 +642,16 @@ export default function LoginPage({ onLogin, error }) {
   );
 }
 const CHRISTMAS_CSS = `
+#root .lg-christmas{position:relative;isolation:isolate}
+.lg-xmas-global-snow{position:absolute;inset:0;z-index:5;pointer-events:none;overflow:hidden}
+.lg-xmas-global-snow .lg-xmas-flake{color:#fff;opacity:.65;filter:drop-shadow(0 0 1px #427c8b)}
+.lg-xmas-landscape{position:relative;flex:1 0 180px;min-height:180px;max-height:360px;margin-top:auto;display:flex;align-items:flex-end;justify-content:center;overflow:hidden;border-radius:18px;background:linear-gradient(180deg,#e8f5ef00,#d9ebe9)}
+.lg-xmas-landscape svg{display:block;width:100%;height:100%;max-height:360px}
+.lg-xmas-landscape-message{position:absolute;top:12%;left:0;right:0;text-align:center;color:#14532d;font-size:clamp(16px,2vw,30px);font-weight:800;letter-spacing:-.03em}
+.lg-xmas-landscape-message small{display:block;font-size:12px;font-weight:500;letter-spacing:0;color:#47665a;margin-top:5px}
+@media(max-width:600px){.lg-xmas-landscape{flex-basis:180px;max-height:220px}.lg-xmas-landscape-message{font-size:18px}}
+@media(prefers-reduced-motion:reduce){.lg-xmas-global-snow{display:none}}
+
 .lg-xmas-flake svg{display:block;width:1em;height:1em}
 .lg-xmas-greeting span{display:inline-flex;width:13px;height:13px;vertical-align:middle;margin:0 4px;color:#b91c1c}
 .lg-xmas-glass>svg{display:block;width:100%;height:100%}
@@ -694,4 +705,24 @@ function ChristmasScene(){
     <path d="m86 71 9 2-9 2z" fill="#ea8b37"/>
     <path d="M15 35Q20 15 42 9" stroke="#fff" strokeOpacity=".6" strokeWidth="3" strokeLinecap="round" fill="none"/>
   </svg>;
+}
+
+function ChristmasLandscape(){
+  return <div className="lg-xmas-landscape" aria-hidden="true">
+    <svg viewBox="0 0 1000 300" preserveAspectRatio="xMidYMax meet">
+      <defs><linearGradient id="winterHill" x2="0" y2="1"><stop stopColor="#fff"/><stop offset="1" stopColor="#dcebed"/></linearGradient></defs>
+      <path d="M0 210Q140 150 300 220T620 205T1000 190V300H0Z" fill="#c6dfdf"/>
+      <path d="M0 250Q180 195 350 255T690 235T1000 230V300H0Z" fill="url(#winterHill)"/>
+      {[{x:55,y:82,s:1.3},{x:180,y:145,s:.85},{x:820,y:105,s:1.15},{x:920,y:65,s:1.5}].map(({x,y,s},i)=><g key={i} transform={`translate(${x} ${y}) scale(${s})`}>
+        <rect x="38" y="100" width="12" height="25" fill="#80513a"/>
+        <path d="M44 0 12 48h15L2 80h18L-8 112H96L68 80h18L61 48h15Z" fill={i%2?"#276b49":"#14532d"}/>
+        <path d="M44 0 12 48 44 38 76 48ZM27 55 2 80 44 69 86 80ZM20 88-8 112 44 100 96 112Z" fill="#f8fafc"/>
+        {[ [30,60],[58,86],[18,96],[50,44] ].map(([cx,cy],j)=><circle key={j} cx={cx} cy={cy} r="3.5" fill={j%2?"#d9aa4e":"#b91c1c"}/>)}
+      </g>)}
+      {[{x:270,y:242,c:"#b91c1c"},{x:315,y:254,c:"#0f766e"},{x:730,y:242,c:"#b91c1c"}].map(({x,y,c},i)=><g key={i} transform={`translate(${x} ${y})`}><rect width="42" height="32" rx="3" fill={c}/><rect x="18" width="6" height="32" fill="#f5d078"/><rect y="9" width="42" height="5" fill="#f5d078"/><path d="M21 0C0-20 0 2 21 0C42-20 42 2 21 0" fill="none" stroke="#d9aa4e" strokeWidth="3"/></g>)}
+      <svg x="435" y="150" width="130" height="130" viewBox="0 0 120 120"><ChristmasScene/></svg>
+      {Array.from({length:28},(_,i)=><circle key={i} cx={i*97%1000} cy={i*53%270} r={1+i%3} fill="#fff" opacity=".8"/>)}
+    </svg>
+    <div className="lg-xmas-landscape-message">Joyeuses fêtes de fin d’année<small>Consulteo vous accompagne, même pendant les fêtes.</small></div>
+  </div>;
 }
