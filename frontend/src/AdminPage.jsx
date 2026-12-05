@@ -245,7 +245,7 @@ export default function AdminPage({ token, onLogout }) {
                   <td>{auditActionLabel(log.action)}</td>
                   <td>
                     {auditSummary(log)}
-                    {log.entity_id && !auditSummary(log).includes(`#${log.entity_id}`) && (
+                    {log.entity_id && !log.appointment_matricule && !auditSummary(log).includes(`#${log.entity_id}`) && (
                       <small>
                         {log.module === "consultation"
                           ? `Référence rendez-vous #${log.entity_id}`
@@ -262,7 +262,7 @@ export default function AdminPage({ token, onLogout }) {
         </div>
         <div className="admin-filters"><button disabled={!page} onClick={()=>loadLogs({...appliedFilters,page:page-1}).catch(handleError)}>Précédent</button><span>Page {page+1}</span><button disabled={!hasNext} onClick={()=>loadLogs({...appliedFilters,page:page+1}).catch(handleError)}>Suivant</button></div>
       </section>
-      {selectedLog && <section className="admin-panel" aria-label="Détail de l’événement"><h2>Événement #{selectedLog.audit_id}</h2><p>{auditSummary(selectedLog)}</p><p>{formatDate(selectedLog.occurred_at)} · {selectedLog.actor_username || "Système"} · {auditModuleLabel(selectedLog.module)}</p><p>Référence : {selectedLog.entity_id || "Non enregistrée"} · HTTP : {selectedLog.after_data?.http_status || "Non enregistré"}</p><button onClick={()=>setSelectedLog(null)}>Fermer</button></section>}
+      {selectedLog && <section className="admin-panel" aria-label="Détail de l’événement"><h2>Événement #{selectedLog.audit_id}</h2><p>{auditSummary(selectedLog)}</p><p>{formatDate(selectedLog.occurred_at)} · {selectedLog.actor_username || "Système"} · {auditModuleLabel(selectedLog.module)}</p>{selectedLog.appointment_matricule && <p><strong>Matricule :</strong> {selectedLog.appointment_matricule}<br/><strong>Date actuelle du rendez-vous :</strong> {formatDate(selectedLog.appointment_date)}</p>}<details><summary>Informations techniques</summary><p>Référence : {selectedLog.entity_id || "Non enregistrée"} · HTTP : {selectedLog.after_data?.http_status || "Non enregistré"}</p></details><button onClick={()=>setSelectedLog(null)}>Fermer</button></section>}
     </main>
   );
 }
@@ -273,6 +273,12 @@ function formatDate(value) {
 }
 
 function auditSummary(log) {
+  const detail = auditRawSummary(log);
+  if (!log.appointment_matricule) return detail;
+  return detail.replace(/\s*#\d+\s*$/, "") + " — " + log.appointment_matricule;
+}
+
+function auditRawSummary(log) {
   const summary = String(log.summary || "").replace(/\s*\(?HTTP\s+\d{3}\)?\.?$/i, "").trim();
   const route = summary.match(/\/[^\s]+/)?.[0];
   if (!route) return summary;
