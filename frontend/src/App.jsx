@@ -8,6 +8,7 @@ import {
   useNotificationSoundControl,
 } from "./shared/useNotificationSound.jsx";
 
+const Hospitalisation = lazy(() => import('./Hospitalisation.jsx'));
 const CantinePage = lazy(() => import("./cantine/CantinePage.jsx"));
 const AdminPage = lazy(() => import("./AdminPage.jsx"));
 const Consultation = lazy(() => import("./consultation/Consultation.jsx").then((module) => ({
@@ -19,12 +20,19 @@ const SESSION_EXPIRED = "Votre session a expiré. Veuillez vous reconnecter.";
 const MODULES = [
   { id: "consultation", label: "Consultation", icon: "hospital" },
   { id: "cantine", label: "Cantine", icon: "cantine" },
-  { id: "hospitalisation", label: "Hospitalisation", icon: "hospital", roles: ["rh"], placeholder: true },
-  { id: "arret-maladie", label: "Arrêt maladie", icon: "medical", roles: ["rh"], placeholder: true },
-  { id: "conge-maternite", label: "Congé de maternité", icon: "maternity", roles: ["rh"], placeholder: true },
+  { id: "hospitalisation", label: "Hospitalisation", icon: "hospital", roles: ["rh"] },
+  { id: "arret-maladie", label: "Arrêt maladie", icon: "medical", roles: ["rh"] },
+  { id: "conge-maternite", label: "Congé de maternité", icon: "maternity", roles: ["rh"] },
 ];
 
 const APP_SHELL_CSS = `
+  .app-sidebar-group { display:grid; gap:5px; min-width:0; }
+  .app-sidebar-group-title { color:#a8bdd0; font-size:10px; font-weight:700; text-transform:uppercase; letter-spacing:.09em; padding:12px 10px 4px; }
+  .app-sidebar.is-collapsed .app-sidebar-group-title { display:none; }
+  .app-sidebar-nav { overflow-y:auto; min-height:0; }
+  @media(max-width:900px){ .app-sidebar-group-title{display:none;} }
+  @media(max-width:600px){ .app-sidebar-group{display:flex; flex:none;} }
+
   html, body, #root { height: 100%; width: 100%; max-width: none; margin: 0; padding: 0; display: block; }
   body { overflow: hidden; }
   .app-shell { display: flex; width: 100%; height: 100vh; overflow: hidden; background: #F2F5F3; }
@@ -180,7 +188,9 @@ export default function App() {
   if (!token) return <LoginPage onLogin={login} error={error} />;
 
   const activeItem = getVisibleModules(role).find((item) => item.id === activeModule);
-  const content = activeModule === "cantine"
+  const content = ["hospitalisation","arret-maladie","conge-maternite"].includes(activeModule) && role === "rh"
+    ? <Hospitalisation key={activeModule} category={activeModule} token={token} onLogout={logout} />
+    : activeModule === "cantine"
     ? <CantinePage token={token} role={role} onLogout={() => logout(SESSION_EXPIRED)} />
     : activeModule === "administration"
       ? <AdminPage token={token} onLogout={() => logout(SESSION_EXPIRED)} />
@@ -279,7 +289,8 @@ function AppSidebar({ role, activeModule, onChange, onWarmCantine, onLogout, onO
         <img src={CONSULTEO_LOGO_BASE64} alt="Consulteo" title="Consulteo" />
       </div>
       <nav className="app-sidebar-nav" aria-label="Modules">
-        {items.map((item) => (
+        {[["Santé & bien-être",items.filter(i=>["consultation","hospitalisation","arret-maladie","conge-maternite"].includes(i.id))],["Services collaborateurs",items.filter(i=>i.id==="cantine")],["Administration",items.filter(i=>!["consultation","hospitalisation","arret-maladie","conge-maternite","cantine"].includes(i.id))]].filter(([,group])=>group.length).map(([label,group])=>(
+          <div className="app-sidebar-group" key={label}><div className="app-sidebar-group-title">{label}</div>{group.map((item) => (
           <button
             key={item.id}
             className={`app-sidebar-button${activeModule === item.id ? " is-active" : ""}`}
@@ -301,7 +312,7 @@ function AppSidebar({ role, activeModule, onChange, onWarmCantine, onLogout, onO
             <span className="app-sidebar-icon"><Icon name={item.icon} /></span>
             <span className="app-sidebar-label">{item.label}</span>
           </button>
-        ))}
+        ))}</div>))}
       </nav>
       <div className="app-sidebar-spacer" />
       <div className="app-sidebar-settings-area" ref={settingsAreaRef}>
