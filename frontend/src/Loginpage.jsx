@@ -742,40 +742,66 @@ function ChristmasLandscape(){
 
 
 function SnowmanCursor(){
-  const ref = useRef(null);
+  const ref=useRef(null);
   useEffect(()=>{
-    if(window.matchMedia("(prefers-reduced-motion: reduce), (pointer: coarse)").matches) return;
-    const el=ref.current;
-    let x=50,y=70,tx=x,ty=y,raf=0,last=0,until=0,seen=false;
-    const blocked=()=>document.activeElement?.closest(".lg-field");
-    const move=e=>{seen=true;tx=e.clientX;ty=e.clientY;el.style.visibility=e.target instanceof Element && e.target.closest(".lg-field")?"hidden":"visible";};
-    const click=e=>{if(!blocked()&&Math.hypot(e.clientX-x,e.clientY-y)<38)until=performance.now()+2800;};
+    if(window.matchMedia("(prefers-reduced-motion: reduce), (pointer: coarse)").matches)return;
+    const root=ref.current, el=root.querySelector(".lg-snowman-cursor"), rig=el.querySelector(".sm-rig");
+    const legs=[el.querySelector(".sm-leg-l"),el.querySelector(".sm-leg-r")], arms=[el.querySelector(".sm-arm-l"),el.querySelector(".sm-arm-r")];
+    const marks=[...root.querySelectorAll(".sm-print")];
+    let x=50,y=70,tx=x,ty=y,raf=0,last=0,until=0,seen=false,over=false,phase=0,travel=0,slot=0,side=1,heading=0,blend=0;
+    const footprints=Array(4).fill(null);
+    const blocked=()=>over||Boolean(document.activeElement?.closest(".lg-field"));
+    const move=e=>{seen=true;tx=e.clientX;ty=e.clientY;over=e.target instanceof Element&&Boolean(e.target.closest(".lg-field"));};
+    const click=e=>{if(!blocked()&&Math.hypot(e.clientX-x,e.clientY-y)<45)until=performance.now()+2800;};
     const frame=t=>{
       const dt=Math.min(40,t-last||16);last=t;
-      const dx=tx-x,dy=ty-y,d=Math.hypot(dx,dy);
-      if(d>42){const step=Math.min(d-42,dt*.32);x+=dx/d*step;y+=dy/d*step;}
-      x=Math.max(35,Math.min(window.innerWidth-35,x));y=Math.max(48,Math.min(window.innerHeight-48,y));
+      const dx=tx-x,dy=ty-y,d=Math.hypot(dx,dy),ox=x,oy=y;
+      if(d>55){const step=Math.min(d-55,dt*.24);x+=dx/d*step;y+=dy/d*step;}
+      x=Math.max(42,Math.min(window.innerWidth-42,x));y=Math.max(65,Math.min(window.innerHeight-65,y));
+      const moved=Math.hypot(x-ox,y-oy),visible=seen&&!blocked();
+      if(moved>.05)heading=Math.atan2(y-oy,x-ox);
+      blend+=(Math.min(1,moved/(dt*.16||1))-blend)*.18;
+      phase+=moved*Math.PI/18;
+      travel+=moved;
+      if(travel>=18){travel%=18;side=-side;if(visible){footprints[slot]={x:x-Math.cos(heading)*14-Math.sin(heading)*side*9,y:y+48-Math.sin(heading)*14+Math.cos(heading)*side*9,a:heading*180/Math.PI+90,born:t};slot=(slot+1)%4;}}
+      root.style.visibility=visible?"visible":"hidden";
       el.style.transform="translate("+x+"px,"+y+"px) translate(-50%,-50%)";
-      el.style.opacity=seen&&!blocked()?"1":"0";
-      el.style.setProperty("--bob",Math.sin(t/150)*Math.min(3,d/30)+"px");
+      el.style.opacity=visible?"1":"0";
+      const swing=Math.sin(phase)*blend, bob=Math.abs(Math.sin(phase))*3*blend;
+      rig.setAttribute("transform","translate(0 "+(-bob)+") rotate("+(swing*3)+" 55 78)");
+      legs.forEach((leg,i)=>{const q=i? -swing:swing;leg.setAttribute("transform","translate("+(q*3)+" "+(-Math.max(0,q)*7)+") rotate("+(q*23)+" "+(i?65:45)+" 104)");});
+      arms.forEach((arm,i)=>arm.setAttribute("transform","rotate("+((i?1:-1)*swing*22+(t<until?(i? -18:18):0))+" "+(i?80:30)+" 72)"));
       el.dataset.happy=String(t<until);
+      marks.forEach((mark,i)=>{const p=footprints[i];mark.style.opacity=p?String(Math.max(0,1-(t-p.born)/3200)*.65):"0";if(p)mark.style.transform="translate("+p.x+"px,"+p.y+"px) translate(-50%,-50%) rotate("+p.a+"deg)";});
       raf=requestAnimationFrame(frame);
     };
-    window.addEventListener("pointermove",move,{passive:true});window.addEventListener("click",click);
-    raf=requestAnimationFrame(frame);
+    window.addEventListener("pointermove",move,{passive:true});window.addEventListener("click",click);raf=requestAnimationFrame(frame);
     return()=>{cancelAnimationFrame(raf);window.removeEventListener("pointermove",move);window.removeEventListener("click",click);};
   },[]);
-  return <div ref={ref} className="lg-snowman-cursor" aria-hidden="true">
-    <div className="lg-snowman-message">Joyeuses fêtes !</div>
-    <svg viewBox="0 0 90 112" width="76" height="95">
-      <ellipse cx="45" cy="106" rx="24" ry="4" fill="#153e2d" opacity=".15"/>
-      <g stroke="#80513a" strokeWidth="3" strokeLinecap="round"><path d="M24 71 8 57 5 47M8 57 17 53"/><path d="M66 71 82 57 85 47M82 57 73 53"/></g>
-      <circle cx="45" cy="83" r="24" fill="#f8fafc" stroke="#a8cbd5" strokeWidth="1.5"/>
-      <circle cx="45" cy="47" r="19" fill="#fff" stroke="#a8cbd5" strokeWidth="1.5"/>
-      <path d="M22 30h46v7H22zM30 9h30v23H30z" fill="#142d46"/><path d="M30 23h30v7H30z" fill="#b91c1c"/>
-      <path d="M26 62q19 8 38 0v9q-19 8-38 0zM51 70h10v23H51z" fill="#b91c1c"/>
-      <g fill="#142d46"><circle cx="38" cy="45" r="2.6"/><circle cx="52" cy="45" r="2.6"/><circle cx="45" cy="82" r="2.5"/><circle cx="45" cy="94" r="2.5"/></g>
-      <path d="m45 49 14 4-14 3z" fill="#ea8b37"/><path d="M37 56q8 8 16 0" fill="none" stroke="#142d46" strokeWidth="1.5" strokeLinecap="round"/>
-    </svg>
+  return <div ref={ref} aria-hidden="true" style={{position:"fixed",inset:0,zIndex:60,pointerEvents:"none",visibility:"hidden"}}>
+    {Array.from({length:4},(_,i)=><svg key={i} className="sm-print" viewBox="0 0 18 26" width="12" height="18" style={{position:"absolute",top:0,left:0,opacity:0}}><path d="M5 2Q9-1 13 3L16 11Q16 16 11 17L6 17Q2 16 2 11Z M5 20Q9 18 13 20L12 25H6Z" fill="#8caeb7" stroke="#f8fafc" strokeWidth=".8"/><path d="M4 7h10M4 11h10" stroke="#d9e9ed" strokeWidth="1"/></svg>)}
+    <div className="lg-snowman-cursor"><div className="lg-snowman-message">Joyeuses fêtes !</div>
+    <svg viewBox="0 0 110 150" width="90" height="123">
+      <defs>
+        <radialGradient id="smSnow" cx=".28" cy=".22" r=".8"><stop stopColor="#fff"/><stop offset=".55" stopColor="#f3f8fa"/><stop offset="1" stopColor="#a7c6d3"/></radialGradient>
+        <linearGradient id="smHat"><stop stopColor="#101c29"/><stop offset=".45" stopColor="#455766"/><stop offset="1" stopColor="#101c29"/></linearGradient>
+        <linearGradient id="smRed" x2="1" y2="1"><stop stopColor="#f05252"/><stop offset=".5" stopColor="#b91c1c"/><stop offset="1" stopColor="#70182a"/></linearGradient>
+        <linearGradient id="smBoot" x2="0" y2="1"><stop stopColor="#5b4034"/><stop offset="1" stopColor="#201b1a"/></linearGradient>
+      </defs>
+      <ellipse cx="55" cy="139" rx="33" ry="6" fill="#233f4b" opacity=".16"/>
+      <g className="sm-leg-l"><path d="M45 103 42 121 39 132" fill="none" stroke="#c2d7e0" strokeWidth="11" strokeLinecap="round"/><path d="M36 124q7-3 13 2l1 10H28q-4-8 8-12" fill="url(#smBoot)" stroke="#32251f"/><path d="M29 136h21" stroke="#101820" strokeWidth="3" strokeLinecap="round"/></g>
+      <g className="sm-leg-r"><path d="M65 103 68 121 71 132" fill="none" stroke="#c2d7e0" strokeWidth="11" strokeLinecap="round"/><path d="M74 124q-7-3-13 2l-1 10h22q4-8-8-12" fill="url(#smBoot)" stroke="#32251f"/><path d="M60 136h21" stroke="#101820" strokeWidth="3" strokeLinecap="round"/></g>
+      <g className="sm-rig">
+        <g className="sm-arm-l" fill="none" strokeLinecap="round" strokeLinejoin="round"><path d="M31 73 16 84 9 73" stroke="#644536" strokeWidth="6"/><path d="M9 73 5 65M9 73 15 66" stroke="#644536" strokeWidth="3"/><path d="M30 72 16 82" stroke="#ad8260" strokeWidth="1.5"/></g>
+        <g className="sm-arm-r" fill="none" strokeLinecap="round" strokeLinejoin="round"><path d="M79 73 94 84 101 73" stroke="#644536" strokeWidth="6"/><path d="M101 73 105 65M101 73 95 66" stroke="#644536" strokeWidth="3"/><path d="M80 72 94 82" stroke="#ad8260" strokeWidth="1.5"/></g>
+        <ellipse cx="55" cy="96" rx="29" ry="29" fill="url(#smSnow)" stroke="#a9c6d1"/>
+        <ellipse cx="55" cy="53" rx="23" ry="24" fill="url(#smSnow)" stroke="#a9c6d1"/>
+        <ellipse cx="55" cy="32" rx="33" ry="6" fill="#14232e"/><path d="M35 31 37 9Q55 4 73 9L75 31Z" fill="url(#smHat)"/><ellipse cx="55" cy="9" rx="18" ry="4" fill="#394957"/><path d="M36 23Q55 28 74 23L75 31Q55 35 35 31Z" fill="url(#smRed)"/>
+        <path d="M33 69Q55 80 77 69L75 80Q55 90 35 80Z" fill="url(#smRed)"/><path d="M62 80Q69 94 65 109L77 111Q81 92 72 78Z" fill="url(#smRed)"/><path d="M66 108l-1 5m5-4v5m5-4v5" stroke="#8b1726" strokeWidth="2"/>
+        <g fill="#25313b"><circle cx="47" cy="49" r="3"/><circle cx="63" cy="49" r="3"/><circle cx="55" cy="94" r="3"/><circle cx="55" cy="108" r="3"/></g><g fill="#fff"><circle cx="46" cy="48" r=".9"/><circle cx="62" cy="48" r=".9"/></g>
+        <path d="M54 53Q61 52 72 57L54 61Z" fill="#e88b37" stroke="#bd6427" strokeWidth=".7"/><path d="M45 63Q55 71 65 63" fill="none" stroke="#34434d" strokeWidth="1.8" strokeLinecap="round"/>
+        <ellipse cx="39" cy="58" rx="4" ry="2" fill="#e9a6a6" opacity=".45"/><ellipse cx="70" cy="58" rx="4" ry="2" fill="#e9a6a6" opacity=".45"/>
+      </g>
+    </svg></div>
   </div>;
 }
