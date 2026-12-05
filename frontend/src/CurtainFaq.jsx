@@ -127,10 +127,13 @@ function Tieback() {
 /* ---------- Rideau + cordons ---------- */
 export default function CurtainFaq({ sections = [], regulation = REGLEMENT_INTERIEUR, selectedService = "sante" }) {
   const [open, setOpen] = useState(false);
+  const [search, setSearch] = useState("");
+  const closeRef = useRef(null);
   const [mode, setMode] = useState("tools");
   const [service, setService] = useState(selectedService);
 
   const show = (nextMode) => {
+    setSearch("");
     setMode(nextMode);
     setService(selectedService);
     setOpen(true);
@@ -140,12 +143,15 @@ export default function CurtainFaq({ sections = [], regulation = REGLEMENT_INTER
   useEffect(() => {
     if (!open) return undefined;
     const onKey = (e) => { if (e.key === "Escape") setOpen(false); };
+    const focused = document.activeElement;
+    closeRef.current?.focus();
     const previous = document.body.style.overflow;
     document.body.style.overflow = "hidden";
     window.addEventListener("keydown", onKey);
     return () => {
       window.removeEventListener("keydown", onKey);
       document.body.style.overflow = previous;
+      focused?.focus();
     };
   }, [open]);
 
@@ -158,7 +164,7 @@ export default function CurtainFaq({ sections = [], regulation = REGLEMENT_INTER
       <style>{CF_CSS}</style>
       <div className="cf-scrim" onMouseDown={close} />
 
-      <div className="cf-assembly" role="dialog" aria-modal="true" aria-label={mode === "tools" ? "Informations sur les outils" : "Règlement intérieur"}>
+      <div className="cf-assembly" role="dialog" aria-modal="true" aria-label={mode === "tools" ? "Informations sur les outils" : "Règlement intérieur Connecteo"}>
         <div className="cf-rod"><span className="cf-finial cf-finial-l" /><span className="cf-finial cf-finial-r" /></div>
         <div className="cf-valance"><span className="cf-valance-trim" /></div>
 
@@ -188,10 +194,10 @@ export default function CurtainFaq({ sections = [], regulation = REGLEMENT_INTER
           <div className="cf-card">
             <div className="cf-card-head">
               <div>
-                <h2 className="cf-title">{mode === "tools" ? "Consultation & Cantine" : "Règlement intérieur"}</h2>
+                <h2 className="cf-title">{mode === "tools" ? "Consultation & Cantine" : "Règlement intérieur Connecteo"}</h2>
                 <p className="cf-sub">{mode === "tools" ? "Consulteo et Cantine : démarches à connaître." : "Les règles à respecter au quotidien."}</p>
               </div>
-              <button className="cf-close" type="button" onClick={close} aria-label="Fermer et remonter le rideau">✕</button>
+              <button ref={closeRef} className="cf-close" type="button" onClick={close} aria-label="Fermer et remonter le rideau"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" strokeWidth="2"><path d="m6 6 12 12M18 6 6 18"/></svg></button>
             </div>
 
             <div className="cf-body" key={mode + service}>
@@ -215,14 +221,14 @@ export default function CurtainFaq({ sections = [], regulation = REGLEMENT_INTER
                   )) : <p className="cf-empty">Aucune information disponible pour cet outil.</p>}
                 </>
               ) : (
-                <ol className="cf-rules">
-                  {regulation.map(([title, text], i) => (
+                <><label className="cf-search">Rechercher dans le règlement<input type="search" value={search} onChange={e=>setSearch(e.target.value)} placeholder="Rechercher un article ou un mot-clé"/></label><ol className="cf-rules">
+                  {regulation.map(([title, text], i) => ({title,text,i})).filter(({title,text})=>`${title} ${text}`.toLocaleLowerCase("fr").includes(search.trim().toLocaleLowerCase("fr"))).map(({title,text,i}) => (
                     <li key={title}>
                       <span className="cf-num">{i + 1}</span>
                       <div><strong>{title}</strong><p>{text}</p></div>
                     </li>
                   ))}
-                </ol>
+                </ol>{!regulation.some(([title,text])=>`${title} ${text}`.toLocaleLowerCase("fr").includes(search.trim().toLocaleLowerCase("fr"))) && <p>Aucun résultat.</p>}</>
               )}
             </div>
           </div>
@@ -236,8 +242,8 @@ export default function CurtainFaq({ sections = [], regulation = REGLEMENT_INTER
     <>
       <style>{CF_CSS}</style>
       <div className="cf-cords">
-        <Cord uid="services" label="Services" length={78} onPull={() => show("tools")} />
-        <Cord uid="reg" label="Règlement" length={112} onPull={() => show("regle")} />
+        <Cord uid="services" label="Services" length={24} onPull={() => show("tools")} />
+        <Cord uid="reg" label="Règlement intérieur Connecteo" length={24} onPull={() => show("regle")} />
       </div>
       {typeof document !== "undefined" ? createPortal(curtain, document.body) : null}
     </>
@@ -397,4 +403,29 @@ const CF_CSS = `
     .cf-card { opacity: 1; }
     .cf-overlay .cf-wind { filter: none !important; }
   }
+
+  .cf-cords{right:12px;gap:12px;max-width:calc(100% - 24px)}
+  .cf-cords .cf-tassel{width:22px;height:42px}
+  .cf-cords .cf-label{white-space:normal;text-align:center;max-width:145px;padding:5px 9px;background:linear-gradient(145deg,#fff,#d7efeb);border:1px solid #fff;line-height:1.2}
+  .cf-cords .cf-cord:hover .cf-label{background:#fff;box-shadow:0 0 14px #9cf5e1}
+  .cf-overlay{z-index:10000}
+  .cf-scrim{backdrop-filter:blur(9px)}
+  .cf-assembly{inset:3vh 0;max-height:94vh}
+  .cf-drape{padding:18px 0 24px;background:transparent}
+  .cf-card{box-sizing:border-box;width:80vw;max-width:none;height:100%;border:1px solid #fff;border-radius:24px;background:linear-gradient(145deg,#fff,#eaf5f2);box-shadow:0 20px 70px #002c2c66}
+  .cf-card-head{padding:22px 28px 16px;border-bottom:1px solid #d3e7e3}
+  .cf-body{min-height:0;flex:1;overscroll-behavior:contain;padding:20px 28px}
+  .cf-panel{width:50%;transition:translate .85s cubic-bezier(.2,.8,.2,1)}
+  .cf-overlay.is-open .cf-panel-left{translate:-82% 0}
+  .cf-overlay.is-open .cf-panel-right{translate:82% 0}
+  .cf-overlay.is-open .cf-card{animation:cf-rise .45s .45s both}
+  .cf-valance{height:38px;background-color:#075c55}
+  .cf-valance-trim::after{height:10px}
+  .cf-cord-inside{right:1vw;top:8px}
+  .cf-search{display:grid;gap:7px;margin-bottom:18px;font-weight:700;font-size:13px}
+  .cf-search input{box-sizing:border-box;width:100%;padding:12px 15px;border:1px solid #bdd9d4;border-radius:12px;background:#fff;color:#123d3b;font:inherit}
+  .cf-rules li,.cf-tool-section{box-shadow:3px 5px 12px #164e4810;border-radius:16px;padding:18px}
+  .cf-close{display:grid;place-items:center}
+  @media(max-width:640px){.cf-card{width:94vw}.cf-card-head,.cf-body{padding:14px}.cf-cord-inside{display:none}.cf-title{font-size:19px}.cf-cords .cf-label{max-width:115px;font-size:10px}}
+  @media(prefers-reduced-motion:reduce){.cf-overlay.is-open .cf-card,.cf-panel{animation:none!important;transition:none!important}}
 `;
