@@ -75,7 +75,7 @@ class Absence(Base):
     sexe = Column(String(30), nullable=False)
     rattachement = Column(String(150), nullable=False)
     date_debut = Column(Date, nullable=False)
-    date_fin_prevue = Column(Date, nullable=False)
+    date_fin_prevue = Column(Date, nullable=True)
     date_retour = Column(Date, nullable=True)
     motif = Column(Text, nullable=False)
     justificatif = Column(String(30), nullable=False)
@@ -83,7 +83,7 @@ class Absence(Base):
     observation = Column(Text, nullable=False)
 
 class AbsenceIn(HospitalisationIn):
-    date_fin_prevue: date
+    date_fin_prevue: Optional[date] = None
     motif: str = Field(default="", max_length=2000)
     justificatif: str = Field(pattern="^(En attente|Reçu|Non requis)$")
     prolongation: str = Field(pattern="^(Oui|Non)$")
@@ -91,7 +91,7 @@ class AbsenceIn(HospitalisationIn):
 
     @model_validator(mode="after")
     def validate_end(self):
-        if self.date_fin_prevue < self.date_debut:
+        if self.date_fin_prevue and self.date_fin_prevue < self.date_debut:
             raise ValueError("Date de fin prévue invalide.")
         return self
 
