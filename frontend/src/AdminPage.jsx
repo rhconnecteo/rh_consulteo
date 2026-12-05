@@ -51,6 +51,8 @@ export default function AdminPage({ token, onLogout }) {
   const [action, setAction] = useState("");
   const [search, setSearch] = useState("");
   const [page, setPage] = useState(0);
+  const [hasNext, setHasNext] = useState(false);
+  const [appliedFilters, setAppliedFilters] = useState({});
   const [selectedLog, setSelectedLog] = useState(null);
   const [userSearch, setUserSearch] = useState("");
   const [error, setError] = useState("");
@@ -76,7 +78,7 @@ export default function AdminPage({ token, onLogout }) {
   }, [token]);
 
   const loadLogs = useCallback(async (filters = {}) => {
-    const params = new URLSearchParams({ limit: "100", offset: String((filters.page || 0)*100) });
+    const params = new URLSearchParams({ limit: "11", offset: String((filters.page || 0)*10) });
     if (filters.start) params.set("start", filters.start+"T00:00:00+03:00");
     if (filters.end) params.set("end", filters.end+"T23:59:59.999999+03:00");
     if (filters.action) params.set("action", filters.action);
@@ -87,7 +89,9 @@ export default function AdminPage({ token, onLogout }) {
     if (!Array.isArray(data)) {
       throw new Error("La réponse de l’API pour l’historique n’est pas une liste.");
     }
-    setLogs(data);
+    setLogs(data.slice(0,10));
+    setHasNext(data.length > 10);
+    setAppliedFilters(filters);
     setPage(filters.page || 0);
   }, [token]);
 
@@ -112,7 +116,7 @@ export default function AdminPage({ token, onLogout }) {
       });
       setNewUser(emptyUser);
       await loadUsers();
-      await loadLogs({ module: "users" });
+      await loadLogs();
       setNotice("Le compte a été créé.");
     } catch (requestError) {
       handleError(requestError);
@@ -207,7 +211,7 @@ export default function AdminPage({ token, onLogout }) {
                     <td><strong>{user.username}</strong><small>{[user.first_name, user.last_name].filter(Boolean).join(" ") || user.email || "—"}</small></td>
                     <td>{user.employee_number || "—"}</td>
                     <td><select value={draft.role_code || user.role_code} onChange={(event) => changeDraft(user.user_id, "role_code", event.target.value)}>{ROLES.map(([code, label]) => <option key={code} value={code}>{label}</option>)}</select></td>
-                    <td><label className="admin-active"><input type="checkbox" checked={draft.is_active ?? user.is_active} onChange={(event) => changeDraft(user.user_id, "is_active", event.target.checked)} /> Actif</label></td>
+                    <td><label className="admin-active"><input type="checkbox" checked={draft.is_active ?? user.is_active} onChange={(event) => changeDraft(user.user_id, "is_active", event.target.checked)} /> {draft.is_active ?? user.is_active ? "Actif" : "Inactif"}</label></td>
                     <td><input aria-label={`Nouveau mot de passe pour ${user.username}`} type="password" minLength={12} autoComplete="new-password" placeholder="12 caractères min." value={draft.new_password || ""} onChange={(event) => changeDraft(user.user_id, "new_password", event.target.value)} /></td>
                     <td><button type="button" disabled={busy} onClick={() => saveUser(user)}>Enregistrer</button></td>
                   </tr>
@@ -256,7 +260,7 @@ export default function AdminPage({ token, onLogout }) {
             </tbody>
           </table>
         </div>
-        <div className="admin-filters"><button disabled={!page} onClick={()=>loadLogs({module:moduleFilter,user_id:userFilter,start,end,action,search,page:page-1}).catch(handleError)}>Précédent</button><span>Page {page+1}</span><button disabled={logs.length<100} onClick={()=>loadLogs({module:moduleFilter,user_id:userFilter,start,end,action,search,page:page+1}).catch(handleError)}>Suivant</button></div>
+        <div className="admin-filters"><button disabled={!page} onClick={()=>loadLogs({...appliedFilters,page:page-1}).catch(handleError)}>Précédent</button><span>Page {page+1}</span><button disabled={!hasNext} onClick={()=>loadLogs({...appliedFilters,page:page+1}).catch(handleError)}>Suivant</button></div>
       </section>
       {selectedLog && <section className="admin-panel" aria-label="Détail de l’événement"><h2>Événement #{selectedLog.audit_id}</h2><p>{auditSummary(selectedLog)}</p><p>{formatDate(selectedLog.occurred_at)} · {selectedLog.actor_username || "Système"} · {auditModuleLabel(selectedLog.module)}</p><p>Référence : {selectedLog.entity_id || "Non enregistrée"} · HTTP : {selectedLog.after_data?.http_status || "Non enregistré"}</p><button onClick={()=>setSelectedLog(null)}>Fermer</button></section>}
     </main>
