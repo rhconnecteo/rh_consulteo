@@ -227,6 +227,8 @@ class UserOut(BaseModel):
 
 
 class AuditLogOut(BaseModel):
+    appointment_matricule: Optional[str] = None
+    appointment_date: Optional[datetime] = None
     audit_id: int
     occurred_at: datetime
     actor_user_id: Optional[int]
