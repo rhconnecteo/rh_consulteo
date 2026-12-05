@@ -9,7 +9,7 @@ const groups = [
 const fmt = n => Number(n).toLocaleString("fr-FR");
 const dateLabel = d => new Date(d + "T12:00:00").toLocaleDateString("fr-FR", { weekday:"short", day:"numeric", month:"short" });
 export function absenceDays(r) { return Number(r.nombre_jour_absence) || 0; }
-export function uniquePeople(rows, result) { return new Set(rows.filter(r=>r.validation_rh && r.resultat===result).map(r=>r.matricule)).size; }
+export function uniquePeople(rows, result) { return new Set(rows.filter(r=>r.validation_rh && r.resultat===result).map(r=>String(r.matricule??"").trim().toUpperCase()).filter(Boolean)).size; }
 export function durationTotal(rows, result) { return rows.filter(r=>r.validation_rh && r.resultat===result).reduce((sum,r)=>sum+absenceDays(r),0); }
 
 export default function DailyDashboard({ rows, getDate, onOpen, from, to }) {
@@ -34,9 +34,10 @@ export default function DailyDashboard({ rows, getDate, onOpen, from, to }) {
   },[rows,getDate,from,to]);
   const last=Math.max(0,Math.ceil(days.length/7)-1), index=Math.min(page,last);
   const visible=days.slice(index*7,index*7+7);
+  const summary = rs => groups.map(g=>{const matches=rs.filter(r=>r.validation_rh&&r.resultat===g.key);return g.label+" : "+matches.length+" RDV"+(g.key==="consultation"?"":" · "+uniquePeople(matches,g.key)+" pers. · "+fmt(durationTotal(matches,g.key))+" j");}).join(" | ");
   return <section className="consult-daily">
     <header><div><h3>Suivi journalier des résultats</h3><p>Durées prescrites à la date du rendez-vous · cliquez sur un matricule pour ouvrir le dossier.</p></div><div className="consult-nav"><button type="button" disabled={!index} onClick={()=>setPage(index-1)} aria-label="Période précédente">‹</button><span>{index+1} / {last+1}</span><button type="button" disabled={index>=last} onClick={()=>setPage(index+1)} aria-label="Période suivante">›</button></div></header>
-    {visible.length ? <div className="consult-daily-scroll"><table><thead><tr><th>Résultat</th>{visible.map(([d])=><th key={d}>{dateLabel(d)}</th>)}</tr></thead><tbody>{groups.map(g=><tr key={g.key}><th scope="row">{g.label}</th>{visible.map(([d,rs])=>{const items=rs.filter(r=>r.validation_rh&&r.resultat===g.key);return <td key={d}><div className="consult-day-count">{items.length} dossier(s)</div>{items.map(r=><button type="button" className={"consult-person "+g.key} key={r.id} onClick={()=>onOpen(r.id)}>{r.matricule}{g.key!=="consultation"&&<small>{r.nombre_jour_absence==null?"Durée inconnue":fmt(absenceDays(r))+" j"}</small>}</button>)}</td>})}</tr>)}</tbody></table></div>:<p>Aucun rendez-vous sur cette période.</p>}
+    {visible.length ? <><div className="consult-summary"><strong>Toute la période</strong> {summary(rows)}<br/><strong>7 jours affichés</strong> {summary(visible.flatMap(([,rs])=>rs))}</div><div className="consult-daily-scroll"><table><thead><tr><th>Résultat</th>{visible.map(([d])=><th key={d}>{dateLabel(d)}</th>)}</tr></thead><tbody>{groups.map(g=><tr key={g.key}><th scope="row">{g.label}</th>{visible.map(([d,rs])=>{const items=rs.filter(r=>r.validation_rh&&r.resultat===g.key);return <td key={d}><div className="consult-day-count">{items.length} dossier(s)</div>{items.map(r=><button type="button" className={"consult-person "+g.key} key={r.id} onClick={()=>onOpen(r.id)}>{r.matricule}{g.key!=="consultation"&&<small>{r.nombre_jour_absence==null?"Durée inconnue":fmt(absenceDays(r))+" j"}</small>}</button>)}</td>})}</tr>)}</tbody></table></div></>:<p>Aucun rendez-vous sur cette période.</p>}
     <CombinedChart days={visible}/>
   </section>;
 }
