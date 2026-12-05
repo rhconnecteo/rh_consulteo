@@ -1,3 +1,5 @@
+from conge_maternite.router import router as conge_maternite_router
+from arret_maladie.router import router as arret_maladie_router
 import logging
 import os
 from datetime import datetime, timezone
@@ -354,6 +356,8 @@ async def audit_successful_mutations(request: Request, call_next):
 
 
 app.include_router(hospitalisation_router)
+app.include_router(arret_maladie_router)
+app.include_router(conge_maternite_router)
 app.include_router(absences_router)
 app.include_router(system_router)
 app.include_router(consultation_router)
