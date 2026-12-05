@@ -27,11 +27,11 @@ function Cord({ label, length, onPull, uid, inside = false }) {
     if (!dragging) return;
     setDy(Math.max(0, Math.min(MAX_PULL, e.clientY - startY.current)));
   };
-  const release = (cancel) => {
+  const release = (cancel, e) => {
     if (!dragging) return;
     setDragging(false);
     setDy(0);
-    if (!cancel) timer.current = setTimeout(onPull, 40);
+    if (!cancel && e.clientY - startY.current >= 25) timer.current = setTimeout(onPull, 40);
   };
   const key = (e) => {
     if (e.key !== "Enter" && e.key !== " ") return;
@@ -46,11 +46,11 @@ function Cord({ label, length, onPull, uid, inside = false }) {
       role="button"
       tabIndex={0}
       aria-label={label}
-      title={label}
+      title={`${label} — Tirer vers le bas`}
       onPointerDown={down}
       onPointerMove={move}
-      onPointerUp={() => release(false)}
-      onPointerCancel={() => release(true)}
+      onPointerUp={(e) => release(false, e)}
+      onPointerCancel={(e) => release(true, e)}
       onKeyDown={key}
     >
       <span className="cf-ring" />
@@ -81,7 +81,7 @@ function Cord({ label, length, onPull, uid, inside = false }) {
         <path d="M5 66h24" stroke={`url(#cf-s-${uid})`} strokeWidth="1.5" />
       </svg>
       <span className="cf-label">{uid === "reg" ? <>Règlement intérieur<br />Connecteo</> : label}</span>
-      {!inside && <span className="cf-discovery" aria-hidden="true"><svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M12 19V5m-6 6 6-6 6 6"/></svg><span>Cliquer ou tirer</span></span>}
+      {!inside && <span className="cf-discovery" aria-hidden="true"><svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M12 5v14m-6-6 6 6 6-6"/></svg><span>Tirer vers le bas</span></span>}
     </div>
   );
 }
