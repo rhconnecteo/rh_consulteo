@@ -506,7 +506,7 @@ export default function LoginPage({ onLogin, error }) {
       {christmas && <><style>{CHRISTMAS_CSS}</style><div className="lg-xmas-global-snow" aria-hidden="true">{Array.from({length:6},(_,i)=><span className="lg-xmas-flake" key={i} style={{left:(i*47%100)+"%",animationDelay:-(i%19)+"s",animationDuration:(12+i%11)+"s",fontSize:(10+i%14)+"px"}}><ChristmasFlake/></span>)}</div></>}
       <style>{CSS}{SHINE_CSS}{christmas ? CHRISTMAS_FIT_CSS : ""}{LOGIN_LAYOUT_CSS}</style>
 
-      {/* Araignée qui suit la souris */}
+      {christmas && <SnowmanCursor/>}
       
 
       {/* Côté gauche : accueil et services */}
@@ -558,7 +558,7 @@ export default function LoginPage({ onLogin, error }) {
           ))}
         </div>
 
-        {/* Slogan drôle selon le service choisi (Consultation ou Cantine) */}
+        {christmas && <div className="lg-festive-area"><ChristmasLandscape/><div className="lg-xmas-globe"><div className="lg-xmas-glass"><ChristmasScene/></div><div className="lg-xmas-base" aria-hidden="true"/></div></div>}
         
 
         
@@ -569,7 +569,7 @@ export default function LoginPage({ onLogin, error }) {
         {christmas && <div className="lg-xmas-decor" aria-hidden="true">
           <div className="lg-xmas-garland">{Array.from({length:12},(_,i)=><i key={i} style={{"--i":i}} />)}</div>
           {Array.from({length:4},(_,i)=><span className="lg-xmas-flake" key={i} style={{left:((i*37)%100)+"%",animationDelay:-(i%13)+"s",animationDuration:(8+i%9)+"s",fontSize:(9+i%13)+"px"}}>{i%3===0?<ChristmasFlake/>:<svg viewBox="0 0 12 12" width="100%" height="100%"><circle cx="6" cy="6" r="2.4" fill="currentColor"/></svg>}</span>)}
-          <div className="lg-xmas-globe"><div className="lg-xmas-glass"><ChristmasScene/></div><div className="lg-xmas-base" aria-hidden="true"/></div>
+          
         </div>}
         <div className="lg-blob lg-blob-1" aria-hidden="true" />
         <div className="lg-blob lg-blob-2" aria-hidden="true" />
@@ -770,8 +770,8 @@ function SnowmanCursor(){
     const armPose=[{reach:0},{reach:0}];
     let x=50,y=70,tx=x,ty=y,raf=0,last=0,until=0,seen=false,over=false,phase=0,travel=0,slot=0,side=1,heading=0,blend=0;
     const footprints=Array(4).fill(null);
-    const blocked=()=>over||Boolean(document.activeElement?.closest(".lg-field"));
-    const move=e=>{seen=true;tx=e.clientX;ty=e.clientY;over=e.target instanceof Element&&Boolean(e.target.closest(".lg-field"));};
+    const blocked=()=>over||Boolean(document.activeElement?.closest(".lg-card"));
+    const move=e=>{seen=true;tx=e.clientX;ty=e.clientY;over=e.target instanceof Element&&Boolean(e.target.closest(".lg-card, .cf-cord-area, .cf-overlay, .lg-announcements, .lg-services"));};
     const click=e=>{if(!blocked()&&Math.hypot(e.clientX-x,e.clientY-y)<45)until=performance.now()+2800;};
     const frame=t=>{
       const dt=Math.min(40,t-last||16);last=t;
@@ -790,9 +790,9 @@ function SnowmanCursor(){
       const swing=Math.sin(phase)*blend, bob=Math.abs(Math.sin(phase))*3*blend;
       rig.setAttribute("transform","translate(0 "+(-bob)+") rotate("+(swing*3)+" 55 78)");
       legs.forEach((leg,i)=>{const q=i? -swing:swing;leg.setAttribute("transform","translate("+(q*3)+" "+(-Math.max(0,q)*7)+") rotate("+(q*23)+" "+(i?65:45)+" 104)");});
+      const matrix=rig.getScreenCTM();
       arms.forEach((arm,i)=>{
         const sign=i?1:-1, sx=i?79:31, sy=73;
-        const matrix=rig.getScreenCTM();
         if(!matrix)return;
         const target=new DOMPoint(tx,ty).matrixTransform(matrix.inverse());
         const vx=target.x-sx,vy=target.y-sy,dist=Math.hypot(vx,vy);
@@ -830,8 +830,10 @@ function SnowmanCursor(){
       marks.forEach((mark,i)=>{const p=footprints[i];mark.style.opacity=p?String(Math.max(0,1-(t-p.born)/3200)*.65):"0";if(p)mark.style.transform="translate("+p.x+"px,"+p.y+"px) translate(-50%,-50%) rotate("+p.a+"deg)";});
       raf=requestAnimationFrame(frame);
     };
-    window.addEventListener("pointermove",move,{passive:true});window.addEventListener("click",click);raf=requestAnimationFrame(frame);
-    return()=>{cancelAnimationFrame(raf);window.removeEventListener("pointermove",move);window.removeEventListener("click",click);};
+    const visibility=()=>{cancelAnimationFrame(raf);last=0;if(!document.hidden)raf=requestAnimationFrame(frame);};
+    document.addEventListener("visibilitychange",visibility);
+    window.addEventListener("pointermove",move,{passive:true});window.addEventListener("click",click);visibility();
+    return()=>{cancelAnimationFrame(raf);document.removeEventListener("visibilitychange",visibility);window.removeEventListener("pointermove",move);window.removeEventListener("click",click);};
   },[]);
   return <div ref={ref} aria-hidden="true" style={{position:"fixed",inset:0,zIndex:60,pointerEvents:"none",visibility:"hidden"}}>
     {Array.from({length:4},(_,i)=><svg key={i} className="sm-print" viewBox="0 0 18 26" width="12" height="18" style={{position:"absolute",top:0,left:0,opacity:0}}><path d="M5 2Q9-1 13 3L16 11Q16 16 11 17L6 17Q2 16 2 11Z M5 20Q9 18 13 20L12 25H6Z" fill="#8caeb7" stroke="#f8fafc" strokeWidth=".8"/><path d="M4 7h10M4 11h10" stroke="#d9e9ed" strokeWidth="1"/></svg>)}
@@ -923,4 +925,11 @@ const LOGIN_LAYOUT_CSS = `
 #root .lg-root .lg-announcements{grid-template-columns:repeat(auto-fit,minmax(min(100%,220px),1fr))}
 @media(max-width:900px){#root .lg-root{height:auto;min-height:100dvh;overflow:visible;grid-template-columns:minmax(0,1fr)}#root .lg-root .lg-right{order:-1;overflow:visible;padding:20px 16px}#root .lg-root .lg-left{overflow:visible}}
 @media(prefers-reduced-motion:reduce){.lg-xmas-decor,.lg-xmas-global-snow{display:none!important}}
+
+.lg-festive-area{position:relative;display:flex;align-items:flex-end;min-height:150px;flex:1 0 150px;margin-top:auto;isolation:isolate}
+.lg-festive-area .lg-xmas-landscape{width:100%;height:100%;min-height:150px;max-height:340px;flex:1}
+.lg-festive-area .lg-xmas-globe{display:block;position:absolute;bottom:8px;right:12px;width:88px;pointer-events:none}
+.lg-festive-area .lg-xmas-landscape-message{font-size:clamp(15px,2vw,25px)}
+@media(max-width:900px){.lg-festive-area{min-height:180px;flex:none}.lg-festive-area .lg-xmas-landscape{height:180px}}
+@media(prefers-reduced-motion:reduce){.lg-festive-area *,.lg-festive-area *::after{animation:none!important}}
 `;
