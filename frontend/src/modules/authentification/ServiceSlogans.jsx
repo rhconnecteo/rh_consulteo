@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import Icon from "./shared/Icon.jsx";
+import Icon from "../../shared/Icon.jsx";
 
 /* Slogans qui tournent toutes les 4,5 s, un jeu par service.
    service="sante"   -> Consultation

@@ -1,9 +1,9 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import CANTINE_STYLES from "./cantine.css?inline";
-import ConfirmDialog from "../shared/ConfirmDialog.jsx";
-import Icon from "../shared/Icon.jsx";
-import useNotificationSound from "../shared/useNotificationSound.jsx";
-import RhInformationAccess from "../RhInformationAccess.jsx";
+import ConfirmDialog from "../../shared/ConfirmDialog.jsx";
+import Icon from "../../shared/Icon.jsx";
+import useNotificationSound from "../../shared/useNotificationSound.jsx";
+import RhInformationAccess from "../information_rh/RhInformationAccess.jsx";
 import {
   getCachedCantineData,
   invalidateCantineDataCache,

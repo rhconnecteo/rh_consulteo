@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import Icon from "./shared/Icon.jsx";
+import Icon from "../../shared/Icon.jsx";
 
 const API = window.location.origin;
 const SESSION_EXPIRED = "Votre session a expiré. Veuillez vous reconnecter.";

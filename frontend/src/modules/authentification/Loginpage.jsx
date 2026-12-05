@@ -1,9 +1,9 @@
 import { useRef } from "react";
 import { useEffect, useState } from "react";
-import { CONSULTEO_LOGO_BASE64 } from "./consulteoLogo.js";
+import { CONSULTEO_LOGO_BASE64 } from "../../assets/consulteoLogo.js";
 import SpiderCursor from "./SpiderCursor.jsx";
 import CantineBanner from "./CantineBanner.jsx";
-import RhInformation from "./RhInformation.jsx";
+import RhInformation from "../information_rh/RhInformation.jsx";
 import ServiceSlogans from "./ServiceSlogans.jsx";
 import { SHINE_CSS } from "./loginShine.js";
 import CurtainFaq from "./CurtainFaq.jsx";
@@ -433,9 +433,10 @@ export default function LoginPage({ onLogin, error }) {
 
   useEffect(() => {
     let active = true;
+    const controller = new AbortController();
     const loadCantineChoiceLink = async () => {
       try {
-        const response = await fetch(`${window.location.origin}/cantine/lien-choix`);
+        const response = await fetch(`${window.location.origin}/cantine/lien-choix`, {signal: controller.signal});
         const data = await response.json().catch(() => null);
         if (!response.ok) {
           throw new Error(data?.detail || `Impossible de charger le lien Cantine (HTTP ${response.status}).`);
@@ -452,14 +453,15 @@ export default function LoginPage({ onLogin, error }) {
       }
     };
     void loadCantineChoiceLink();
-    return () => { active = false; };
+    return () => { active = false; controller.abort(); };
   }, []);
 
   useEffect(() => {
     let active = true;
+    const controller = new AbortController();
     const loadRhInformation = async () => {
       try {
-        const response = await fetch(`${window.location.origin}/information-rh`);
+        const response = await fetch(`${window.location.origin}/information-rh`, {signal: controller.signal});
         const data = await response.json().catch(() => null);
         if (!response.ok) {
           throw new Error(data?.detail || `Impossible de charger l’information RH (HTTP ${response.status}).`);
@@ -482,7 +484,7 @@ export default function LoginPage({ onLogin, error }) {
       }
     };
     void loadRhInformation();
-    return () => { active = false; };
+    return () => { active = false; controller.abort(); };
   }, []);
 
   const submit = async (event) => {
@@ -501,8 +503,8 @@ export default function LoginPage({ onLogin, error }) {
 
   return (
     <main className={`lg-root${christmas ? " lg-christmas" : ""}`}>
-      {christmas && <><style>{CHRISTMAS_CSS}</style><div className="lg-xmas-global-snow" aria-hidden="true">{Array.from({length:48},(_,i)=><span className="lg-xmas-flake" key={i} style={{left:(i*47%100)+"%",animationDelay:-(i%19)+"s",animationDuration:(12+i%11)+"s",fontSize:(10+i%14)+"px"}}><ChristmasFlake/></span>)}</div></>}
-      <style>{CSS}{SHINE_CSS}{christmas ? CHRISTMAS_FIT_CSS : ""}</style>
+      {christmas && <><style>{CHRISTMAS_CSS}</style><div className="lg-xmas-global-snow" aria-hidden="true">{Array.from({length:18},(_,i)=><span className="lg-xmas-flake" key={i} style={{left:(i*47%100)+"%",animationDelay:-(i%19)+"s",animationDuration:(12+i%11)+"s",fontSize:(10+i%14)+"px"}}><ChristmasFlake/></span>)}</div></>}
+      <style>{CSS}{SHINE_CSS}{christmas ? CHRISTMAS_FIT_CSS : ""}{LOGIN_LAYOUT_CSS}</style>
 
       {/* Araignée qui suit la souris */}
       {christmas ? <SnowmanCursor/> : <SpiderCursor />}
@@ -567,8 +569,8 @@ export default function LoginPage({ onLogin, error }) {
       <section className="lg-right">
         {christmas && <div className="lg-xmas-decor" aria-hidden="true">
           <div className="lg-xmas-garland">{Array.from({length:12},(_,i)=><i key={i} style={{"--i":i}} />)}</div>
-          {Array.from({length:32},(_,i)=><span className="lg-xmas-flake" key={i} style={{left:((i*37)%100)+"%",animationDelay:-(i%13)+"s",animationDuration:(8+i%9)+"s",fontSize:(9+i%13)+"px"}}>{i%3===0?<ChristmasFlake/>:<svg viewBox="0 0 12 12" width="100%" height="100%"><circle cx="6" cy="6" r="2.4" fill="currentColor"/></svg>}</span>)}
-          <div className="lg-xmas-globe"><div className="lg-xmas-glass"><ChristmasScene/></div><div className="lg-xmas-base">JOYEUSES FÊTES</div></div>
+          {Array.from({length:12},(_,i)=><span className="lg-xmas-flake" key={i} style={{left:((i*37)%100)+"%",animationDelay:-(i%13)+"s",animationDuration:(8+i%9)+"s",fontSize:(9+i%13)+"px"}}>{i%3===0?<ChristmasFlake/>:<svg viewBox="0 0 12 12" width="100%" height="100%"><circle cx="6" cy="6" r="2.4" fill="currentColor"/></svg>}</span>)}
+          <div className="lg-xmas-globe"><div className="lg-xmas-glass"><ChristmasScene/></div><div className="lg-xmas-base" aria-hidden="true"/></div>
         </div>}
         <div className="lg-blob lg-blob-1" aria-hidden="true" />
         <div className="lg-blob lg-blob-2" aria-hidden="true" />
@@ -583,13 +585,9 @@ export default function LoginPage({ onLogin, error }) {
         <div className="lg-chip-float lg-chip-float-2" aria-hidden="true"><ForkIcon /></div>
 
         <div className="lg-card">
-          {christmas && <div className="lg-xmas-greeting"><span aria-hidden="true"><ChristmasFlake/></span> Joyeuses fêtes de fin d’année <span aria-hidden="true"><ChristmasFlake/></span></div>}
+
           {!registerOpen && <form className="lg-form" onSubmit={submit}>
             <div>
-              <div className="lg-pills">
-                {/* <span className="lg-pill"><ShieldIcon /> Espace sécurisé</span> */}
-                <span className="lg-pill lg-pill-amber">Consulteo + Cantine</span>
-              </div>
               <h1 className="lg-title">Connexion</h1>
               {/* <p className="lg-sub">Après connexion, vous choisissez votre service : Consulteo ou cantine.</p> */}
             </div>
@@ -756,7 +754,7 @@ function ChristmasLandscape(){
       <svg x="435" y="150" width="130" height="130" viewBox="0 0 120 120"><ChristmasScene/></svg>
       {Array.from({length:28},(_,i)=><circle key={i} cx={i*97%1000} cy={i*53%270} r={1+i%3} fill="#fff" opacity=".8"/>)}
     </svg>
-    <div className="lg-xmas-landscape-message">Joyeuses fêtes de fin d’année<small>Consulteo vous accompagne, même pendant les fêtes.</small></div>
+    <div className="lg-xmas-landscape-message">Joyeuses fêtes de fin d’année</div>
   </div>;
 }
 
@@ -838,7 +836,7 @@ function SnowmanCursor(){
   },[]);
   return <div ref={ref} aria-hidden="true" style={{position:"fixed",inset:0,zIndex:60,pointerEvents:"none",visibility:"hidden"}}>
     {Array.from({length:4},(_,i)=><svg key={i} className="sm-print" viewBox="0 0 18 26" width="12" height="18" style={{position:"absolute",top:0,left:0,opacity:0}}><path d="M5 2Q9-1 13 3L16 11Q16 16 11 17L6 17Q2 16 2 11Z M5 20Q9 18 13 20L12 25H6Z" fill="#8caeb7" stroke="#f8fafc" strokeWidth=".8"/><path d="M4 7h10M4 11h10" stroke="#d9e9ed" strokeWidth="1"/></svg>)}
-    <div className="lg-snowman-cursor"><div className="lg-snowman-message">Joyeuses fêtes !</div>
+    <div className="lg-snowman-cursor">
     <svg viewBox="0 0 110 150" width="90" height="123" style={{overflow:"visible"}}>
       <defs>
         <radialGradient id="smSnow" cx=".28" cy=".22" r=".8"><stop stopColor="#fff"/><stop offset=".55" stopColor="#f3f8fa"/><stop offset="1" stopColor="#a7c6d3"/></radialGradient>
@@ -907,4 +905,14 @@ const CHRISTMAS_FIT_CSS = `
   .lg-christmas .lg-xmas-globe {width:76px;bottom:6px;right:8px;}
   .lg-christmas .lg-xmas-glass {height:72px;}
 }
+`;
+
+const LOGIN_LAYOUT_CSS = `
+#root .lg-root .lg-right{display:flex;flex-direction:column;justify-content:flex-start;align-items:center;gap:12px;padding:16px clamp(12px,2vw,28px) 24px;overflow-y:auto;min-width:0}
+#root .lg-root .lg-card{margin:0 auto;flex:none;max-width:440px;z-index:2}
+#root .lg-root .lg-right .lg-chip-float{display:none}
+#root .lg-root .lg-right .lg-xmas-globe{display:none}
+#root .lg-root .lg-right .lg-xmas-garland{opacity:.55;pointer-events:none}
+@media(pointer:coarse){.lg-snowman-cursor,.lg-xmas-global-snow{display:none!important}}
+@media(prefers-reduced-motion:reduce){.lg-xmas-global-snow,.lg-snowman-cursor{display:none!important}}
 `;

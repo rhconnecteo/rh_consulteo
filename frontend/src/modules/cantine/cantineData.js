@@ -115,10 +115,11 @@ export function loadCantineData(token, role, weekStart, includeCollaborators, fo
     && cantineDataCache.token === token
     && cantineDataCache.role === role
     && cantineDataCache.weekStart === weekStart;
-  if (isMatchingCache && !cantineDataCache.data) return cantineDataCache.promise;
+  if (isMatchingCache && !cantineDataCache.data && (!includeCollaborators || cantineDataCache.hasCollaborators)) return cantineDataCache.promise;
   if (
     isMatchingCache
     && !forceRefresh
+    && !cantineDataCache.data?.error
     && Date.now() - cantineDataCache.loadedAt <= CANTINE_DATA_CACHE_TTL
     && (!includeCollaborators || cantineDataCache.hasCollaborators)
   ) {

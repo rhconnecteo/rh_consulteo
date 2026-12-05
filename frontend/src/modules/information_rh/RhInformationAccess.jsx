@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
-import useNotificationSound from "./shared/useNotificationSound.jsx";
+import useNotificationSound from "../../shared/useNotificationSound.jsx";
 
 const API = window.location.origin;
 
