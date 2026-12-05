@@ -152,7 +152,7 @@ export default function RhInformationAccess() {
           <span className="rhi-access-eyebrow">COMMUNICATION INTERNE</span>
           <div className="rhi-access-heading">
             <span>Informations RH</span>
-            {hasInformation && <span className={information.urgent ? "rhi-access-badge" : "rhi-access-notice"}>{information.urgent ? "Urgent" : "À lire"}</span>}
+            {hasInformation && <span className={information.urgent ? "rhi-access-badge" : "rhi-access-notice"}><svg className="rhi-bell" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9M10 21h4"/></svg>{information.urgent ? "Urgent" : "À lire"}</span>}
           </div>
           <p className="rhi-access-label" aria-live="polite">
             {loading
