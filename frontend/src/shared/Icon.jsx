@@ -58,6 +58,12 @@ const ICON_PATHS = {
       <path d="M3 20v-1a6 6 0 0 1 12 0v1M16 5.5a3 3 0 0 1 0 5.8M18 14a5 5 0 0 1 3 4.5V20" />
     </>
   ),
+  stethoscope: (
+    <>
+      <path d="M6 3H4v6a5 5 0 0 0 10 0V3h-2M9 14v2a5 5 0 0 0 10 0v-3" />
+      <circle cx="19" cy="10" r="3" />
+    </>
+  ),
   hospital: (
     <>
       <path d="M4 21V5a2 2 0 0 1 2-2h12a2 2 0 0 1 2 2v16M2 21h20" />
