@@ -484,7 +484,7 @@ export default function LoginPage({ onLogin, error }) {
   return (
     <main className={`lg-root${christmas ? " lg-christmas" : ""}`}>
       {christmas && <><style>{CHRISTMAS_CSS}</style><div className="lg-xmas-global-snow" aria-hidden="true">{Array.from({length:48},(_,i)=><span className="lg-xmas-flake" key={i} style={{left:(i*47%100)+"%",animationDelay:-(i%19)+"s",animationDuration:(12+i%11)+"s",fontSize:(10+i%14)+"px"}}><ChristmasFlake/></span>)}</div></>}
-      <style>{CSS}{SHINE_CSS}</style>
+      <style>{CSS}{SHINE_CSS}{christmas ? CHRISTMAS_FIT_CSS : ""}</style>
 
       {/* Araignée qui suit la souris */}
       {christmas ? <SnowmanCursor/> : <SpiderCursor />}
@@ -843,3 +843,48 @@ function SnowmanCursor(){
     </svg></div>
   </div>;
 }
+
+const CHRISTMAS_FIT_CSS = `
+/* Compact desktop layout: fit the available viewport, not the browser zoom. */
+@media (min-width:901px) {
+  .lg-root.lg-christmas {height:100dvh;min-height:0;grid-template-columns:minmax(0,1fr) clamp(285px,27vw,440px);}
+  .lg-root.lg-christmas .lg-left {padding:clamp(12px,3vh,30px) clamp(16px,3vw,44px);gap:clamp(8px,1.6vh,16px);overflow-y:auto;}
+  .lg-christmas .lg-brand-logo {width:clamp(115px,11vw,165px);max-height:clamp(26px,5vh,42px);}
+  .lg-christmas .lg-intro-copy {grid-template-columns:minmax(0,1.05fr) minmax(0,.95fr);gap:12px;}
+  .lg-christmas .lg-headline {font-size:clamp(21px,min(2.5vw,4.2vh),36px);letter-spacing:-.6px;}
+  .lg-christmas .lg-lead {display:block;font-size:clamp(11px,1vw,14px);line-height:1.4;}
+  .lg-christmas .lg-announcements {grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;}
+  .lg-christmas .rh-card {min-height:0;padding:12px;gap:7px;border-radius:14px;grid-template-rows:auto auto auto auto;}
+  .lg-christmas .rh-head {gap:6px;}
+  .lg-christmas .rh-icon {width:26px;height:26px;flex-basis:26px;}
+  .lg-christmas .rh-label {font-size:9px;}
+  .lg-christmas .rh-live {padding:3px 7px;font-size:10px;gap:4px;}
+  .lg-christmas .rh-live>svg:first-child {width:18px;height:18px;flex-basis:18px;}
+  .lg-christmas .rh-text {font-size:clamp(12px,1vw,15px);line-height:1.4;max-height:none;overflow:visible;}
+  .lg-christmas .cb-card {grid-template-columns:clamp(54px,5.5vw,84px) minmax(0,1fr);gap:8px;padding:10px;border-radius:14px;}
+  .lg-christmas .cb-photo {height:clamp(65px,12vh,105px);}
+  .lg-christmas .cb-copy .ss-banner-text {font-size:clamp(12px,1.2vw,17px);}
+  .lg-christmas .cb-tag {font-size:10px;}
+  .lg-christmas .cb-cta,.lg-christmas .rh-cta {min-height:34px;font-size:11px;}
+  .lg-christmas .lg-services {gap:10px;}
+  .lg-christmas .lg-service {padding:10px;gap:10px;border-radius:12px;}
+  .lg-christmas .lg-service-icon {width:34px;height:34px;border-radius:9px;}
+  .lg-christmas .lg-service-name {font-size:15px;}
+  .lg-christmas .lg-service-desc {font-size:11px;}
+  .lg-christmas .lg-left>.lg-xmas-landscape {flex:1 0 105px;min-height:105px;max-height:240px;margin-top:auto;}
+  .lg-christmas .lg-xmas-landscape-message {top:5%;font-size:clamp(15px,2vw,24px);}
+  .lg-christmas .lg-xmas-landscape-message small {font-size:10px;}
+  .lg-christmas .lg-right {padding:48px clamp(14px,2.5vw,32px) 60px;overflow-y:auto;}
+  .lg-christmas .lg-card {padding:clamp(16px,3vh,28px);max-width:360px;margin:auto;}
+  .lg-christmas .lg-form {gap:clamp(9px,1.7vh,16px);}
+  .lg-christmas .lg-title {font-size:25px;margin-top:7px;}
+  .lg-christmas .lg-field {height:40px;}
+  .lg-christmas .lg-field input {font-size:14px;}
+  .lg-christmas .lg-label,.lg-christmas .lg-foot {font-size:12px;}
+  .lg-christmas .lg-group {gap:5px;}
+  .lg-christmas .lg-btn {height:42px;font-size:14px;}
+  .lg-christmas .lg-xmas-greeting {margin-bottom:10px;padding:6px;font-size:11px;}
+  .lg-christmas .lg-xmas-globe {width:76px;bottom:6px;right:8px;}
+  .lg-christmas .lg-xmas-glass {height:72px;}
+}
+`;
