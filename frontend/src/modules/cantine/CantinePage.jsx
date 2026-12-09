@@ -1000,7 +1000,7 @@ export default function CantinePage({ token, role, onLogout }) {
                       )}
                       {(entry.is_requester || role === "rh") && entry.rajout && <span className={`cantine-badge ${entry.validation ? "cantine-approved" : "cantine-pending"}`}>
                         {entry.validation ? (
-                          <><Icon name="check" size={15} /> Rajout validé{hasMealChoice(entry.choix) ? "" : " · choix à compléter"}</>
+                          <><Icon name="check" size={15} /> Rajout validé{hasMealChoice(entry.choix) ? "" : " · choix par défaut"}</>
                         ) : "En attente RH"}
                       </span>}
                       {(entry.is_requester || role === "rh")
