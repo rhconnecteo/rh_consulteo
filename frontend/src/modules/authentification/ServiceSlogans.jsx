@@ -7,6 +7,11 @@ import Icon from "../../shared/Icon.jsx";
    variant="strip"   -> bandeau coloré sous le choix du service (défaut)
    variant="banner"  -> texte du bandeau Cantine (titre + slogan) */
 const SLOGANS = {
+  transport: [
+    "Votre QR Code personnel : pensez à le présenter à chaque trajet.",
+    "Transport de nuit : vérifiez votre liste de remisage et demandez un rajout avant 15h.",
+    "Un changement d’adresse ? Informez le RH et les planificateurs.",
+  ],
   sante: [
     "Ton manager n’est pas devin : préviens-le avant ta consultation !",
     "Carte OSTIE + bulletin signé et cacheté : le duo gagnant !",
@@ -50,6 +55,7 @@ function SloganRotator({ service, variant }) {
         .ss-strip { display: flex; align-items: center; gap: 12px; min-height: 58px; padding: 12px 16px; border: 1.5px solid; border-radius: 14px; font-size: 15px; font-weight: 700; line-height: 1.35; }
         .ss-strip[data-service="sante"] { background: #E3F7F5; border-color: #0ABAB5; color: #055C5A; }
         .ss-strip[data-service="cantine"] { background: #FFF6DC; border-color: #F59E0B; color: #8A4B08; }
+        .ss-strip[data-service="transport"] { background: #EFF6FF; border-color: #93C5FD; color: #1E40AF; }
         .ss-icon { display: inline-flex; flex: 0 0 auto; }
         .ss-banner-eyebrow { display: inline-flex; align-items: center; gap: 6px; }
         .ss-banner-text { min-height: 3.6em; }
@@ -67,7 +73,7 @@ function SloganRotator({ service, variant }) {
       ) : (
         <div className="ss-strip" data-service={service}>
           <span className="ss-icon">
-            <Icon name={service === "cantine" ? "cantine" : "medical"} size={22} />
+            {service === "transport" ? <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" strokeWidth="1.7" aria-hidden="true"><rect x="4" y="3" width="16" height="16" rx="3"/><path d="M4 11h16M8 19v2m8-2v2M8 15h1m6 0h1"/></svg> : <Icon name={service === "cantine" ? "cantine" : "medical"} size={22} />}
           </span>
           <span className="ss-text" key={`${service}-${i}`} aria-live="polite">{text}</span>
         </div>
