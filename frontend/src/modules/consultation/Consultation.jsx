@@ -355,7 +355,7 @@ export default function Consultation({ token, role, username, onLogout }) {
   const validate = (id, ok, newDate) => guard(() => call(`/rdv/${id}/validation-rh`, "PUT", {
     validation_rh: ok,
     validation_date: ok ? null : toApiDateTime(newDate),
-  }), ok ? "Le rendez-vous a été validé par le RH." : "La nouvelle heure a été proposée. Le rendez-vous reste en attente de validation RH.");
+  }), ok ? "Le rendez-vous a été validé par le RH." : "La nouvelle heure a été proposée. Le rendez-vous reste en attente de validation RH.", !ok);
   const setAllerOstie = (id, allerOstie) => guard(
     () => call(`/rdv/${id}/aller-ostie`, "PUT", { aller_ostie: allerOstie }),
     allerOstie
