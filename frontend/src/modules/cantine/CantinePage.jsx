@@ -251,8 +251,10 @@ export default function CantinePage({ token, role, onLogout }) {
   const [notice, setNotice] = useState("");
   const [confirmation, setConfirmation] = useState(null);
   const [busy, setBusy] = useState(false);
-  const [validating, setValidating] = useState(null);
-  const validationLock = useRef(false);
+  const [validating, setValidating] = useState(() => new Set());
+  const [copying, setCopying] = useState(() => new Set());
+  const copyingRef = useRef(new Set());
+  const validationLock = useRef(new Set());
   const validationRevision = useRef(0);
   const [choiceLink, setChoiceLink] = useState("");
   const [choiceLinkDraft, setChoiceLinkDraft] = useState("");
@@ -301,12 +303,12 @@ export default function CantinePage({ token, role, onLogout }) {
     let refreshing = false;
     const refresh = async (includeCollaborators = false) => {
       if (refreshing || (!includeCollaborators && document.hidden)) return;
-      if (validationLock.current) return;
+      if (validationLock.current.size || copyingRef.current.size) return;
       refreshing = true;
       const revision = validationRevision.current;
       try {
         const data = await load(includeCollaborators, true);
-        if (active && revision === validationRevision.current && !validationLock.current) {
+        if (active && revision === validationRevision.current && validationLock.current.size === 0 && copyingRef.current.size === 0) {
           if (data.entries) syncEntries(data.entries);
           if (data.meals) setAvailableMeals(data.meals);
           setMealsLoaded(true);
@@ -445,7 +447,7 @@ export default function CantinePage({ token, role, onLogout }) {
   };
 
   const changeWeek = (nextWeek) => {
-    if (validationLock.current) return;
+    if (validationLock.current.size || copyingRef.current.size) return;
     setWeekStart(nextWeek);
     setEntries([]);
     setMailActions([]);
@@ -695,14 +697,14 @@ export default function CantinePage({ token, role, onLogout }) {
     const dates = pending
       .map((entry) => entry.date);
     const validate = async () => {
-      if (!dates.length || validationLock.current) return;
+      if (!dates.length || validationLock.current.has(matricule)) return;
       if (!validation) {
         await perform(() => request(`/cantine/${encodeURIComponent(matricule)}/validation-multiple`, "PUT", { dates, validation }), `${dates.length} rajout(s) refusé(s).`);
         return;
       }
-      validationLock.current = true;
+      validationLock.current.add(matricule);
       validationRevision.current += 1;
-      setValidating(matricule);
+      setValidating(new Set(validationLock.current));
       setError("");
       try {
         await request(`/cantine/${encodeURIComponent(matricule)}/validation-multiple`, "PUT", { dates, validation: true });
@@ -711,15 +713,19 @@ export default function CantinePage({ token, role, onLogout }) {
         setNotice(`${dates.length} rajout(s) validé(s).`);
         try {
           const actions = await request(`/cantine/rh/actions-mail?week_start=${encodeURIComponent(weekStart)}`, "GET");
-          if (Array.isArray(actions)) setMailActions(actions);
+          if (Array.isArray(actions)) setMailActions(current => {
+            const merged = new Map(current.map(action => [action.id, action]));
+            for (const action of actions) if (!merged.has(action.id)) merged.set(action.id, action);
+            return [...merged.values()];
+          });
         } catch {
           setError("Rajout validé. La liste à copier sera synchronisée automatiquement.");
         }
       } catch (error) {
         setError(error.message);
       } finally {
-        validationLock.current = false;
-        setValidating(null);
+        validationLock.current.delete(matricule);
+        setValidating(new Set(validationLock.current));
       }
     };
     if (!validation) {
@@ -736,26 +742,27 @@ export default function CantinePage({ token, role, onLogout }) {
   };
 
   const copyMailAction = async (group) => {
-    if (busy) return;
-    setBusy(true);
+    if (busy || copyingRef.current.has(group.id)) return;
+    copyingRef.current.add(group.id);
+    setCopying(new Set(copyingRef.current));
+    validationRevision.current += 1;
     setError("");
     try {
       await copyCantineText(formatMailActionCopyMessage(group.actions));
-    } catch {
-      setError("La copie a échoué. La demande reste validée et disponible dans À traiter. Réessayez depuis un navigateur autorisant la copie.");
-      setBusy(false);
-      return;
+      await request("/cantine/rh/actions-mail/copier", "PUT", {
+        action_ids: group.actions.map(action => action.id),
+      });
+      invalidateCantineDataCache();
+      const ids = new Set(group.actions.map(action => action.id));
+      setMailActions(current => current.filter(action => !ids.has(action.id)));
+      setNotice("Copié avec succès.");
+    } catch (error) {
+      setError("La copie ou son enregistrement a échoué. Réessayez. " + error.message);
+    } finally {
+      validationRevision.current += 1;
+      copyingRef.current.delete(group.id);
+      setCopying(new Set(copyingRef.current));
     }
-    await perform(
-      async () => {
-        await request("/cantine/rh/actions-mail/copier", "PUT", {
-          action_ids: group.actions.map((action) => action.id),
-        });
-        const ids = new Set(group.actions.map((action) => action.id));
-        setMailActions((current) => current.filter((action) => !ids.has(action.id)));
-      },
-      "Copié avec succès. La demande a été retirée de la liste à traiter.",
-    );
   };
 
   const cancel = (entry) => {
@@ -1030,15 +1037,15 @@ export default function CantinePage({ token, role, onLogout }) {
                       {role === "rh" && entry.rajout && !entry.validation
                         && isFirstEligiblePending && (
                           <div className="cantine-actions">
-                            <button type="button" disabled={busy || validating !== null} onClick={() => validatePendingGroup(entry.matricule, true)}>
-                              {validating === entry.matricule ? "Validation…" : `Valider (${eligiblePendingEntries.length})`}
+                            <button type="button" disabled={busy || validating.has(entry.matricule)} onClick={() => validatePendingGroup(entry.matricule, true)}>
+                              {validating.has(entry.matricule) ? "Validation…" : `Valider (${eligiblePendingEntries.length})`}
                             </button>
                           </div>
                         )}
                       {role === "rh" && entry.rajout && !entry.validation
                         && personPendingEntries[0]?.date === entry.date && (
                           <div className="cantine-actions">
-                            <button className="cantine-reject" type="button" disabled={busy || validating !== null} onClick={() => validatePendingGroup(entry.matricule, false)}>
+                            <button className="cantine-reject" type="button" disabled={busy || validating.has(entry.matricule)} onClick={() => validatePendingGroup(entry.matricule, false)}>
                               Tout refuser ({personPendingEntries.length})
                             </button>
                           </div>
@@ -1115,11 +1122,11 @@ export default function CantinePage({ token, role, onLogout }) {
                       </div>
                       <div className="cantine-actions">
                         {eligibleEntries.length > 0 && (
-                          <button type="button" disabled={busy || validating !== null} onClick={() => validatePendingGroup(matricule, true)}>
-                            <><Icon name="check" size={16} /> {validating === matricule ? "Validation…" : `Valider (${eligibleEntries.length})`}</>
+                          <button type="button" disabled={busy || validating.has(matricule)} onClick={() => validatePendingGroup(matricule, true)}>
+                            <><Icon name="check" size={16} /> {validating.has(matricule) ? "Validation…" : `Valider (${eligibleEntries.length})`}</>
                           </button>
                         )}
-                        <button className="cantine-reject" type="button" disabled={busy || validating !== null} onClick={() => validatePendingGroup(matricule, false)}>
+                        <button className="cantine-reject" type="button" disabled={busy || validating.has(matricule)} onClick={() => validatePendingGroup(matricule, false)}>
                           Refuser ({personEntries.length})
                         </button>
                       </div>
@@ -1136,7 +1143,7 @@ export default function CantinePage({ token, role, onLogout }) {
                         <small>Validé · à copier</small>
                       </div>
                       <div className="cantine-actions">
-                        <button type="button" disabled={busy} onClick={() => void copyMailAction(group)}>
+                        <button type="button" disabled={busy || copying.has(group.id)} onClick={() => void copyMailAction(group)}>
                           Copier
                         </button>
                       </div>
