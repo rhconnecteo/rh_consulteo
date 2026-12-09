@@ -214,19 +214,29 @@ export default function CurtainFaq({ sections = [], regulation = REGLEMENT_INTER
                     ))}
                   </div>
                   {visible.length > 0 ? visible.map((section) => (
-                    <article className="cf-tool-section" key={section.index}>
-                      <h3>{section.title}</h3>
-                      <p className="cf-tool-summary">{section.summary}</p>
+                    <article className={section.service === "transport" ? "cf-transport-section" : "cf-tool-section"} data-shift={section.id === "transport-nuit" ? "night" : "day"} key={section.index}>
                       {section.service === "transport" ? (
-                        <div className="cf-transport-faq">{section.faqs.map(([question, answer], index) => (
-                          <details key={question} className="cf-transport-question">
-                            <summary>{index + 1}. {question}</summary>
-                            <p>{answer}</p>
-                          </details>
-                        ))}</div>
-                      ) : <ul className="cf-tool-rules">
-                        {section.rules.map((rule) => <li key={rule}>{rule}</li>)}
-                      </ul>}
+                        <>
+                          <header className="cf-transport-header">
+                            <div className="cf-transport-symbol" aria-hidden="true">
+                              <svg viewBox="0 0 24 24" width="28" height="28" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round">
+                                {section.id === "transport-nuit" ? <path d="M20 15A9 9 0 0 1 9 4a9 9 0 1 0 11 11Z"/> : <><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l2 2m10 10 2 2M5 19l2-2M17 7l2-2"/></>}
+                              </svg>
+                            </div>
+                            <div><span className="cf-transport-kicker">{section.id === "transport-nuit" ? "À PARTIR DE 18 H" : "DE 8 H À 17 H"}</span><h3>{section.title}</h3><p>{section.summary}</p></div>
+                          </header>
+                          <div className="cf-transport-faq">{section.faqs.map(([question, answer], index) => (
+                            <div key={question} className="cf-transport-question">
+                              <span className="cf-transport-number" aria-hidden="true">{String(index + 1).padStart(2, "0")}</span>
+                              <div><h4>{question}</h4><p>{answer}</p></div>
+                            </div>
+                          ))}</div>
+                        </>
+                      ) : <>
+                        <h3>{section.title}</h3>
+                        <p className="cf-tool-summary">{section.summary}</p>
+                        <ul className="cf-tool-rules">{section.rules.map((rule) => <li key={rule}>{rule}</li>)}</ul>
+                      </>}
                     </article>
                   )) : <p className="cf-empty">Aucune information disponible pour cet outil.</p>}
                 </>
@@ -264,11 +274,20 @@ export default function CurtainFaq({ sections = [], regulation = REGLEMENT_INTER
 const GRAIN = "url(\"data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='180' height='180'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='2' stitchTiles='stitch'/><feColorMatrix values='0 0 0 0 0  0 0 0 0 0  0 0 0 0 0  0 0 0 .7 0'/></filter><rect width='100%' height='100%' filter='url(%23n)'/></svg>\")";
 
 const CF_CSS = `
-  .cf-transport-faq { display:grid; gap:8px; margin-top:12px; }
-  .cf-transport-question { border:1px solid #cddedb; border-radius:12px; background:#fff; color:#174b46; padding:12px 14px; }
-  .cf-transport-question summary { cursor:pointer; font-weight:700; line-height:1.5; }
-  .cf-transport-question p { margin:10px 0 0; line-height:1.6; color:#345e59; }
-  .cf-transport-question[open] { background:#eef8f6; }
+  .cf-transport-section { --transport-accent:#176b60; --transport-tint:#eaf6ef; margin:20px 0 32px; border:1px solid #d5e2df; border-radius:22px; overflow:hidden; background:#f8fbfa; }
+  .cf-transport-section[data-shift="night"] { --transport-accent:#395c94; --transport-tint:#eaf0fb; }
+  .cf-transport-header { display:flex; align-items:center; gap:16px; padding:24px; background:#e0f1e9; color:#17483e; }
+  .cf-transport-section[data-shift="night"] .cf-transport-header { background:#172e49; color:#f4f7ff; }
+  .cf-transport-symbol { display:grid; place-items:center; width:54px; height:54px; flex-shrink:0; border:1px solid currentColor; border-radius:18px; }
+  .cf-transport-kicker { font-size:11px; font-weight:800; letter-spacing:1.5px; }
+  .cf-transport-header h3 { font-size:clamp(19px,2.4vw,28px); line-height:1.2; margin:6px 0; color:inherit; }
+  .cf-transport-header p { margin:0; font-size:13px; line-height:1.6; color:inherit; }
+  .cf-transport-faq { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:12px; padding:18px; }
+  .cf-transport-question { display:flex; align-items:flex-start; gap:12px; border:1px solid #dce6e3; border-radius:15px; background:#fff; padding:16px; }
+  .cf-transport-number { flex-shrink:0; display:grid; place-items:center; width:32px; height:32px; border-radius:10px; background:var(--transport-tint); color:var(--transport-accent); font-size:12px; font-weight:800; }
+  .cf-transport-question h4 { margin:3px 0 8px; color:#183d38; font-size:14px; line-height:1.5; font-weight:750; }
+  .cf-transport-question p { margin:0; font-size:13px; line-height:1.7; color:#405c58; overflow-wrap:anywhere; }
+  @media(max-width:760px) { .cf-transport-faq { grid-template-columns:1fr; padding:12px; } .cf-transport-header { padding:16px; gap:12px; } .cf-transport-question { padding:13px; } }
   .cf-pill[data-service="transport"][aria-pressed="true"] { background:#dbeafe; color:#1e40af; border-color:#93c5fd; }
 
   @keyframes cf-swing { 0%,100% { transform: rotate(0); } 25% { transform: rotate(2.2deg); } 75% { transform: rotate(-2.2deg); } }
