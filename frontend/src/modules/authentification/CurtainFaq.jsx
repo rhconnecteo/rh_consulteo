@@ -5,6 +5,7 @@ import { REGLEMENT_INTERIEUR } from "./curtainRegulation.js";
 const SERVICE_TABS = [
   ["sante", "Consultation"],
   ["cantine", "Cantine"],
+  ["transport", "Transport"],
 ];
 
 const MAX_PULL = 110;
@@ -196,8 +197,8 @@ export default function CurtainFaq({ sections = [], regulation = REGLEMENT_INTER
           <div className="cf-card">
             <div className="cf-card-head">
               <div>
-                <h2 className="cf-title">{mode === "tools" ? "Consultation & Cantine" : "Règlement intérieur Connecteo"}</h2>
-                <p className="cf-sub">{mode === "tools" ? "Consulteo et Cantine : démarches à connaître." : "Les règles à respecter au quotidien."}</p>
+                <h2 className="cf-title">{mode === "tools" ? "Consultation, Cantine & Transport" : "Règlement intérieur Connecteo"}</h2>
+                <p className="cf-sub">{mode === "tools" ? "Services et démarches à connaître." : "Les règles à respecter au quotidien."}</p>
               </div>
               <button ref={closeRef} className="cf-close" type="button" onClick={close} aria-label="Fermer et remonter le rideau"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" strokeWidth="2"><path d="m6 6 12 12M18 6 6 18"/></svg></button>
             </div>
@@ -216,9 +217,16 @@ export default function CurtainFaq({ sections = [], regulation = REGLEMENT_INTER
                     <article className="cf-tool-section" key={section.index}>
                       <h3>{section.title}</h3>
                       <p className="cf-tool-summary">{section.summary}</p>
-                      <ul className="cf-tool-rules">
+                      {section.service === "transport" ? (
+                        <div className="cf-transport-faq">{section.faqs.map(([question, answer], index) => (
+                          <details key={question} className="cf-transport-question">
+                            <summary>{index + 1}. {question}</summary>
+                            <p>{answer}</p>
+                          </details>
+                        ))}</div>
+                      ) : <ul className="cf-tool-rules">
                         {section.rules.map((rule) => <li key={rule}>{rule}</li>)}
-                      </ul>
+                      </ul>}
                     </article>
                   )) : <p className="cf-empty">Aucune information disponible pour cet outil.</p>}
                 </>
@@ -256,6 +264,13 @@ export default function CurtainFaq({ sections = [], regulation = REGLEMENT_INTER
 const GRAIN = "url(\"data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='180' height='180'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='2' stitchTiles='stitch'/><feColorMatrix values='0 0 0 0 0  0 0 0 0 0  0 0 0 0 0  0 0 0 .7 0'/></filter><rect width='100%' height='100%' filter='url(%23n)'/></svg>\")";
 
 const CF_CSS = `
+  .cf-transport-faq { display:grid; gap:8px; margin-top:12px; }
+  .cf-transport-question { border:1px solid #cddedb; border-radius:12px; background:#fff; color:#174b46; padding:12px 14px; }
+  .cf-transport-question summary { cursor:pointer; font-weight:700; line-height:1.5; }
+  .cf-transport-question p { margin:10px 0 0; line-height:1.6; color:#345e59; }
+  .cf-transport-question[open] { background:#eef8f6; }
+  .cf-pill[data-service="transport"][aria-pressed="true"] { background:#dbeafe; color:#1e40af; border-color:#93c5fd; }
+
   @keyframes cf-swing { 0%,100% { transform: rotate(0); } 25% { transform: rotate(2.2deg); } 75% { transform: rotate(-2.2deg); } }
   @keyframes cf-rise { from { opacity: 0; transform: translateY(14px); } to { opacity: 1; transform: translateY(0); } }
   @keyframes cf-ripple { 0%,100% { background-position: 0 0, 0 0, 0 0, 0 0, 0 0, 0 0; } 50% { background-position: 0 0, 14px 0, 0 0, 0 0, 0 0, 0 0; } }
