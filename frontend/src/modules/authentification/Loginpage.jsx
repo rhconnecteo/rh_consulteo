@@ -10,6 +10,7 @@ import RhInformation from "../information_rh/RhInformation.jsx";
 
 import { SHINE_CSS } from "./loginShine.js";
 import CurtainFaq from "./CurtainFaq.jsx";
+import { TRANSPORT_GUIDES } from "./transportGuides.js";
 
 /* ---------- Palette bleu Tiffany + ambre (cantine) ---------- */
 const TF = "#0ABAB5";
@@ -170,6 +171,15 @@ const CANTINE_GUIDES = [
 const withService = (list, service) => list.map((g) => ({ ...g, service }));
 
 const SERVICES = {
+  transport: {
+    id: "transport",
+    name: "Transport",
+    description: "Transport de nuit et horaire administratif",
+    icon: <svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" strokeWidth="1.7" aria-hidden="true"><rect x="4" y="3" width="16" height="16" rx="3"/><path d="M4 11h16M8 19v2m8-2v2M8 15h1m6 0h1"/></svg>,
+    infoTitle: "Informations transport",
+    guides: withService(TRANSPORT_GUIDES, "transport"),
+    colors: [{ bg: "#DBEAFE", fg: "#1D4ED8", line: "#BFD7FB" }],
+  },
   sante: {
     id: "sante",
     name: "Consultation",
@@ -410,7 +420,8 @@ export default function LoginPage({ onLogin, error }) {
     if(registration.password!==registration.confirm){setRegistrationMessage("Les mots de passe ne correspondent pas.");return;}
     setRegisterBusy(true);
     try {
-      const {confirm,...payload}=registration;
+      const { username, employee_number, first_name, last_name, password } = registration;
+      const payload = { username, employee_number, first_name, last_name, password };
       const response=await fetch("/auth/register",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(payload)});
       const data=await response.json();
       if(!response.ok)throw new Error(typeof data.detail==="string"?data.detail:"Vérifiez les champs saisis.");
@@ -430,9 +441,8 @@ export default function LoginPage({ onLogin, error }) {
   const [rhInformation, setRhInformation] = useState({ text: "", link: "", urgent: false });
   const [rhInformationError, setRhInformationError] = useState("");
 
-  const toolSections = [...GUIDES, ...CANTINE_GUIDES]
-    .map((g) => ({ ...g, service: g.service || (GUIDES.includes(g) ? "sante" : "cantine") }))
-    .filter((g) => g.rules.length > 0);
+  const toolSections = Object.values(SERVICES).flatMap((s) => s.guides)
+    .filter((g) => g.rules.length > 0 || g.faqs?.length > 0);
 
   useEffect(() => {
     let active = true;
@@ -526,7 +536,7 @@ export default function LoginPage({ onLogin, error }) {
               <span className="lg-mark">simplement suivi.</span>
             </h2> */}
             <p className="lg-lead">
-              Consultation pour votre santé, Cantine pour vos repas : toutes vos demandes RH au même endroit, de la demande jusqu’au suivi.
+              Consultation, Cantine et Transport : retrouvez les services et les informations utiles à votre quotidien.
             </p>
           </div>
         </div>
@@ -543,7 +553,7 @@ export default function LoginPage({ onLogin, error }) {
 
         {/* Choix du service */}
         <div className="lg-services" role="tablist" aria-label="Choix du service">
-          {Object.values(SERVICES).map((s) => (
+          {[SERVICES.sante, SERVICES.cantine, SERVICES.transport].map((s) => (
             <button
               key={s.id}
               type="button"
