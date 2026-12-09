@@ -747,16 +747,27 @@ export default function CantinePage({ token, role, onLogout }) {
     setCopying(new Set(copyingRef.current));
     validationRevision.current += 1;
     setError("");
+    const ids = new Set(group.actions.map(action => action.id));
+    let clipboardCopied = false;
     try {
       await copyCantineText(formatMailActionCopyMessage(group.actions));
+      clipboardCopied = true;
+      setMailActions(current => current.filter(action => !ids.has(action.id)));
+      setNotice("Texte copié. Enregistrement en cours…");
       await request("/cantine/rh/actions-mail/copier", "PUT", {
-        action_ids: group.actions.map(action => action.id),
+        action_ids: [...ids],
       });
       invalidateCantineDataCache();
-      const ids = new Set(group.actions.map(action => action.id));
-      setMailActions(current => current.filter(action => !ids.has(action.id)));
       setNotice("Copié avec succès.");
     } catch (error) {
+      if (clipboardCopied) {
+        setMailActions(current => {
+          const merged = new Map(current.map(action => [action.id, action]));
+          for (const action of group.actions) if (!merged.has(action.id)) merged.set(action.id, action);
+          return [...merged.values()];
+        });
+      }
+      setNotice("");
       setError("La copie ou son enregistrement a échoué. Réessayez. " + error.message);
     } finally {
       validationRevision.current += 1;
