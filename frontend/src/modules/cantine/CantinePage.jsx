@@ -693,7 +693,6 @@ export default function CantinePage({ token, role, onLogout }) {
   const validatePendingGroup = (matricule, validation) => {
     const pending = pendingByMatricule.get(matricule) || [];
     const dates = pending
-      .filter((entry) => !validation || entry.date >= todayKey)
       .map((entry) => entry.date);
     const validate = async () => {
       if (!dates.length || validationLock.current) return;
@@ -941,7 +940,7 @@ export default function CantinePage({ token, role, onLogout }) {
                 && entry?.validation === true,
               );
               const personPendingEntries = pendingByMatricule.get(entry?.matricule) || [];
-              const eligiblePendingEntries = personPendingEntries.filter((item) => item.date >= todayKey);
+              const eligiblePendingEntries = personPendingEntries;
               const isFirstEligiblePending = eligiblePendingEntries[0]?.date === entry?.date;
               const isComplete = Boolean(entry && hasTimePlanning(entry.planning) && hasMealChoice(entry.choix));
               const isMealAssigned = Boolean(hasMealChoice(entry?.attribution));
@@ -1102,9 +1101,8 @@ export default function CantinePage({ token, role, onLogout }) {
                   <p className="cantine-empty">Aucun rajout ou attribution à traiter cette semaine.</p>
                 )}
                 {pendingGroups.map(([matricule, personEntries]) => {
-                  const eligibleEntries = personEntries.filter((entry) => entry.date >= todayKey);
+                  const eligibleEntries = personEntries;
                   const name = personEntries[0]?.nom_prenom || "Nom non renseigné";
-                  const expiredCount = personEntries.length - eligibleEntries.length;
                   return (
                     <article key={matricule}>
                       <div>
@@ -1114,7 +1112,6 @@ export default function CantinePage({ token, role, onLogout }) {
                             `${displayDate(entry.date)}${entry.commentaire ? ` — ${entry.commentaire}` : ""}`
                           )).join(" · ")}
                         </span>
-                        {expiredCount > 0 && <small>{expiredCount} date(s) passée(s) non validée(s) — validation impossible.</small>}
                       </div>
                       <div className="cantine-actions">
                         {eligibleEntries.length > 0 && (
@@ -1123,7 +1120,7 @@ export default function CantinePage({ token, role, onLogout }) {
                           </button>
                         )}
                         <button className="cantine-reject" type="button" disabled={busy || validating !== null} onClick={() => validatePendingGroup(matricule, false)}>
-                          {eligibleEntries.length === 0 ? "Refuser les dates expirées" : "Refuser"} ({personEntries.length})
+                          Refuser ({personEntries.length})
                         </button>
                       </div>
                     </article>
