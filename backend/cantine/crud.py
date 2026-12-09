@@ -352,8 +352,7 @@ def decide_additions(
         raise ValueError("Aucun rajout à valider.")
     if any(not entry.rajout or entry.validation for entry in entries):
         raise ValueError("La sélection contient un rajout déjà traité ou invalide.")
-    if approve and any(entry.date < _today_in_madagascar() for entry in entries):
-        raise ValueError("Un rajout ne peut pas être validé après la date du repas.")
+    # RH may regularize previously requested meals after the meal date.
     for entry in entries:
         snapshot = (
             db.query(CantineAdditionSnapshot)
