@@ -515,7 +515,7 @@ export default function LoginPage({ onLogin, error }) {
   const checkCaps = (e) => setCapsOn(!!e.getModifierState?.("CapsLock"));
 
   return (
-    <main className={`lg-root${christmas ? " lg-christmas" : ""}`}>
+    <main className={`lg-root${christmas ? " lg-christmas" : ""}${registerOpen ? " lg-register-open" : ""}`}>
       {christmas && <><style>{CHRISTMAS_CSS}</style><div className="lg-xmas-global-snow" aria-hidden="true">{Array.from({length:18},(_,i)=><span className="lg-xmas-flake" key={i} style={{left:(i*47%100)+"%",animationDelay:-(i%19)+"s",animationDuration:(12+i%11)+"s",fontSize:(10+i%14)+"px"}}><ChristmasFlake/></span>)}</div></>}
       <style>{CSS}{SHINE_CSS}{christmas ? CHRISTMAS_FIT_CSS : ""}{LOGIN_LAYOUT_CSS}</style>
 
@@ -976,5 +976,17 @@ const LOGIN_LAYOUT_CSS = `
   #root .lg-root .cf-cord-area .cf-cord .cf-label{min-height:28px}
   #root .lg-root .lg-right:has(form input[autocomplete="new-password"]){justify-content:flex-start}
   #root .lg-root .lg-right:has(form input[required][minlength="12"]){justify-content:flex-start}
+}
+
+@media(min-width:901px){
+  html:has(#root .lg-root),body:has(#root .lg-root),#root:has(.lg-root){height:100dvh!important;max-height:100dvh!important;min-height:0!important;overflow:hidden!important;margin:0!important;padding:0!important;box-sizing:border-box!important}
+  #root .lg-root{height:100dvh!important;max-height:100dvh!important;grid-template-rows:minmax(0,1fr);overflow:hidden!important}
+  #root .lg-root:not(.lg-register-open) .lg-right{overflow:hidden!important;justify-content:flex-start;min-height:0}
+  #root .lg-root.lg-register-open .lg-right{overflow-y:auto!important;justify-content:flex-start}
+  #root .lg-root .lg-left{overflow-y:auto;scrollbar-width:none}
+  #root .lg-root .lg-right .cf-cord-area{flex-shrink:0}
+}
+@media(min-width:901px) and (max-height:600px){
+  #root .lg-root:not(.lg-register-open) .lg-right{overflow-y:auto!important;scrollbar-width:none}
 }
 `;
