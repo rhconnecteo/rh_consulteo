@@ -251,6 +251,9 @@ export default function CantinePage({ token, role, onLogout }) {
   const [notice, setNotice] = useState("");
   const [confirmation, setConfirmation] = useState(null);
   const [busy, setBusy] = useState(false);
+  const [validating, setValidating] = useState(null);
+  const validationLock = useRef(false);
+  const validationRevision = useRef(0);
   const [choiceLink, setChoiceLink] = useState("");
   const [choiceLinkDraft, setChoiceLinkDraft] = useState("");
   const [choiceLinkLoading, setChoiceLinkLoading] = useState(true);
@@ -298,10 +301,12 @@ export default function CantinePage({ token, role, onLogout }) {
     let refreshing = false;
     const refresh = async (includeCollaborators = false) => {
       if (refreshing || (!includeCollaborators && document.hidden)) return;
+      if (validationLock.current) return;
       refreshing = true;
+      const revision = validationRevision.current;
       try {
         const data = await load(includeCollaborators, true);
-        if (active) {
+        if (active && revision === validationRevision.current && !validationLock.current) {
           if (data.entries) syncEntries(data.entries);
           if (data.meals) setAvailableMeals(data.meals);
           setMealsLoaded(true);
@@ -440,6 +445,7 @@ export default function CantinePage({ token, role, onLogout }) {
   };
 
   const changeWeek = (nextWeek) => {
+    if (validationLock.current) return;
     setWeekStart(nextWeek);
     setEntries([]);
     setMailActions([]);
@@ -689,10 +695,34 @@ export default function CantinePage({ token, role, onLogout }) {
     const dates = pending
       .filter((entry) => !validation || entry.date >= todayKey)
       .map((entry) => entry.date);
-    const validate = () => perform(
-      () => request(`/cantine/${encodeURIComponent(matricule)}/validation-multiple`, "PUT", { dates, validation }),
-      validation ? `${dates.length} rajout(s) validé(s).` : `${dates.length} rajout(s) refusé(s).`,
-    );
+    const validate = async () => {
+      if (!dates.length || validationLock.current) return;
+      if (!validation) {
+        await perform(() => request(`/cantine/${encodeURIComponent(matricule)}/validation-multiple`, "PUT", { dates, validation }), `${dates.length} rajout(s) refusé(s).`);
+        return;
+      }
+      validationLock.current = true;
+      validationRevision.current += 1;
+      setValidating(matricule);
+      setError("");
+      try {
+        await request(`/cantine/${encodeURIComponent(matricule)}/validation-multiple`, "PUT", { dates, validation: true });
+        invalidateCantineDataCache();
+        setEntries(current => current.map(entry => entry.matricule === matricule && dates.includes(entry.date) ? { ...entry, validation: true, attribution: entry.choix, copied_at: null } : entry));
+        setNotice(`${dates.length} rajout(s) validé(s).`);
+        try {
+          const actions = await request(`/cantine/rh/actions-mail?week_start=${encodeURIComponent(weekStart)}`, "GET");
+          if (Array.isArray(actions)) setMailActions(actions);
+        } catch {
+          setError("Rajout validé. La liste à copier sera synchronisée automatiquement.");
+        }
+      } catch (error) {
+        setError(error.message);
+      } finally {
+        validationLock.current = false;
+        setValidating(null);
+      }
+    };
     if (!validation) {
       setConfirmation({
         title: "Refuser les rajouts ?",
@@ -1001,15 +1031,15 @@ export default function CantinePage({ token, role, onLogout }) {
                       {role === "rh" && entry.rajout && !entry.validation
                         && isFirstEligiblePending && (
                           <div className="cantine-actions">
-                            <button type="button" disabled={busy} onClick={() => validatePendingGroup(entry.matricule, true)}>
-                              Valider ({eligiblePendingEntries.length})
+                            <button type="button" disabled={busy || validating !== null} onClick={() => validatePendingGroup(entry.matricule, true)}>
+                              {validating === entry.matricule ? "Validation…" : `Valider (${eligiblePendingEntries.length})`}
                             </button>
                           </div>
                         )}
                       {role === "rh" && entry.rajout && !entry.validation
                         && personPendingEntries[0]?.date === entry.date && (
                           <div className="cantine-actions">
-                            <button className="cantine-reject" type="button" disabled={busy} onClick={() => validatePendingGroup(entry.matricule, false)}>
+                            <button className="cantine-reject" type="button" disabled={busy || validating !== null} onClick={() => validatePendingGroup(entry.matricule, false)}>
                               Tout refuser ({personPendingEntries.length})
                             </button>
                           </div>
@@ -1086,11 +1116,11 @@ export default function CantinePage({ token, role, onLogout }) {
                       </div>
                       <div className="cantine-actions">
                         {eligibleEntries.length > 0 && (
-                          <button type="button" disabled={busy} onClick={() => validatePendingGroup(matricule, true)}>
-                            <><Icon name="check" size={16} /> Valider ({eligibleEntries.length})</>
+                          <button type="button" disabled={busy || validating !== null} onClick={() => validatePendingGroup(matricule, true)}>
+                            <><Icon name="check" size={16} /> {validating === matricule ? "Validation…" : `Valider (${eligibleEntries.length})`}</>
                           </button>
                         )}
-                        <button className="cantine-reject" type="button" disabled={busy} onClick={() => validatePendingGroup(matricule, false)}>
+                        <button className="cantine-reject" type="button" disabled={busy || validating !== null} onClick={() => validatePendingGroup(matricule, false)}>
                           Refuser ({personEntries.length})
                         </button>
                       </div>
