@@ -79,18 +79,23 @@ function weekdayName(dateValue) {
   return DAY_LABELS[(date.getDay() + 6) % 7];
 }
 
-function formatAdditionCopyMessage(entries) {
-  const additionsByMatricule = new Map();
-  for (const entry of entries) {
-    const dates = additionsByMatricule.get(entry.matricule) || [];
-    dates.push(entry.date);
-    additionsByMatricule.set(entry.matricule, dates);
+async function copyCantineText(text) {
+  if (navigator.clipboard?.writeText) {
+    try { await navigator.clipboard.writeText(text); return; } catch { /* fallback for HTTP or denied permissions */ }
   }
-  return [...additionsByMatricule.entries()]
-    .map(([matricule, dates]) => (
-      `Pour rajout ${[...new Set(dates)].sort().map(weekdayName).join(", ").toLocaleLowerCase("fr-FR")} : ${matricule}`
-    ))
-    .join("\n\n");
+  const field = document.createElement("textarea");
+  field.value = text;
+  field.style.cssText = "position:fixed;left:0;top:0;opacity:0;pointer-events:none";
+  const previous = document.activeElement;
+  document.body.appendChild(field);
+  try {
+    field.focus();
+    field.select();
+    if (!document.execCommand("copy")) throw new Error("Copie indisponible");
+  } finally {
+    field.remove();
+    previous?.focus();
+  }
 }
 
 function formatMailActionCopyMessage(actions) {
@@ -498,6 +503,7 @@ export default function CantinePage({ token, role, onLogout }) {
   const mailActionGroups = useMemo(() => {
     const groups = new Map();
     for (const action of mailActions) {
+      if (action.copied_at) continue;
       const key = action.action_type === "rajout"
         ? `rajout:${String(action.matricule).trim().toUpperCase()}`
         : `attribution:${action.id}`;
@@ -700,51 +706,26 @@ export default function CantinePage({ token, role, onLogout }) {
     void validate();
   };
 
-  const copyAndApprovePendingGroup = async (matricule) => {
-    const pending = (pendingByMatricule.get(matricule) || [])
-      .filter((entry) => entry.date >= todayKey);
-    if (pending.length === 0) return;
-    try {
-      await navigator.clipboard.writeText(formatAdditionCopyMessage(pending));
-    } catch (copyError) {
-      console.error("Copie et validation des rajouts impossible :", copyError);
-      setError("La copie automatique est indisponible. La demande n’a pas été validée.");
-      return;
-    }
-    void perform(
-      () => request(`/cantine/rh/rajouts/${encodeURIComponent(matricule)}/copier-valider`, "PUT", {
-        dates: pending.map((entry) => entry.date),
-      }),
-      `${pending.length} rajout(s) validé(s) et copié(s).`,
-    );
-  };
-
   const copyMailAction = async (group) => {
+    if (busy) return;
+    setBusy(true);
+    setError("");
     try {
-      await navigator.clipboard.writeText(formatMailActionCopyMessage(group.actions));
-    } catch (copyError) {
-      console.error("Copie de l’action Cantine impossible :", copyError);
-      setError("La copie automatique est indisponible. L’action n’a pas été marquée comme copiée.");
+      await copyCantineText(formatMailActionCopyMessage(group.actions));
+    } catch {
+      setError("La copie a échoué. La demande reste validée et disponible dans À traiter. Réessayez depuis un navigateur autorisant la copie.");
+      setBusy(false);
       return;
     }
-    void perform(
-      () => request("/cantine/rh/actions-mail/copier", "PUT", {
-        action_ids: group.actions.map((action) => action.id),
-      }),
-      group.actions.length === 1
-        ? "Action copiée. Vous pouvez l’envoyer."
-        : `${group.actions.length} jours de rajout copiés. Vous pouvez les envoyer.`,
-    );
-  };
-
-  const completeMailAction = (group) => {
-    void perform(
-      () => request("/cantine/rh/actions-mail/terminer", "PUT", {
-        action_ids: group.actions.map((action) => action.id),
-      }),
-      group.actions.length === 1
-        ? "Action marquée comme envoyée."
-        : `${group.actions.length} jours de rajout marqués comme envoyés.`,
+    await perform(
+      async () => {
+        await request("/cantine/rh/actions-mail/copier", "PUT", {
+          action_ids: group.actions.map((action) => action.id),
+        });
+        const ids = new Set(group.actions.map((action) => action.id));
+        setMailActions((current) => current.filter((action) => !ids.has(action.id)));
+      },
+      "Copié avec succès. La demande a été retirée de la liste à traiter.",
     );
   };
 
@@ -1020,8 +1001,8 @@ export default function CantinePage({ token, role, onLogout }) {
                       {role === "rh" && entry.rajout && !entry.validation
                         && isFirstEligiblePending && (
                           <div className="cantine-actions">
-                            <button type="button" disabled={busy} onClick={() => void copyAndApprovePendingGroup(entry.matricule)}>
-                              Valider et copier ({eligiblePendingEntries.length})
+                            <button type="button" disabled={busy} onClick={() => validatePendingGroup(entry.matricule, true)}>
+                              Valider ({eligiblePendingEntries.length})
                             </button>
                           </div>
                         )}
@@ -1061,7 +1042,7 @@ export default function CantinePage({ token, role, onLogout }) {
           </div>
           {(pendingEntriesThisWeek.length > 0 || mailActionGroups.length > 0) && (
             <div className="cantine-rh-notice" role="status" aria-live="polite">
-              {pendingEntriesThisWeek.length} rajout(s) à valider · {mailActionGroups.length} action(s) à copier ou envoyer.
+              {pendingEntriesThisWeek.length} rajout(s) à valider · {mailActionGroups.length} action(s) à copier.
             </div>
           )}
           <nav className="cantine-rh-tabs" aria-label="Vues du tableau de bord RH">
@@ -1085,7 +1066,7 @@ export default function CantinePage({ token, role, onLogout }) {
               <div className="cantine-pending-approvals">
                 <h3>Rajouts et attributions à traiter cette semaine</h3>
                 <p className="cantine-copy-help">
-                  Validez et copiez les rajouts en attente. Les attributions déjà validées peuvent être copiées puis marquées comme envoyées.
+                  Validez les rajouts, puis copiez les demandes validées. Après la copie, elles quittent automatiquement cette liste.
                 </p>
                 {pendingGroups.length === 0 && mailActionGroups.length === 0 && (
                   <p className="cantine-empty">Aucun rajout ou attribution à traiter cette semaine.</p>
@@ -1105,8 +1086,8 @@ export default function CantinePage({ token, role, onLogout }) {
                       </div>
                       <div className="cantine-actions">
                         {eligibleEntries.length > 0 && (
-                          <button type="button" disabled={busy} onClick={() => void copyAndApprovePendingGroup(matricule)}>
-                            <><Icon name="check" size={16} /> Valider et copier ({eligibleEntries.length})</>
+                          <button type="button" disabled={busy} onClick={() => validatePendingGroup(matricule, true)}>
+                            <><Icon name="check" size={16} /> Valider ({eligibleEntries.length})</>
                           </button>
                         )}
                         <button className="cantine-reject" type="button" disabled={busy} onClick={() => validatePendingGroup(matricule, false)}>
@@ -1118,24 +1099,16 @@ export default function CantinePage({ token, role, onLogout }) {
                 })}
                 {mailActionGroups.map((group) => {
                   const action = group.actions[0];
-                  const copied = group.actions.every((item) => item.copied_at);
                   return (
                     <article key={group.id}>
                       <div>
                         <strong>{formatMailActionCopyMessage(group.actions)}</strong>
                         <span>{action.nom_prenom || "Nom non renseigné"}</span>
-                        <small>{copied ? "Copié · prêt à être envoyé" : "Pas encore copié"}</small>
+                        <small>Validé · à copier</small>
                       </div>
                       <div className="cantine-actions">
                         <button type="button" disabled={busy} onClick={() => void copyMailAction(group)}>
                           Copier
-                        </button>
-                        <button
-                          type="button"
-                          disabled={busy || !copied}
-                          onClick={() => completeMailAction(group)}
-                        >
-                          Marquer comme envoyée
                         </button>
                       </div>
                     </article>
