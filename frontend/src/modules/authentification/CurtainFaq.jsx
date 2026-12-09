@@ -5,7 +5,8 @@ import { REGLEMENT_INTERIEUR } from "./curtainRegulation.js";
 const SERVICE_TABS = [
   ["sante", "Consultation"],
   ["cantine", "Cantine"],
-  ["transport", "Transport"],
+  ["transport-administratif", "Transport Jour"],
+  ["transport-nuit", "Transport Nuit"],
 ];
 
 const MAX_PULL = 110;
@@ -133,12 +134,12 @@ export default function CurtainFaq({ sections = [], regulation = REGLEMENT_INTER
   const [search, setSearch] = useState("");
   const closeRef = useRef(null);
   const [mode, setMode] = useState("tools");
-  const [service, setService] = useState(selectedService);
+  const [service, setService] = useState(selectedService === "transport" ? "transport-administratif" : selectedService);
 
   const show = (nextMode) => {
     setSearch("");
     setMode(nextMode);
-    setService(selectedService);
+    setService(selectedService === "transport" ? "transport-administratif" : selectedService);
     setOpen(true);
   };
   const close = () => setOpen(false);
@@ -160,7 +161,7 @@ export default function CurtainFaq({ sections = [], regulation = REGLEMENT_INTER
 
   const visible = sections
     .map((s, index) => ({ ...s, index }))
-    .filter((s) => s.service === service);
+    .filter((s) => service.startsWith("transport-") ? s.service === "transport" && s.id === service : s.service === service);
 
   const curtain = (
     <div className={`cf-overlay${open ? " is-open" : ""}`} aria-hidden={!open}>
@@ -209,6 +210,7 @@ export default function CurtainFaq({ sections = [], regulation = REGLEMENT_INTER
                   <div className="cf-pills">
                     {SERVICE_TABS.map(([id, name]) => (
                       <button key={id} type="button" className="cf-pill" data-service={id} aria-pressed={service === id} onClick={() => setService(id)}>
+                        {id.startsWith("transport-") && <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" aria-hidden="true">{id === "transport-nuit" ? <path d="M20 15A9 9 0 0 1 9 4a9 9 0 1 0 11 11Z"/> : <><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l2 2m10 10 2 2M5 19l2-2M17 7l2-2"/></>}</svg>}
                         {name}
                       </button>
                     ))}
@@ -558,4 +560,16 @@ const CF_CSS = `
   padding:6px 8px;
   height:auto;
 }
+
+  .cf-pills{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}
+  .cf-pill{display:flex;align-items:center;justify-content:center;gap:7px;border-radius:12px;min-height:44px;padding:8px;font-size:13px}
+  .cf-pill[data-service="transport-administratif"][aria-pressed="true"]{background:#176b60;color:#fff;border-color:#176b60}
+  .cf-pill[data-service="transport-nuit"][aria-pressed="true"]{background:#172e49;color:#fff;border-color:#172e49}
+  .cf-fabric{background:radial-gradient(ellipse at 35% 20%,#b4e6c826,transparent 65%),linear-gradient(180deg,#001710bb,transparent 20%,#00171033 70%,#00171099),repeating-linear-gradient(91deg,#021b16 0%,#06382d 1.2%,#155b48 2.8%,#39836b 4%,#23634e 4.8%,#0a392e 6.4%,#021b16 8.5%);border-right:2px solid #bd985a;box-shadow:inset -10px 0 20px #001710bb}
+  .cf-fabric::after{background-image:repeating-linear-gradient(0deg,#ffffff08 0 1px,transparent 1px 3px),repeating-linear-gradient(90deg,#00000015 0 1px,transparent 1px 3px);opacity:.65}
+  .cf-panel{transition:translate .95s cubic-bezier(.45,.02,.2,1)}
+  .cf-overlay.is-open .cf-wind,.cf-overlay.is-open .cf-tieback,.cf-overlay.is-open .cf-valance-trim::after{animation:none}
+  .cf-overlay.is-open .cf-card{animation:cf-rise .35s .4s both}
+  @media(max-width:760px){.cf-pills{grid-template-columns:repeat(2,minmax(0,1fr))}}
+  @media(prefers-reduced-motion:reduce){.cf-panel,.cf-overlay.is-open .cf-card{transition:none!important;animation:none!important}.cf-card{opacity:1}}
 `;
