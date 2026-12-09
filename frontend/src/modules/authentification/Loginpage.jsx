@@ -956,4 +956,25 @@ const LOGIN_LAYOUT_CSS = `
 @media(max-width:900px){#root .lg-root .lg-left{height:auto;min-height:0}.lg-festive-area{margin-top:12px}}
 
 #root .lg-root .lg-right .cf-cord-area{margin-top:0;background:transparent;box-shadow:none;border:0}
+
+/* Fit the normal sign-in screen without changing browser zoom. Keep overflow
+   accessible for long announcements, registration and small displays. */
+@media(min-width:901px){
+  #root .lg-root{height:100dvh;min-height:0;box-sizing:border-box;overflow:hidden}
+  #root .lg-root .lg-left{box-sizing:border-box;min-height:0;gap:clamp(6px,1.2vh,14px);padding:clamp(10px,2vh,22px) clamp(16px,3vw,40px);scrollbar-width:none}
+  #root .lg-root .lg-right{box-sizing:border-box;min-height:0;gap:clamp(5px,1vh,12px);padding:clamp(8px,1.5vh,18px) clamp(12px,2vw,28px);justify-content:center;scrollbar-width:none}
+  #root .lg-root .lg-left::-webkit-scrollbar,#root .lg-root .lg-right::-webkit-scrollbar{display:none}
+  #root .lg-root .lg-right .lg-card{padding:clamp(12px,2vh,24px);margin:0 auto}
+  #root .lg-root .lg-form{gap:clamp(7px,1.3vh,14px)}
+  #root .lg-root .lg-field,#root .lg-root .lg-btn{height:clamp(36px,5.6vh,48px)}
+  #root .lg-root .lg-intro{gap:12px}
+  #root .lg-root .lg-intro-copy{gap:6px}
+  #root .lg-root .lg-festive-area{flex:1 1 65px;min-height:0}
+  #root .lg-root .lg-festive-area .lg-xmas-landscape{min-height:0;max-height:100%;flex:1 1 auto}
+  #root .lg-root .cf-cord-area .cf-cord{min-height:0}
+  #root .lg-root .cf-cord-area .cf-tassel{height:clamp(24px,4.5vh,38px)}
+  #root .lg-root .cf-cord-area .cf-cord .cf-label{min-height:28px}
+  #root .lg-root .lg-right:has(form input[autocomplete="new-password"]){justify-content:flex-start}
+  #root .lg-root .lg-right:has(form input[required][minlength="12"]){justify-content:flex-start}
+}
 `;
