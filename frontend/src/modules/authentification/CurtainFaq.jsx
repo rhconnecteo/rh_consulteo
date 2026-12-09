@@ -198,7 +198,7 @@ export default function CurtainFaq({ sections = [], regulation = REGLEMENT_INTER
           <div className="cf-card">
             <div className="cf-card-head">
               <div>
-                <h2 className="cf-title">{mode === "tools" ? "Consultation, Cantine & Transport" : "Règlement intérieur Connecteo"}</h2>
+                <h2 className="cf-title">{mode === "tools" ? "Prestataire Connecteo" : "Règlement intérieur Connecteo"}</h2>
                 <p className="cf-sub">{mode === "tools" ? "Services et démarches à connaître." : "Les règles à respecter au quotidien."}</p>
               </div>
               <button ref={closeRef} className="cf-close" type="button" onClick={close} aria-label="Fermer et remonter le rideau"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" strokeWidth="2"><path d="m6 6 12 12M18 6 6 18"/></svg></button>
@@ -264,7 +264,7 @@ export default function CurtainFaq({ sections = [], regulation = REGLEMENT_INTER
     <>
       <style>{CF_CSS}</style>
       <div className="cf-cord-area"><div className="cf-cords">
-        <Cord uid="services" label="Services" length={12} onPull={() => show("tools")} />
+        <Cord uid="services" label="Prestataire Connecteo" length={12} onPull={() => show("tools")} />
         <Cord uid="reg" label="Règlement intérieur Connecteo" length={12} onPull={() => show("regle")} />
       </div><p className="cf-common-hint">↓ Tirez un cordon pour ouvrir</p></div>
       {typeof document !== "undefined" ? createPortal(curtain, document.body) : null}
