@@ -669,7 +669,7 @@ export default function CantinePage({ token, role, onLogout }) {
     const duplicateDate = additionDates.find((date) => entries.some((entry) => (
       String(entry.matricule || "").trim().toUpperCase() === addition.matricule.trim().toUpperCase()
       && entry.date === date
-      && (entry.rajout || hasMealChoice(entry.attribution) || hasMealChoice(entry.choix))
+      && (entry.rajout || hasMealChoice(entry.attribution) || (hasTimePlanning(entry.planning) && hasMealChoice(entry.choix)))
     )));
     if (duplicateDate) {
       setError(`Un repas ou un rajout existe déjà pour ce collaborateur le ${displayDate(duplicateDate)}.`);
@@ -1304,7 +1304,7 @@ export default function CantinePage({ token, role, onLogout }) {
                   && entry.date === date
                 ));
                 const hasMealAlready = hasMealChoice(existingEntry?.attribution)
-                  || hasMealChoice(existingEntry?.choix);
+                  || (hasTimePlanning(existingEntry?.planning) && hasMealChoice(existingEntry?.choix));
                 const existingAddition = Boolean(existingEntry?.rajout);
                 const unavailable = hasMealAlready || existingAddition;
                 return (
