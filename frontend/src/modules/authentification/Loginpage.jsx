@@ -531,13 +531,13 @@ export default function LoginPage({ onLogin, error }) {
 
         <div className="lg-intro">
           <div className="lg-intro-copy">
-            {/* <h2 className="lg-headline">
-              Votre quotidien au travail,<br />
-              <span className="lg-mark">simplement suivi.</span>
-            </h2> */}
-            <p className="lg-lead">
+            <h2 className="lg-headline">
+              Votre quotidien simplifié,<br />
+              <span className="lg-mark">en quelques clics!</span>
+            </h2>
+            {/* <p className="lg-lead">
               Consultation, Cantine et Transport : retrouvez les services et les informations utiles à votre quotidien.
-            </p>
+            </p> */}
           </div>
         </div>
 
