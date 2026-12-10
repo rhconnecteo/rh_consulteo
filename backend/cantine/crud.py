@@ -280,7 +280,7 @@ def create_additions(
             raise ValueError(
                 f"Un rajout est déjà enregistré pour le {meal_date:%d/%m/%Y}."
             )
-        if entry and (_has_meal(entry.attribution) or _has_meal(entry.choix)):
+        if entry and (_has_meal(entry.attribution) or (_has_time_planning(entry.planning) and _has_meal(entry.choix))):
             raise ValueError(
                 f"Ce collaborateur a déjà une commande le {meal_date:%d/%m/%Y} "
                 "et ne peut pas être ajouté en rajout."
