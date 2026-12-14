@@ -1150,6 +1150,11 @@ export default function CantinePage({ token, role, onLogout }) {
                     <article key={group.id}>
                       <div>
                         <strong>{formatMailActionCopyMessage(group.actions)}</strong>
+                        {action.action_type === "attribution" && action.date && (
+                          <span style={{ fontWeight: 600 }}>
+                            Date du repas : {new Intl.DateTimeFormat("fr-FR", { weekday: "long", day: "numeric", month: "long", year: "numeric", timeZone: "UTC" }).format(new Date(action.date + "T00:00:00Z"))}
+                          </span>
+                        )}
                         <span>{action.nom_prenom || "Nom non renseigné"}</span>
                         <small>Validé · à copier</small>
                       </div>
