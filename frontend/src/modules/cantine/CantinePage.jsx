@@ -1094,7 +1094,7 @@ export default function CantinePage({ token, role, onLogout }) {
               {pendingEntriesThisWeek.length} rajout(s) à valider · {mailActionGroups.length} action(s) à copier.
             </div>
           )}
-          <nav className="cantine-rh-tabs" aria-label="Vues du tableau de bord RH">
+          <nav className="cantine-rh-tabs module-wide-tabs" aria-label="Vues du tableau de bord RH">
             {[
               ["approvals", `À traiter (${pendingEntriesThisWeek.length + mailActionGroups.length})`],
               ["daily", "Rajouts par jour"],
