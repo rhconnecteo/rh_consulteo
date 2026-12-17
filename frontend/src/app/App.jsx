@@ -11,6 +11,7 @@ import {
 } from "../shared/useNotificationSound.jsx";
 
 const Hospitalisation = lazy(() => import('../modules/absences/Hospitalisation.jsx'));
+const SanctionPage = lazy(() => import("../modules/sanction_rh/SanctionPage.jsx"));
 const CantinePage = lazy(() => import("../modules/cantine/CantinePage.jsx"));
 const AdminPage = lazy(() => import("../modules/administration/AdminPage.jsx"));
 const Consultation = lazy(() => import("../modules/consultation/Consultation.jsx").then((module) => ({
@@ -20,6 +21,7 @@ const RhInformationSettings = lazy(() => import("../modules/information_rh/RhInf
 
 const SESSION_EXPIRED = "Votre session a expiré. Veuillez vous reconnecter.";
 const MODULES = [
+  { id: "sanction-rh", label: "Sanction RH", icon: "scale", roles: ["production","support","rh"] },
   { id: "consultation", label: "Consultation", icon: "stethoscope" },
   { id: "cantine", label: "Cantine", icon: "cantine" },
   { id: "hospitalisation", label: "Hospitalisation", icon: "hospital", roles: ["rh"] },
@@ -192,6 +194,8 @@ export default function App() {
   const activeItem = getVisibleModules(role).find((item) => item.id === activeModule);
   const content = ["hospitalisation","arret-maladie","conge-maternite"].includes(activeModule) && role === "rh"
     ? <Hospitalisation key={activeModule} category={activeModule} token={token} onLogout={logout} />
+    : activeModule === "sanction-rh" && activeItem
+    ? <SanctionPage token={token} role={role} username={username} onLogout={logout} />
     : activeModule === "cantine"
     ? <CantinePage token={token} role={role} onLogout={() => logout(SESSION_EXPIRED)} />
     : activeModule === "administration"
@@ -291,7 +295,7 @@ function AppSidebar({ role, activeModule, onChange, onWarmCantine, onLogout, onO
         <img src={CONSULTEO_LOGO_BASE64} alt="Consulteo" title="Consulteo" />
       </div>
       <nav className="app-sidebar-nav" aria-label="Modules">
-        {[["Santé & bien-être",items.filter(i=>["consultation","hospitalisation","arret-maladie","conge-maternite"].includes(i.id))],["Services collaborateurs",items.filter(i=>i.id==="cantine")],["Administration",items.filter(i=>!["consultation","hospitalisation","arret-maladie","conge-maternite","cantine"].includes(i.id))]].filter(([,group])=>group.length).map(([label,group])=>(
+        {[["Santé & bien-être",items.filter(i=>["consultation","hospitalisation","arret-maladie","conge-maternite"].includes(i.id))],["Services collaborateurs",items.filter(i=>i.id==="cantine")],["Gestion disciplinaire",items.filter(i=>i.id==="sanction-rh")],["Administration",items.filter(i=>!["consultation","hospitalisation","arret-maladie","conge-maternite","cantine","sanction-rh"].includes(i.id))]].filter(([,group])=>group.length).map(([label,group])=>(
           <div className="app-sidebar-group" key={label}><div className="app-sidebar-group-title">{label}</div>{group.map((item) => (
           <button
             key={item.id}
