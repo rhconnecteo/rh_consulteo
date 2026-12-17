@@ -70,6 +70,8 @@ def lookup(db, matricule):
         raise HTTPException(409,"Nom du collaborateur non renseigné dans la base.")
     return {"matricule":pick("matricule"),"nom_prenoms":name,"fonction":pick("fonction","poste"),"service":pick("service","rattachement","pole","pôle")}
 
+SANCTION_TYPES = ["Avertissement oral","Avertissement écrit","Blâme","Mise à pied","Licenciement sans préavis","Licenciement avec préavis"]
+
 class Creation(BaseModel):
     matricule: str = Field(min_length=1,max_length=50)
     description_faits: str = Field(min_length=1,max_length=20000)
@@ -124,6 +126,8 @@ def update(id:int,payload:Retour,user=Depends(rh),db:Session=Depends(get_db)):
     if old==STEPS[-1]: raise HTTPException(409,"Dossier clôturé.")
     if payload.statut not in STEPS[1:] or (payload.decision and payload.decision not in DECISIONS):
         raise HTTPException(422,"Retour ou décision invalide.")
+    if payload.type_sanction is not None and payload.type_sanction not in SANCTION_TYPES:
+        raise HTTPException(422,"Type de sanction invalide.")
     p={"id":id,"s":payload.statut,"obs":payload.observations}
     db.execute(text("""UPDATE sanction_rh.dossiers SET statut_actuel=:s,date_retour_rh=now(),updated_at=now(),
         observations_rh=:obs,date_reception_rh=CASE WHEN :s='Réception de la demande' THEN coalesce(date_reception_rh,now()) ELSE date_reception_rh END,
