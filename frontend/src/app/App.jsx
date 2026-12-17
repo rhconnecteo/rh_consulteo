@@ -210,7 +210,7 @@ export default function App() {
         <style>{APP_SHELL_CSS}</style>
         <AppSidebar
           role={role}
-          activeModule={activeModule}
+          activeModule={role === "hro_sanction" ? "sanction-rh" : activeModule}
           onChange={changeActiveModule}
           onWarmCantine={warmCantineData}
           onLogout={() => logout()}
@@ -295,7 +295,7 @@ function AppSidebar({ role, activeModule, onChange, onWarmCantine, onLogout, onO
         <img src={CONSULTEO_LOGO_BASE64} alt="Consulteo" title="Consulteo" />
       </div>
       <nav className="app-sidebar-nav" aria-label="Modules">
-        {[["Santé & bien-être",items.filter(i=>["consultation","hospitalisation","arret-maladie","conge-maternite"].includes(i.id))],["Services collaborateurs",items.filter(i=>i.id==="cantine")],["Gestion disciplinaire",items.filter(i=>i.id==="sanction-rh")],["Administration",items.filter(i=>!["consultation","hospitalisation","arret-maladie","conge-maternite","cantine","sanction-rh"].includes(i.id))]].filter(([,group])=>group.length).map(([label,group])=>(
+        {[["Santé & bien-être",items.filter(i=>["consultation","hospitalisation","arret-maladie","conge-maternite"].includes(i.id))],["Services collaborateurs",items.filter(i=>i.id==="cantine")],["Espace manager",items.filter(i=>i.id==="sanction-rh")],["Administration",items.filter(i=>!["consultation","hospitalisation","arret-maladie","conge-maternite","cantine","sanction-rh"].includes(i.id))]].filter(([,group])=>group.length).map(([label,group])=>(
           <div className="app-sidebar-group" key={label}><div className="app-sidebar-group-title">{label}</div>{group.map((item) => (
           <button
             key={item.id}
