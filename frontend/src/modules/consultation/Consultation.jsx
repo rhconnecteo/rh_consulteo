@@ -708,7 +708,7 @@ export default function Consultation({ token, role, username, onLogout }) {
           <p style={S.sub}>Connecté : {username} · {isSupport ? "Consultation, création, suivi et gestion comme Production" : isProduction ? "Consultation, création ; gestion le week-end, annulation/suppression à tout moment" : "Consultation, création et gestion RH"}</p>
         </div>
         <div className="rdv-header-buttons" style={S.headerBtns}>
-          <div className="rdv-segmented">
+          <div className="rdv-segmented module-wide-tabs">
             <Seg value={view} onChange={setView} options={[["calendar", "Planning J-1 à J+2"], ["dashboard", "Dashboard"]]} />
           </div>
           {(role === "rh" || role === "production" || role === "support") && (
@@ -875,7 +875,7 @@ export default function Consultation({ token, role, username, onLogout }) {
               <span style={S.sideHeadTitle}>Rendez-vous</span>
               <button type="button" style={S.collapseBtn} onClick={toggleSide} title="Réduire le panneau" aria-label="Réduire le panneau" aria-expanded="true">»</button>
             </div>
-            <div style={S.sideTabs} role="tablist" aria-label="Listes de rendez-vous">
+            <div className="module-wide-tabs" style={S.sideTabs} role="tablist" aria-label="Listes de rendez-vous">
               <button
                 type="button"
                 role="tab"
@@ -1293,7 +1293,7 @@ function CollaboratorAvailability({ token, onLogout }) {
 /* ---------- Petits composants ---------- */
 function Seg({ value, onChange, options }) {
   return (
-    <div style={S.seg}>
+    <div className="module-wide-tabs" style={S.seg}>
       {options.map(([v, l]) => (
         <button key={v} onClick={() => onChange(v)} style={value === v ? S.segOn : S.segOff}>{l}</button>
       ))}
