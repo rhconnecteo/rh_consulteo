@@ -245,6 +245,8 @@ export default function CantinePage({ token, role, onLogout }) {
   const [rhDashboardTab, setRhDashboardTab] = useState("approvals");
   const [rhDashboardOpen, setRhDashboardOpen] = useState(false);
   const [assignment, setAssignment] = useState(null);
+  const [mealChoice, setMealChoice] = useState(null);
+  const [assignmentComment, setAssignmentComment] = useState("");
   const [assignmentSearch, setAssignmentSearch] = useState("");
   const [assignmentForm, setAssignmentForm] = useState({ matricule: "", nom_prenom: "" });
   const [error, setError] = useState("");
@@ -796,9 +798,9 @@ export default function CantinePage({ token, role, onLogout }) {
     const matricule = assignmentForm.matricule.trim().toUpperCase();
     void perform(async () => {
       await request(
-        `/cantine/disponibles/${assignment.id}/attribuer`,
+        assignment.direct ? `/cantine/${assignment.date}/${encodeURIComponent(assignment.source_matricule)}/attribuer` : `/cantine/disponibles/${assignment.id}/attribuer`,
         "POST",
-        assignmentForm,
+        { ...assignmentForm, ...(assignment.direct ? { commentaire: assignmentComment.trim() } : {}) },
       );
       setAssignment(null);
       setAssignmentSearch("");
@@ -983,12 +985,12 @@ export default function CantinePage({ token, role, onLogout }) {
                     ? `Annuler le repas ${mealToCancel} de ${entry.nom_prenom || entry.matricule} le ${displayDate(entry.date)}`
                     : undefined}
                   onClick={(event) => {
-                    if (canCancelMeal && !event.target.closest("button")) cancel(entry);
+                    if (canCancelMeal && !event.target.closest("button")) setMealChoice(entry);
                   }}
                   onKeyDown={(event) => {
                     if (canCancelMeal && event.target === event.currentTarget && (event.key === "Enter" || event.key === " ")) {
                       event.preventDefault();
-                      cancel(entry);
+                      setMealChoice(entry);
                     }
                   }}
                 >
@@ -1404,6 +1406,18 @@ export default function CantinePage({ token, role, onLogout }) {
         </aside>
       )}
 
+      {mealChoice && (
+        <div className="cantine-dialog-backdrop" role="presentation">
+          <div className="cantine-dialog" role="dialog" aria-label="Gestion du repas">
+            <h2>Gestion du repas</h2><p>{displayDate(mealChoice.date)} · {mealChoice.nom_prenom || mealChoice.matricule}</p>
+            <div className="cantine-dialog-actions" style={{ flexWrap: "wrap" }}>
+              <button type="button" onClick={() => { const entry = mealChoice; setMealChoice(null); cancel(entry); }}>Annuler la cantine</button>
+              <button type="button" className="cantine-secondary" onClick={() => setMealChoice(null)}>Garder la cantine</button>
+              <button type="button" onClick={() => { setAssignment({ direct: true, source_matricule: mealChoice.matricule, date: mealChoice.date, repas: hasMealChoice(mealChoice.attribution) ? mealChoice.attribution : mealChoice.choix }); setAssignmentComment(""); setAssignmentSearch(""); setAssignmentForm({ matricule: "", nom_prenom: "" }); setMealChoice(null); }}>Attribuer</button>
+            </div>
+          </div>
+        </div>
+      )}
       {assignment && (
         <div className="cantine-dialog-backdrop" role="presentation" onClick={(event) => {
           if (event.target === event.currentTarget) setAssignment(null);
@@ -1478,6 +1492,7 @@ export default function CantinePage({ token, role, onLogout }) {
                 />
               </label>
             )}
+            {assignment.direct && <label>Commentaire obligatoire<input required maxLength={1000} value={assignmentComment} onChange={event => setAssignmentComment(event.target.value)} /></label>}
             {assignmentRecipientBlocked && (
               <p className="cantine-collaborator-empty" role="alert">
                 {assignmentRecipientBlocked}
@@ -1489,7 +1504,7 @@ export default function CantinePage({ token, role, onLogout }) {
                 setAssignmentSearch("");
                 setAssignmentForm({ matricule: "", nom_prenom: "" });
               }}>Annuler</button>
-              <button type="submit" disabled={busy || !assignmentForm.matricule || !assignmentForm.nom_prenom.trim() || Boolean(assignmentRecipientBlocked)}>
+              <button type="submit" disabled={busy || !assignmentForm.matricule || !assignmentForm.nom_prenom.trim() || Boolean(assignmentRecipientBlocked) || (assignment.direct && !assignmentComment.trim())}>
                 {busy ? "Attribution…" : "Valider l’attribution"}
               </button>
             </div>
