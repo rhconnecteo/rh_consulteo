@@ -57,6 +57,7 @@ def init_sanctions():
 
         db.execute(text("INSERT INTO app_roles(code,label) VALUES ('hro_sanction','HRO – Suivi des sanctions') ON CONFLICT (code) DO NOTHING"))
         db.execute(text("ALTER TABLE sanction_rh.dossiers ADD COLUMN IF NOT EXISTS procedure_code TEXT"))
+        db.execute(text("ALTER TABLE sanction_rh.dossiers ADD COLUMN IF NOT EXISTS type_faits TEXT, ADD COLUMN IF NOT EXISTS autre_type_faits TEXT, ADD COLUMN IF NOT EXISTS recidive BOOLEAN NOT NULL DEFAULT false"))
         db.execute(text("CREATE TABLE IF NOT EXISTS sanction_rh.jours_feries (jour DATE PRIMARY KEY, libelle TEXT NOT NULL)"))
         db.execute(text("""CREATE TABLE IF NOT EXISTS sanction_rh.suivi_etapes (
             dossier_id BIGINT REFERENCES sanction_rh.dossiers(id), ordre INTEGER, libelle TEXT NOT NULL,
@@ -92,10 +93,15 @@ def lookup(db, matricule):
 
 SANCTION_TYPES = ["Avertissement oral","Avertissement écrit","Blâme","Mise à pied","Licenciement sans préavis","Licenciement avec préavis"]
 
+FACT_TYPES = ["Harcèlement","Non-atteinte des objectifs sur 2 mois","Insubordination","Retards répétitifs","Absences répétitives","Erreur de traitement","Situation inacceptable","Non-respect du planning","Autres"]
+
 class Creation(BaseModel):
     matricule: str = Field(min_length=1,max_length=50)
     description_faits: str = Field(min_length=1,max_length=20000)
-    date_faits: date | None = None
+    date_faits: date
+    type_faits: str
+    autre_type_faits: str | None = Field(default=None,max_length=250)
+    recidive: bool = False
 
 class Retour(BaseModel):
     statut: str
@@ -116,16 +122,22 @@ def collaborator(matricule: str, user=Depends(access), db: Session=Depends(get_d
 def dossiers(user=Depends(access), db: Session=Depends(get_db)):
     cols = "*" if user["role"]=="hro_sanction" else "id,ref_dossier,date_demande,demandeur,matricule,nom_prenoms,fonction,service,description_faits,date_faits,statut_actuel,date_retour_rh,date_cloture,updated_at"
     where = "" if user["role"]=="hro_sanction" else " WHERE demandeur_id=:uid"
-    return [dict(r) for r in db.execute(text("SELECT "+cols+" FROM sanction_rh.v_suivi_dossiers"+where+" ORDER BY id DESC"),{"uid":int(user["user_id"])}).mappings()]
+    return [dict(r) for r in db.execute(text("SELECT "+cols+", (SELECT d.type_faits FROM sanction_rh.dossiers d WHERE d.id=v.id) AS type_faits, (SELECT d.autre_type_faits FROM sanction_rh.dossiers d WHERE d.id=v.id) AS autre_type_faits, (SELECT d.recidive FROM sanction_rh.dossiers d WHERE d.id=v.id) AS recidive FROM sanction_rh.v_suivi_dossiers v"+where+" ORDER BY id DESC"),{"uid":int(user["user_id"])}).mappings()]
 
 @router.post("/dossiers",status_code=201)
 def create(payload: Creation,user=Depends(access),db: Session=Depends(get_db)):
+    if payload.type_faits not in FACT_TYPES:
+        raise HTTPException(422,"Type de faits invalide.")
+    if payload.type_faits == "Autres" and not (payload.autre_type_faits or "").strip():
+        raise HTTPException(422,"Précisez le type de faits.")
+    if payload.date_faits > datetime.now(TZ).date():
+        raise HTTPException(422,"La date d’incident ne peut pas être future.")
     b=lookup(db,payload.matricule)
     if not payload.description_faits.strip():
         raise HTTPException(422,"Description obligatoire.")
-    row=db.execute(text("""INSERT INTO sanction_rh.dossiers(demandeur_id,demandeur,matricule,nom_prenoms,fonction,service,date_faits,description_faits)
-        VALUES (:uid,:u,:matricule,:nom_prenoms,:fonction,:service,:faits,:description) RETURNING id"""),
-        dict(**b,uid=int(user["user_id"]),u=user["username"],faits=payload.date_faits,description=payload.description_faits.strip())).scalar_one()
+    row=db.execute(text("""INSERT INTO sanction_rh.dossiers(demandeur_id,demandeur,matricule,nom_prenoms,fonction,service,date_faits,description_faits,type_faits,autre_type_faits,recidive)
+        VALUES (:uid,:u,:matricule,:nom_prenoms,:fonction,:service,:faits,:description,:type_faits,:autre,:recidive) RETURNING id"""),
+        dict(**b,uid=int(user["user_id"]),u=user["username"],faits=payload.date_faits,description=payload.description_faits.strip(),type_faits=payload.type_faits,autre=(payload.autre_type_faits or "").strip() if payload.type_faits=="Autres" else None,recidive=payload.recidive)).scalar_one()
     ref=db.execute(text("""UPDATE sanction_rh.dossiers SET ref_dossier='SAN-'||to_char(date_demande AT TIME ZONE 'Indian/Antananarivo','YYYY')||'-'||lpad(id::text,greatest(4,length(id::text)),'0') WHERE id=:id RETURNING ref_dossier"""),{"id":row}).scalar_one()
     history(db,row,user,None,STEPS[0])
     db.commit()
