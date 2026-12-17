@@ -286,3 +286,18 @@ def assign_meal(
     except ValueError as error:
         db.rollback()
         raise HTTPException(409, str(error)) from error
+
+
+@router.post("/{meal_date}/{matricule}/attribuer", response_model=CantineOut)
+def direct_assign_meal(meal_date: date, matricule: str, payload: CantineAssignment, user: dict = Depends(require_role("production", "rh", "support")), db: Session = Depends(get_db)):
+    if not payload.commentaire or not payload.commentaire.strip():
+        raise HTTPException(422, "Le commentaire est obligatoire.")
+    entry = crud.get_entry(db, matricule, meal_date)
+    if not entry:
+        raise HTTPException(404, "Repas introuvable.")
+    try:
+        meal = crud.release_meal(db, entry, commit=False)
+        return crud.assign_meal(db, meal, payload, requester=user["username"])
+    except ValueError as error:
+        db.rollback()
+        raise HTTPException(409, str(error)) from error
