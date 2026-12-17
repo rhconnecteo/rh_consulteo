@@ -1829,7 +1829,7 @@ function DetailModal({ r, role, returnEditing: showReturnForm = false, onClose, 
   const canManageReturn = !r.retour && !isPastDate && (role === "rh" || role === "production" || role === "support");
   const shiftOptions = Array.from({ length: 8 }, (_, index) => (index + 1) * 15).map((minutes) => {
     const date = new Date(originalDate.getTime() + minutes * 60_000);
-    const inHours = isAllowedAppointmentDate(date, rdv.lieu_consultation || "antenne", rdv.raison);
+    const inHours = isAllowedAppointmentDate(date, r.lieu_consultation || "antenne", r.raison);
     return {
       minutes,
       date,
