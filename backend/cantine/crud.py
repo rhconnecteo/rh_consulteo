@@ -416,7 +416,7 @@ def get_pending_additions(
     )
 
 
-def release_meal(db: Session, entry: Cantine) -> CantineMealPool:
+def release_meal(db: Session, entry: Cantine, commit: bool = True) -> CantineMealPool:
     if entry.date < _today_in_madagascar():
         raise ValueError("Un repas passé ne peut plus être libéré pour attribution.")
     if not _has_time_planning(entry.planning) or not _has_meal(entry.choix):
@@ -434,8 +434,11 @@ def release_meal(db: Session, entry: Cantine) -> CantineMealPool:
     entry.attribution_source_matricule = None
     entry.choix = None
     entry.copied_at = None
-    db.commit()
-    db.refresh(available_meal)
+    if commit:
+        db.commit()
+        db.refresh(available_meal)
+    else:
+        db.flush()
     return available_meal
 
 
@@ -506,6 +509,8 @@ def assign_meal(
         )
         db.add(recipient)
 
+    if data.commentaire:
+        recipient.commentaire = data.commentaire.strip()
     db.delete(available_meal)
     _queue_mail_action(
         db,
