@@ -11,6 +11,7 @@ from consultation.schemas import (
     RdvValidateRH,
     RdvON,
     normalize_local_datetime,
+    validate_appointment_slot,
 )
 from consultation.guards import is_simple_consultation
 from time_utils import local_now
@@ -276,7 +277,7 @@ def re_propose_rh(db: Session, rdv_id: int, data: RdvValidateRH) -> Optional[Rdv
         return None
     if data.validation_date is None:
         raise ValueError("La nouvelle heure est obligatoire.")
-    proposed_date = normalize_local_datetime(data.validation_date)
+    proposed_date = validate_appointment_slot(data.validation_date, rdv.lieu_consultation or "antenne", rdv.raison or "")
     shift_seconds = (proposed_date - _effective_datetime(rdv)).total_seconds()
     if shift_seconds < 900 or shift_seconds > 7200 or shift_seconds % 900:
         raise ValueError("Le décalage doit être de 15 minutes à 2 heures, par tranche de 15 minutes.")
