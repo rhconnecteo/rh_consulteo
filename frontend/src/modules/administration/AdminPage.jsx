@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from "react";
 
 const API = window.location.origin;
 const ROLES = [
+  ["hro_sanction", "HRO – Suivi des sanctions"],
   ["rh", "RH"],
   ["production", "Production"],
   ["support", "Support"],
