@@ -8,7 +8,7 @@ def normalize_local_datetime(value: datetime) -> datetime:
     return value.astimezone(LOCAL_TIMEZONE).replace(tzinfo=None) if value.tzinfo else value
 
 
-def validate_appointment_slot(value: datetime) -> datetime:
+def validate_appointment_slot(value: datetime, location: str = "autres", reason: str = "") -> datetime:
     local_value = normalize_local_datetime(value)
     minute_of_day = local_value.hour * 60 + local_value.minute
     outside_hours = minute_of_day <= 7 * 60 + 45 or minute_of_day >= 17 * 60
@@ -18,8 +18,10 @@ def validate_appointment_slot(value: datetime) -> datetime:
         outside_hours or 8 * 60 <= minute_of_day < 17 * 60
     ):
         raise ValueError("Les rendez-vous doivent être fixés entre 00 h 00 et 23 h 00.")
-    if 11 * 60 + 45 <= minute_of_day < 13 * 60 + 30:
+    if location == "antenne" and 11 * 60 + 45 <= minute_of_day < 13 * 60 + 30:
         raise ValueError("Aucun rendez-vous n'est autorisé entre 11 h 45 et 13 h 30.")
+    if location == "antenne" and reason.split(" : Planning J :", 1)[0].strip().casefold() == "consultation simple" and minute_of_day <= 9 * 60:
+        raise ValueError("Une consultation simple à l’antenne doit commencer après 09 h 00.")
     return local_value
 
 class RdvBase(BaseModel):
@@ -60,6 +62,7 @@ class RdvCreate(RdvBase):
 
     @model_validator(mode="after")
     def check_urgent_location(self):
+        validate_appointment_slot(self.rdv_manager, self.lieu_consultation, self.raison)
         if self.lieu_consultation == "autres" and self.urgent:
             raise ValueError("Le cas urgent ne s'applique qu'aux rendez-vous Antenne.")
         return self
