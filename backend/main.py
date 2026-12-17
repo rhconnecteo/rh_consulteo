@@ -1,5 +1,6 @@
 from conge_maternite.router import router as conge_maternite_router
 from arret_maladie.router import router as arret_maladie_router
+import asyncio
 import logging
 import os
 from datetime import datetime, timezone
@@ -362,3 +363,40 @@ app.include_router(absences_router)
 app.include_router(system_router)
 app.include_router(consultation_router)
 app.include_router(cantine_router)
+
+
+async def auto_validate_due_appointments():
+    from time_utils import local_now
+    from consultation.models import RdvOstie
+    from sqlalchemy import func
+    with SessionLocal.begin() as db:
+        db.execute(text("LOCK TABLE rdvostie IN SHARE ROW EXCLUSIVE MODE"))
+        now = local_now()
+        rows = db.query(RdvOstie).filter(RdvOstie.validation_rh.is_(False), func.coalesce(RdvOstie.validation_date, RdvOstie.rdv_manager) <= now, func.coalesce(RdvOstie.validation_date, RdvOstie.rdv_manager) >= now.replace(hour=0, minute=0, second=0, microsecond=0)).all()
+        for rdv in rows:
+            rdv.validation_rh = True
+            rdv.validation_date = rdv.validation_date or rdv.rdv_manager
+            rdv.o_n = True
+            rdv.updated_at = now
+            db.add(AuditLog(actor_username="SYSTEM", action="auto_validate", module="consultation", entity_type="appointment", entity_id=str(rdv.id), summary="Validation automatique à l’heure du rendez-vous"))
+
+async def appointment_validation_loop():
+    while True:
+        try:
+            await asyncio.to_thread(lambda: asyncio.run(auto_validate_due_appointments()))
+        except Exception:
+            logger.exception("Échec de validation automatique des rendez-vous")
+        await asyncio.sleep(5)
+
+@app.on_event("startup")
+async def start_appointment_validation():
+    app.state.appointment_validation_task = asyncio.create_task(appointment_validation_loop())
+
+@app.on_event("shutdown")
+async def stop_appointment_validation():
+    task = app.state.appointment_validation_task
+    task.cancel()
+    try:
+        await task
+    except asyncio.CancelledError:
+        pass
