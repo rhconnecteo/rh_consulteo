@@ -104,7 +104,7 @@ const slotKey = (d) => `${dayKey(d)}T${pad(d.getHours())}:${pad(Math.floor(d.get
 const isPastSlot = (d) => d.getTime() + SLOT * 60_000 <= madagascarNow().getTime();
 
 /* Créneau valide : pas de 15 min, dans les horaires, hors pause du médecin */
-const isAllowedAppointmentDate = (value) => {
+const isAllowedAppointmentDate = (value, location = "antenne", reason = "") => {
   const date = value instanceof Date ? value : new Date(value);
   const minuteOfDay = date.getHours() * 60 + date.getMinutes();
   const outsideHours = minuteOfDay <= 7 * 60 + 45 || minuteOfDay >= DAY_END;
@@ -113,7 +113,7 @@ const isAllowedAppointmentDate = (value) => {
     && date.getSeconds() === 0
     && minuteOfDay <= GRID_END
     && (outsideHours || (minuteOfDay >= DAY_START && minuteOfDay < DAY_END))
-    && !(minuteOfDay >= BREAK_START && minuteOfDay < BREAK_END);
+    && (location !== "antenne" || (!(minuteOfDay >= BREAK_START && minuteOfDay < BREAK_END) && (!isSimpleConsultation(reason) || minuteOfDay > 9 * 60)));
 };
 const isOutsideBusinessHours = (date) => {
   const minuteOfDay = date.getHours() * 60 + date.getMinutes();
@@ -1430,7 +1430,7 @@ function WeekTimeline({
     countByDay.set(key, (countByDay.get(key) || 0) + 1);
   }));
   for (let m = 0; m <= GRID_END; m += SLOT) {
-    rows.push({ m, isBreak: m >= BREAK_START && m < BREAK_END });
+    rows.push({ m, isBreak: false });
   }
   useEffect(() => {
     const box = boxRef.current;
@@ -1619,7 +1619,7 @@ function CreateModal({ initialDate, initialUrgent, initialLocation, slotCount, i
   const slotOptions = (day, urgent, location) => {
     const opts = [];
     for (let m = 0; m <= GRID_END; m += SLOT) {
-      if (m >= BREAK_START && m < BREAK_END) continue; // pause du médecin : pas proposé
+      if (location === "antenne" && ((m >= BREAK_START && m < BREAK_END) || (isSimpleConsultation(f.raison) && m <= 9 * 60))) continue;
       const value = `${pad(Math.floor(m / 60))}:${pad(m % 60)}`;
       const date = new Date(`${day}T${value}`);
       const count = location === "antenne" ? slotCount(date) : 0;
@@ -1666,7 +1666,7 @@ function CreateModal({ initialDate, initialUrgent, initialLocation, slotCount, i
     }
     const rdv_manager = `${f.day}T${f.time}`;
     const date = new Date(rdv_manager);
-    if (!isAllowedAppointmentDate(date)) {
+    if (!isAllowedAppointmentDate(date, f.lieu_consultation, raison)) {
       setFormError("Choisissez un créneau de 15 minutes entre 00 h 00 et 23 h 00, hors pause du médecin (11 h 45 à 13 h 30).");
       return;
     }
@@ -1829,7 +1829,7 @@ function DetailModal({ r, role, returnEditing: showReturnForm = false, onClose, 
   const canManageReturn = !r.retour && !isPastDate && (role === "rh" || role === "production" || role === "support");
   const shiftOptions = Array.from({ length: 8 }, (_, index) => (index + 1) * 15).map((minutes) => {
     const date = new Date(originalDate.getTime() + minutes * 60_000);
-    const inHours = isAllowedAppointmentDate(date);
+    const inHours = isAllowedAppointmentDate(date, rdv.lieu_consultation || "antenne", rdv.raison);
     return {
       minutes,
       date,
