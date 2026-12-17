@@ -84,6 +84,7 @@ class CantineCollaboratorCreate(BaseModel):
 
 
 class CantineAssignment(BaseModel):
+    commentaire: Optional[str] = Field(default=None, max_length=1000)
     matricule: str = Field(min_length=1, max_length=50)
     nom_prenom: str = Field(min_length=1, max_length=255)
 
