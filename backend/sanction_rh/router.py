@@ -321,6 +321,22 @@ def save_suivi(id:int,payload:SuiviForm,user=Depends(rh),db:Session=Depends(get_
     d=db.execute(text("SELECT * FROM sanction_rh.dossiers WHERE id=:id FOR UPDATE"),{"id":id}).mappings().first()
     if not d or d["date_cloture"]: raise HTTPException(409,"Dossier indisponible ou clôturé.")
     p=payload.model_dump()
+    previous=suivi_form(db,id)
+    immutable=["date_reelle_demex","date_reception_reponse_demex","faute_qualifiee","decision","type_sanction","date_notification_degre","date_convocation_epl","date_reelle_epl","resultat_epl","date_notification_finale","date_debut_mise_a_pied","date_fin_mise_a_pied"]
+    if previous.get("faute_qualifiee") is not None:
+        immutable.append("analyse_reponse")
+    if previous.get("reception_demande") and not p["reception_demande"]:
+        raise HTTPException(409,"La réception de la demande est déjà validée.")
+    for key in immutable:
+        old=previous.get(key)
+        if old is None or old=="": continue
+        new=p.get(key)
+        if key=="type_sanction" and p["decision"]=="Procédure EPL": new=p["resultat_epl"]
+        if isinstance(old,datetime) and isinstance(new,datetime):
+            equal=old.replace(second=0,microsecond=0)==new.replace(second=0,microsecond=0)
+        else: equal=old==new
+        if not equal: raise HTTPException(409,"Étape déjà validée : "+key+" ne peut plus être modifié.")
+        p[key]=old
     if p["faute_qualifiee"] is False:
         p.update(decision="Sans sanction",type_sanction=None,resultat_epl=None,date_notification_degre=None,date_convocation_epl=None,date_reelle_epl=None,date_notification_finale=None,date_debut_mise_a_pied=None,date_fin_mise_a_pied=None,cloturer=True)
     if p["faute_qualifiee"] is not None and (not p["date_reception_reponse_demex"] or not (p["analyse_reponse"] or "").strip()): raise HTTPException(422,"Renseignez la réponse DEMEX et son analyse.")
