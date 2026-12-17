@@ -21,7 +21,7 @@ const RhInformationSettings = lazy(() => import("../modules/information_rh/RhInf
 
 const SESSION_EXPIRED = "Votre session a expiré. Veuillez vous reconnecter.";
 const MODULES = [
-  { id: "sanction-rh", label: "Sanction RH", icon: "scale", roles: ["production","support","rh"] },
+  { id: "sanction-rh", label: "Sanction RH", icon: "scale", roles: ["production","support","rh","hro_sanction"] },
   { id: "consultation", label: "Consultation", icon: "stethoscope" },
   { id: "cantine", label: "Cantine", icon: "cantine" },
   { id: "hospitalisation", label: "Hospitalisation", icon: "hospital", roles: ["rh"] },
@@ -148,7 +148,7 @@ export default function App() {
 
       const data = await response.json().catch(() => ({}));
       if (!response.ok) throw new Error(data.detail || `La connexion a échoué (HTTP ${response.status}).`);
-      if (!data.access_token || !["production", "rh", "collaborateur", "support"].includes(data.role)) {
+      if (!data.access_token || !["production", "rh", "collaborateur", "support", "hro_sanction"].includes(data.role)) {
         throw new Error("Réponse de connexion invalide. Redémarrez le backend et réessayez.");
       }
       sessionStorage.setItem("rdvToken", data.access_token);
@@ -182,7 +182,7 @@ export default function App() {
     [],
   );
   const warmCantineData = useCallback(() => {
-    if (!token || !role) return;
+    if (!token || !role || role === "hro_sanction") return;
     void preloadCantineData(token, role)
       .catch((prefetchError) => console.error("Préchargement Cantine impossible :", prefetchError));
   }, [role, token]);
@@ -192,7 +192,7 @@ export default function App() {
   if (!token) return <LoginPage onLogin={login} error={error} />;
 
   const activeItem = getVisibleModules(role).find((item) => item.id === activeModule);
-  const content = ["hospitalisation","arret-maladie","conge-maternite"].includes(activeModule) && role === "rh"
+  const content = role === "hro_sanction" ? <SanctionPage token={token} role={role} username={username} onLogout={logout} /> : ["hospitalisation","arret-maladie","conge-maternite"].includes(activeModule) && role === "rh"
     ? <Hospitalisation key={activeModule} category={activeModule} token={token} onLogout={logout} />
     : activeModule === "sanction-rh" && activeItem
     ? <SanctionPage token={token} role={role} username={username} onLogout={logout} />
@@ -236,7 +236,7 @@ export default function App() {
 }
 
 function getVisibleModules(role) {
-  return MODULES.filter((item) => !item.roles || item.roles.includes(role));
+  return MODULES.filter((item) => role === "hro_sanction" ? item.id === "sanction-rh" : !item.roles || item.roles.includes(role));
 }
 
 function ModulePlaceholder({ title }) {
