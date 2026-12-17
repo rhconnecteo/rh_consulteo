@@ -24,7 +24,7 @@ class UserCreate(BaseModel):
     first_name: Optional[str] = Field(default=None, max_length=100)
     last_name: Optional[str] = Field(default=None, max_length=100)
     email: Optional[str] = Field(default=None, max_length=255)
-    role_code: Literal["rh", "production", "support", "collaborateur"]
+    role_code: Literal["rh", "production", "support", "collaborateur", "hro_sanction"]
 
     @field_validator("username")
     @classmethod
@@ -58,7 +58,7 @@ class UserUpdate(BaseModel):
     first_name: Optional[str] = Field(default=None, max_length=100)
     last_name: Optional[str] = Field(default=None, max_length=100)
     email: Optional[str] = Field(default=None, max_length=255)
-    role_code: Optional[Literal["rh", "production", "support", "collaborateur"]] = None
+    role_code: Optional[Literal["rh", "production", "support", "collaborateur", "hro_sanction"]] = None
     is_active: Optional[bool] = None
 
     @field_validator("username")
