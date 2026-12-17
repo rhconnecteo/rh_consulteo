@@ -57,6 +57,7 @@ def init_sanctions():
 
         db.execute(text("INSERT INTO app_roles(code,label) VALUES ('hro_sanction','HRO – Suivi des sanctions') ON CONFLICT (code) DO NOTHING"))
         db.execute(text("ALTER TABLE sanction_rh.dossiers ADD COLUMN IF NOT EXISTS procedure_code TEXT"))
+        db.execute(text("ALTER TABLE sanction_rh.decisions ADD COLUMN IF NOT EXISTS faute_qualifiee BOOLEAN, ADD COLUMN IF NOT EXISTS date_debut_mise_a_pied DATE, ADD COLUMN IF NOT EXISTS date_fin_mise_a_pied DATE, ADD COLUMN IF NOT EXISTS resultat_epl TEXT"))
         db.execute(text("ALTER TABLE sanction_rh.dossiers ADD COLUMN IF NOT EXISTS type_faits TEXT, ADD COLUMN IF NOT EXISTS autre_type_faits TEXT, ADD COLUMN IF NOT EXISTS recidive BOOLEAN NOT NULL DEFAULT false"))
         db.execute(text("CREATE TABLE IF NOT EXISTS sanction_rh.jours_feries (jour DATE PRIMARY KEY, libelle TEXT NOT NULL)"))
         db.execute(text("""CREATE TABLE IF NOT EXISTS sanction_rh.suivi_etapes (
@@ -264,6 +265,11 @@ def complete(id:int,ordre:int,payload:StepCompletion,user=Depends(rh),db:Session
     return {"ok":True}
 
 class SuiviForm(BaseModel):
+    reception_demande: bool = False
+    faute_qualifiee: bool | None = None
+    date_debut_mise_a_pied: date | None = None
+    date_fin_mise_a_pied: date | None = None
+    resultat_epl: str | None = None
     date_reelle_demex: datetime | None = None
     date_reception_reponse_demex: datetime | None = None
     analyse_reponse: str | None = None
@@ -280,6 +286,9 @@ def suivi_form(db,id):
     d=db.execute(text("SELECT * FROM sanction_rh.v_suivi_dossiers WHERE id=:id"),{"id":id}).mappings().first()
     if not d: raise HTTPException(404,"Dossier introuvable.")
     d=dict(d)
+    extra=db.execute(text("SELECT faute_qualifiee,date_debut_mise_a_pied,date_fin_mise_a_pied,resultat_epl FROM sanction_rh.decisions WHERE dossier_id=:id"),{"id":id}).mappings().first()
+    d.update(dict(extra) if extra else {})
+    d["reception_demande"]=bool(d["date_reception_rh"])
     h=holidays_for(db)
     j=d["date_demande"]
     d["echeance_remise_demex"]=deadline(j,1,"jours",h)
@@ -312,6 +321,17 @@ def save_suivi(id:int,payload:SuiviForm,user=Depends(rh),db:Session=Depends(get_
     d=db.execute(text("SELECT * FROM sanction_rh.dossiers WHERE id=:id FOR UPDATE"),{"id":id}).mappings().first()
     if not d or d["date_cloture"]: raise HTTPException(409,"Dossier indisponible ou clôturé.")
     p=payload.model_dump()
+    if p["faute_qualifiee"] is False:
+        p.update(decision="Sans sanction",type_sanction=None,resultat_epl=None,date_notification_degre=None,date_convocation_epl=None,date_reelle_epl=None,date_notification_finale=None,date_debut_mise_a_pied=None,date_fin_mise_a_pied=None,cloturer=True)
+    if p["faute_qualifiee"] is not None and (not p["date_reception_reponse_demex"] or not (p["analyse_reponse"] or "").strip()): raise HTTPException(422,"Renseignez la réponse DEMEX et son analyse.")
+    if p["date_reelle_demex"] and not (p["reception_demande"] or d["date_reception_rh"]): raise HTTPException(422,"Confirmez la réception de la demande.")
+    if p["resultat_epl"] and (p["resultat_epl"] not in ("Mise à pied","Licenciement avec préavis","Licenciement sans préavis") or not p["date_reelle_epl"] or p["decision"]!="Procédure EPL"): raise HTTPException(422,"Résultat EPL invalide.")
+    if p["decision"]=="Procédure EPL": p["type_sanction"]=p["resultat_epl"]
+    if p["decision"] in ("Sanction 1er degré","Sanction 2e degré") and p["type_sanction"] not in (None,"Avertissement oral","Avertissement écrit","Blâme","Mise à pied"): raise HTTPException(422,"Sanction directe invalide.")
+    if p["type_sanction"]=="Mise à pied":
+        a,b=p["date_debut_mise_a_pied"],p["date_fin_mise_a_pied"]
+        if a and b and b<a: raise HTTPException(422,"Dates de mise à pied invalides.")
+        if p["cloturer"] and not (a and b): raise HTTPException(422,"Renseignez les dates de mise à pied.")
     if p["decision"] and p["decision"] not in DECISIONS: raise HTTPException(422,"Décision invalide.")
     if p["type_sanction"] and p["type_sanction"] not in SANCTION_TYPES: raise HTTPException(422,"Type de sanction invalide.")
     for key,value in p.items():
@@ -323,8 +343,9 @@ def save_suivi(id:int,payload:SuiviForm,user=Depends(rh),db:Session=Depends(get_
     p["id"]=id
     db.execute(text("""INSERT INTO sanction_rh.demex(dossier_id,date_reelle_demex,date_reception_reponse_demex,analyse_reponse) VALUES (:id,:date_reelle_demex,:date_reception_reponse_demex,:analyse_reponse) ON CONFLICT(dossier_id) DO UPDATE SET date_reelle_demex=excluded.date_reelle_demex,date_reception_reponse_demex=excluded.date_reception_reponse_demex,analyse_reponse=excluded.analyse_reponse"""),p)
     db.execute(text("""INSERT INTO sanction_rh.decisions(dossier_id,decision,type_sanction,date_notification_degre,date_convocation_epl,date_reelle_epl,date_notification_finale) VALUES (:id,:decision,:type_sanction,:date_notification_degre,:date_convocation_epl,:date_reelle_epl,:date_notification_finale) ON CONFLICT(dossier_id) DO UPDATE SET decision=excluded.decision,type_sanction=excluded.type_sanction,date_notification_degre=excluded.date_notification_degre,date_convocation_epl=excluded.date_convocation_epl,date_reelle_epl=excluded.date_reelle_epl,date_notification_finale=excluded.date_notification_finale"""),p)
-    status="Dossier clôturé" if p["cloturer"] else "Notification de la sanction" if p["date_notification_finale"] or p["date_notification_degre"] else "EPL réalisé" if p["date_reelle_epl"] else "Convocation EPL" if p["date_convocation_epl"] else "En attente de décision" if p["analyse_reponse"] else "Réception de réponse DEMEX" if p["date_reception_reponse_demex"] else "En attente de réponse DEMEX" if p["date_reelle_demex"] else "Réception de la demande"
-    db.execute(text("UPDATE sanction_rh.dossiers SET statut_actuel=:s,observations_rh=:observations_rh,date_retour_rh=now(),updated_at=now(),date_cloture=CASE WHEN :cloturer THEN now() ELSE date_cloture END WHERE id=:id"),dict(**p,s=status))
+    db.execute(text("UPDATE sanction_rh.decisions SET faute_qualifiee=:faute_qualifiee,date_debut_mise_a_pied=:date_debut_mise_a_pied,date_fin_mise_a_pied=:date_fin_mise_a_pied,resultat_epl=:resultat_epl WHERE dossier_id=:id"),p)
+    status="Dossier clôturé" if p["cloturer"] else "Notification de la sanction" if p["date_notification_finale"] or p["date_notification_degre"] else "EPL réalisé" if p["date_reelle_epl"] else "Convocation EPL" if p["date_convocation_epl"] else "En attente de décision" if p["analyse_reponse"] else "Réception de réponse DEMEX" if p["date_reception_reponse_demex"] else "En attente de réponse DEMEX" if p["date_reelle_demex"] else "Réception de la demande" if p["reception_demande"] or d["date_reception_rh"] else "Demande créée"
+    db.execute(text("UPDATE sanction_rh.dossiers SET date_reception_rh=CASE WHEN :reception_demande THEN COALESCE(date_reception_rh,now()) ELSE date_reception_rh END,statut_actuel=:s,observations_rh=:observations_rh,date_retour_rh=now(),updated_at=now(),date_cloture=CASE WHEN :cloturer THEN now() ELSE date_cloture END WHERE id=:id"),dict(**p,s=status))
     history(db,id,user,d["statut_actuel"],status,p["observations_rh"])
     result=suivi_form(db,id)
     db.execute(text("UPDATE sanction_rh.demex SET echeance_remise_demex=:a,echeance_reponse_demex=:b WHERE dossier_id=:id"),dict(id=id,a=result["echeance_remise_demex"],b=result["echeance_reponse_demex"]))
