@@ -404,4 +404,6 @@ async def stop_appointment_validation():
 
 from sanction_rh.router import router as sanction_router, init_sanctions
 app.include_router(sanction_router)
-app.add_event_handler("startup", init_sanctions)
+@app.on_event("startup")
+def startup_sanctions():
+    init_sanctions()
