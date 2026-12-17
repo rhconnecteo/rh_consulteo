@@ -41,3 +41,35 @@ textarea:focus-visible {
 
 #root :is(button,input,select,textarea,a):focus-visible {outline:3px solid #08766f;outline-offset:3px;}
 #root .app-sidebar :is(button,a):focus-visible{outline-color:#5eead4;}
+
+/* Shared horizontal module navigation: equal-width tabs, never the vertical sidebar. */
+.app-main .module-wide-tabs {
+  display: flex !important;
+  width: 100% !important;
+  max-width: 100% !important;
+  box-sizing: border-box;
+  align-items: stretch;
+  justify-content: space-between;
+  flex-wrap: nowrap !important;
+  gap: 8px;
+}
+.app-main .module-wide-tabs > button {
+  flex: 1 1 0 !important;
+  min-width: 0 !important;
+  width: auto !important;
+  min-height: 42px;
+  justify-content: center;
+  text-align: center;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+.app-main .rdv-page > header .rdv-header-buttons {
+  width: 100%;
+  flex: 1 0 100%;
+  margin-left: 0;
+}
+.app-main .rdv-header-buttons > .rdv-segmented { flex: 1 0 100%; }
+@media(max-width:600px) {
+  .app-main .module-wide-tabs { gap: 4px; }
+  .app-main .module-wide-tabs > button { padding-inline: 5px; font-size: 11px; }
+}
