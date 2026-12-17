@@ -365,7 +365,7 @@ app.include_router(consultation_router)
 app.include_router(cantine_router)
 
 
-async def auto_validate_due_appointments():
+def auto_validate_due_appointments():
     from time_utils import local_now
     from consultation.models import RdvOstie
     from sqlalchemy import func
@@ -383,7 +383,7 @@ async def auto_validate_due_appointments():
 async def appointment_validation_loop():
     while True:
         try:
-            await asyncio.to_thread(lambda: asyncio.run(auto_validate_due_appointments()))
+            await asyncio.to_thread(auto_validate_due_appointments)
         except Exception:
             logger.exception("Échec de validation automatique des rendez-vous")
         await asyncio.sleep(5)
