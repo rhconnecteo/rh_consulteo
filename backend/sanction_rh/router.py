@@ -45,7 +45,9 @@ def init_sanctions():
             date_action TIMESTAMPTZ NOT NULL DEFAULT now()
         )"""))
         db.execute(text("""CREATE OR REPLACE VIEW sanction_rh.v_suivi_dossiers AS
-            SELECT d.*, m.date_reelle_demex,m.echeance_remise_demex,m.date_reception_reponse_demex,
+            SELECT d.id,d.ref_dossier,d.demandeur_id,d.demandeur,d.matricule,d.nom_prenoms,d.fonction,d.service,
+            d.date_faits,d.description_faits,d.date_demande,d.statut_actuel,d.date_reception_rh,d.date_retour_rh,
+            d.observations_rh,d.date_cloture,d.updated_at, m.date_reelle_demex,m.echeance_remise_demex,m.date_reception_reponse_demex,
             m.echeance_reponse_demex,m.analyse_reponse,s.decision,s.type_sanction,s.date_notification_degre,
             s.date_convocation_epl,s.echeance_epl,s.date_reelle_epl,s.echeance_notification,s.date_notification_finale,
             NULL::text AS prochaine_action,NULL::timestamptz AS echeance_prochaine_action,
