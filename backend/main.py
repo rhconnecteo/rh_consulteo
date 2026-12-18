@@ -6,13 +6,13 @@ import os
 from datetime import datetime, timezone
 from ipaddress import ip_address
 
-from fastapi import FastAPI
+from fastapi import FastAPI, Depends
 from fastapi import Request
 from fastapi.middleware.cors import CORSMiddleware
 from sqlalchemy import text
 from sqlalchemy.exc import SQLAlchemyError
 
-from auth import hash_password
+from auth import hash_password, require_module, require_absence_module
 from hospitalisation.router import router as hospitalisation_router
 from modules.absences.router import router as absences_router
 import models
@@ -97,6 +97,7 @@ def _audit_summary(method: str, path_parts: list[str], actual_path: str) -> str:
 models.Base.metadata.create_all(bind=engine)
 cantine_models.Base.metadata.create_all(bind=engine)
 with engine.begin() as connection:
+    connection.execute(text("ALTER TABLE app_users ADD COLUMN IF NOT EXISTS allowed_modules JSONB"))
     connection.execute(text("ALTER TABLE rh_absences ALTER COLUMN date_fin_prevue DROP NOT NULL"))
     connection.execute(text(
         "ALTER TABLE rh_information ADD COLUMN IF NOT EXISTS urgent BOOLEAN NOT NULL DEFAULT FALSE"
@@ -357,14 +358,14 @@ async def audit_successful_mutations(request: Request, call_next):
     return response
 
 
-app.include_router(hospitalisation_router)
-app.include_router(arret_maladie_router)
-app.include_router(conge_maternite_router)
-app.include_router(absences_router)
+app.include_router(hospitalisation_router, dependencies=[Depends(require_module("hospitalisation"))])
+app.include_router(arret_maladie_router, dependencies=[Depends(require_module("arret-maladie"))])
+app.include_router(conge_maternite_router, dependencies=[Depends(require_module("conge-maternite"))])
+app.include_router(absences_router, dependencies=[Depends(require_absence_module)])
 app.include_router(system_router)
-app.include_router(consultation_router)
+app.include_router(consultation_router, dependencies=[Depends(require_module("consultation"))])
 app.include_router(cantine_router)
-app.include_router(services_rh_router)
+app.include_router(services_rh_router, dependencies=[Depends(require_module("services-rh"))])
 
 
 def auto_validate_due_appointments():
@@ -405,7 +406,7 @@ async def stop_appointment_validation():
 
 
 from sanction_rh.router import router as sanction_router, init_sanctions
-app.include_router(sanction_router)
+app.include_router(sanction_router, dependencies=[Depends(require_module("sanction-rh"))])
 @app.on_event("startup")
 def startup_sanctions():
     init_sanctions()

@@ -21,6 +21,7 @@ from sqlalchemy.orm import Session
 
 from database import get_db
 from models import AppRole, AppUser
+from system.module_access import effective_modules
 
 load_dotenv(Path(__file__).with_name(".env"), override=True)
 
@@ -75,7 +76,7 @@ def verify_password(password: str, encoded_hash: str) -> bool:
         return False
 
 
-def authenticate(db: Session, username: str, password: str) -> Optional[Dict[str, str]]:
+def authenticate(db: Session, username: str, password: str) -> Optional[dict]:
     user = db.query(AppUser).filter(AppUser.username == username).with_for_update().first()
     if user is None or not user.is_active:
         return None
@@ -118,6 +119,7 @@ def authenticate(db: Session, username: str, password: str) -> Optional[Dict[str
         "role": role.code,
         "username": user.username,
         "user_id": str(user.user_id),
+        "modules": effective_modules(role.code, user.allowed_modules),
     }
 
 
@@ -125,7 +127,7 @@ def current_user(
     request: Request,
     credentials: Optional[HTTPAuthorizationCredentials] = Depends(_bearer),
     db: Session = Depends(get_db),
-) -> Dict[str, str]:
+) -> dict:
     if credentials is None:
         raise HTTPException(401, "Connexion requise.", headers={"WWW-Authenticate": "Bearer"})
 
@@ -155,6 +157,7 @@ def current_user(
         "user_id": str(user.user_id),
         "username": user.username,
         "role": role.code,
+        "modules": effective_modules(role.code, user.allowed_modules),
     }
     request.state.user = authenticated_user
     return authenticated_user
@@ -175,10 +178,31 @@ def docs_user(
     return {"username": credentials.username}
 
 
-def require_role(*roles: str) -> Callable:
-    def check_role(user: Dict[str, str] = Depends(current_user)) -> Dict[str, str]:
+def check_module_access(user: dict, module: str) -> dict:
+    if module not in user.get("modules", []):
+        raise HTTPException(403, "Ce module n’est pas attribué à votre compte.")
+    return user
+
+
+def require_module(module: str) -> Callable:
+    def check(user: dict = Depends(current_user)) -> dict:
+        return check_module_access(user, module)
+
+    return check
+
+
+def require_absence_module(categorie: str, user: dict = Depends(current_user)) -> dict:
+    if categorie not in ("arret-maladie", "conge-maternite"):
+        raise HTTPException(404, "Catégorie inconnue.")
+    return check_module_access(user, categorie)
+
+
+def require_role(*roles: str, module: str | None = None) -> Callable:
+    def check_role(user: dict = Depends(current_user)) -> dict:
         if user["role"] not in roles:
             raise HTTPException(403, "Vous n'avez pas l'autorisation pour cette action.")
+        if module is not None:
+            check_module_access(user, module)
         return user
 
     return check_role

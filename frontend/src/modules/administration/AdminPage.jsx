@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from "react";
+import { Fragment, useCallback, useEffect, useState } from "react";
 
 const API = window.location.origin;
 const ROLES = [
@@ -19,6 +19,7 @@ const emptyUser = {
   last_name: "",
   email: "",
   role_code: "collaborateur",
+  allowed_modules: null,
 };
 
 async function requestJson(path, token, options = {}) {
@@ -42,11 +43,13 @@ async function requestJson(path, token, options = {}) {
   return data;
 }
 
-export default function AdminPage({ token, onLogout }) {
+export default function AdminPage({ token, currentUsername, onLogout }) {
   const [users, setUsers] = useState([]);
   const [logs, setLogs] = useState([]);
   const [drafts, setDrafts] = useState({});
   const [newUser, setNewUser] = useState(emptyUser);
+  const [catalog, setCatalog] = useState(null);
+  const [expandedUserId, setExpandedUserId] = useState(null);
   const [moduleFilter, setModuleFilter] = useState("");
   const [userFilter, setUserFilter] = useState("");
   const [start, setStart] = useState("");
@@ -77,7 +80,14 @@ export default function AdminPage({ token, onLogout }) {
       role_code: user.role_code,
       is_active: user.is_active,
       new_password: "",
+      allowed_modules: user.allowed_modules ?? null,
     }])));
+  }, [token]);
+
+  const loadCatalog = useCallback(async () => {
+    const data = await requestJson("/admin/modules", token);
+    if (!Array.isArray(data?.modules) || !data.by_role) throw new Error("Impossible de charger les modules attribuables.");
+    setCatalog(data);
   }, [token]);
 
   const loadLogs = useCallback(async (filters = {}) => {
@@ -100,12 +110,12 @@ export default function AdminPage({ token, onLogout }) {
 
   useEffect(() => {
     let active = true;
-    Promise.all([loadUsers(), loadLogs()])
+    Promise.all([loadUsers(), loadLogs(), loadCatalog()])
       .catch((loadError) => {
         if (active) handleError(loadError);
       });
     return () => { active = false; };
-  }, [handleError, loadLogs, loadUsers]);
+  }, [handleError, loadLogs, loadUsers, loadCatalog]);
 
   const createUser = async (event) => {
     event.preventDefault();
@@ -135,11 +145,17 @@ export default function AdminPage({ token, onLogout }) {
     setError("");
     setNotice("");
     try {
-      const payload = {
-        role_code: draft.role_code,
-        is_active: draft.is_active,
-      };
+      const payload = {};
+      if (draft.role_code !== user.role_code) payload.role_code = draft.role_code;
+      if (draft.is_active !== user.is_active) payload.is_active = draft.is_active;
+      if (JSON.stringify(draft.allowed_modules ?? null) !== JSON.stringify(user.allowed_modules ?? null)) {
+        payload.allowed_modules = draft.allowed_modules ?? null;
+      }
       if (draft.new_password) payload.new_password = draft.new_password;
+      if (!Object.keys(payload).length) {
+        setNotice("Aucune modification à enregistrer.");
+        return;
+      }
       await requestJson(`/admin/users/${user.user_id}`, token, {
         method: "PATCH",
         body: JSON.stringify(payload),
@@ -166,10 +182,13 @@ export default function AdminPage({ token, onLogout }) {
   };
 
   const changeDraft = (userId, field, value) => {
-    setDrafts((current) => ({
-      ...current,
-      [userId]: { ...current[userId], [field]: value },
-    }));
+    setDrafts((current) => {
+      const draft = { ...current[userId], [field]: value };
+      if (field === "role_code" && draft.allowed_modules !== null) {
+        draft.allowed_modules = intersectModules(catalog, value, draft.allowed_modules);
+      }
+      return { ...current, [userId]: draft };
+    });
   };
 
   return (
@@ -198,29 +217,59 @@ export default function AdminPage({ token, onLogout }) {
           <label>Prénom<input maxLength={100} value={newUser.first_name} onChange={(event) => setNewUser({ ...newUser, first_name: event.target.value })} /></label>
           <label>Nom<input maxLength={100} value={newUser.last_name} onChange={(event) => setNewUser({ ...newUser, last_name: event.target.value })} /></label>
           <label>Courriel<input type="email" maxLength={255} value={newUser.email} onChange={(event) => setNewUser({ ...newUser, email: event.target.value })} /></label>
-          <label>Rôle<select value={newUser.role_code} onChange={(event) => setNewUser({ ...newUser, role_code: event.target.value })}>{ROLES.map(([code, label]) => <option key={code} value={code}>{label}</option>)}</select></label>
-          <button type="submit" disabled={busy}>Créer le compte</button>
+          <label>Rôle<select value={newUser.role_code} onChange={(event) => {
+            const next = event.target.value;
+            setNewUser({ ...newUser, role_code: next,
+              allowed_modules: newUser.allowed_modules === null ? null : intersectModules(catalog, next, newUser.allowed_modules) });
+          }}>{ROLES.map(([code, label]) => <option key={code} value={code}>{label}</option>)}</select></label>
+          <ModuleSelection catalog={catalog} role={newUser.role_code} value={newUser.allowed_modules}
+            disabled={busy} onChange={(value) => setNewUser((current) => ({ ...current, allowed_modules: value }))} />
+          <button type="submit" disabled={busy || !catalog}>Créer le compte</button>
         </form>
 
         <label>Rechercher un compte<input value={userSearch} onChange={e=>setUserSearch(e.target.value)} placeholder="Nom, matricule, identifiant"/></label>
         <div className="admin-table-wrap">
           <table className="admin-table">
-            <thead><tr><th>Compte</th><th>Matricule</th><th>Rôle</th><th>État</th><th>Nouveau mot de passe</th><th /></tr></thead>
+            <thead><tr><th>Compte</th><th>Matricule</th><th>Rôle</th><th>État</th><th>Modules attribués</th><th>Nouveau mot de passe</th><th /></tr></thead>
             <tbody>
               {users.filter(u=>[u.username,u.employee_number,u.first_name,u.last_name,u.email].join(" ").toLowerCase().includes(userSearch.toLowerCase())).map((user) => {
                 const draft = drafts[user.user_id] || {};
+                const draftRole = draft.role_code || user.role_code;
+                const count = selectedModules(catalog, draftRole, draft.allowed_modules ?? null).length;
+                const editingModules = expandedUserId === user.user_id;
+                const isSelf = currentUsername === user.username;
                 return (
-                  <tr key={user.user_id}>
+                  <Fragment key={user.user_id}>
+                  <tr>
                     <td><strong>{user.username}</strong><small>{[user.first_name, user.last_name].filter(Boolean).join(" ") || user.email || "—"}</small></td>
                     <td>{user.employee_number || "—"}</td>
-                    <td><select value={draft.role_code || user.role_code} onChange={(event) => changeDraft(user.user_id, "role_code", event.target.value)}>{ROLES.map(([code, label]) => <option key={code} value={code}>{label}</option>)}</select></td>
-                    <td><label className="admin-active"><input type="checkbox" checked={draft.is_active ?? user.is_active} onChange={(event) => changeDraft(user.user_id, "is_active", event.target.checked)} /> {draft.is_active ?? user.is_active ? "Actif" : "Inactif"}</label></td>
+                    <td><select value={draftRole} disabled={isSelf || busy || !catalog} onChange={(event) => changeDraft(user.user_id, "role_code", event.target.value)}>{ROLES.map(([code, label]) => <option key={code} value={code}>{label}</option>)}</select></td>
+                    <td><label className="admin-active"><input type="checkbox" disabled={busy || isSelf} checked={draft.is_active ?? user.is_active} onChange={(event) => changeDraft(user.user_id, "is_active", event.target.checked)} /> {draft.is_active ?? user.is_active ? "Actif" : "Inactif"}</label></td>
+                    <td><button type="button" className="admin-module-trigger" disabled={busy || !catalog}
+                      aria-expanded={editingModules} aria-label={`Configurer les modules de ${user.username}`}
+                      onClick={() => setExpandedUserId(editingModules ? null : user.user_id)}>
+                      {catalog ? `${count} module${count === 1 ? "" : "s"}` : "Chargement…"}
+                    </button><small>{draft.allowed_modules == null ? "Selon le rôle" : "Personnalisé"}</small></td>
                     <td><input aria-label={`Nouveau mot de passe pour ${user.username}`} type="password" minLength={12} autoComplete="new-password" placeholder="12 caractères min." value={draft.new_password || ""} onChange={(event) => changeDraft(user.user_id, "new_password", event.target.value)} /></td>
-                    <td><button type="button" disabled={busy} onClick={() => saveUser(user)}>Enregistrer</button></td>
+                    <td><button type="button" disabled={busy || !catalog} onClick={() => saveUser(user)}>Enregistrer</button></td>
                   </tr>
+                  {editingModules && <tr className="admin-module-row"><td colSpan={7}>
+                    <div className="admin-module-detail">
+                      <strong>Sidebar de {user.username}</strong>
+                      <ModuleSelection catalog={catalog} role={draftRole} value={draft.allowed_modules ?? null}
+                        disabled={busy} protectAdmin={isSelf}
+                        onChange={(value) => changeDraft(user.user_id, "allowed_modules", value)} />
+                      <div className="admin-module-actions">
+                        <button type="button" className="admin-module-trigger" disabled={busy}
+                          onClick={() => setExpandedUserId(null)}>Fermer</button>
+                        <button type="button" disabled={busy || !catalog} onClick={() => saveUser(user)}>Enregistrer le compte</button>
+                      </div>
+                    </div>
+                  </td></tr>}
+                  </Fragment>
                 );
               })}
-              {users.length === 0 && <tr><td colSpan="6">Aucun utilisateur trouvé.</td></tr>}
+              {users.length === 0 && <tr><td colSpan="7">Aucun utilisateur trouvé.</td></tr>}
             </tbody>
           </table>
         </div>
@@ -267,6 +316,50 @@ export default function AdminPage({ token, onLogout }) {
       </section>
       {selectedLog && <section className="admin-panel" aria-label="Détail de l’événement"><h2>Événement #{selectedLog.audit_id}</h2><p>{auditSummary(selectedLog)}</p><p>{formatDate(selectedLog.occurred_at)} · {selectedLog.actor_username || "Système"} · {auditModuleLabel(selectedLog.module)}</p>{selectedLog.appointment_matricule && <p><strong>Matricule :</strong> {selectedLog.appointment_matricule}<br/><strong>Date actuelle du rendez-vous :</strong> {formatDate(selectedLog.appointment_date)}</p>}<details><summary>Informations techniques</summary><p>Référence : {selectedLog.entity_id || "Non enregistrée"} · HTTP : {selectedLog.after_data?.http_status || "Non enregistré"}</p></details><button onClick={()=>setSelectedLog(null)}>Fermer</button></section>}
     </main>
+  );
+}
+
+function intersectModules(catalog, role, assignment) {
+  const allowed = catalog?.by_role?.[role] || [];
+  return allowed.filter((id) => Array.isArray(assignment) && assignment.includes(id));
+}
+
+function selectedModules(catalog, role, assignment) {
+  return assignment === null ? (catalog?.by_role?.[role] || []) : intersectModules(catalog, role, assignment);
+}
+
+function ModuleSelection({ catalog, role, value, onChange, disabled, protectAdmin = false }) {
+  if (!catalog) return <p className="admin-modules-loading">Chargement des modules attribuables…</p>;
+  const allowed = catalog.by_role[role] || [];
+  const selected = selectedModules(catalog, role, value);
+  const toggle = (id, checked) => {
+    const next = checked ? [...selected, id] : selected.filter((item) => item !== id);
+    onChange(intersectModules(catalog, role, next));
+  };
+
+  return (
+    <fieldset className="admin-modules-editor" disabled={disabled}>
+      <legend>Modules de la sidebar</legend>
+      <div className="admin-modules-top">
+        <span className="admin-module-count">{selected.length} / {allowed.length} autorisés · {value === null ? "Par défaut" : "Personnalisé"}</span>
+        <button type="button" className="admin-module-trigger" disabled={disabled || value === null}
+          onClick={() => onChange(null)}>Rétablir les accès du rôle</button>
+      </div>
+      <div className="admin-module-grid">
+        {catalog.modules.map((item) => {
+          const compatible = allowed.includes(item.id);
+          const checked = selected.includes(item.id);
+          const locked = protectAdmin && item.id === "administration";
+          return <label key={item.id} className={`admin-module-item${!compatible ? " unavailable" : ""}${checked ? " selected" : ""}`}>
+            <input type="checkbox" checked={checked} disabled={!compatible || locked}
+              onChange={(event) => toggle(item.id, event.target.checked)} />
+            <span>{item.label}{!compatible ? <small>Non autorisé par le rôle</small> : locked ? <small>Votre accès est protégé</small> : null}</span>
+          </label>;
+        })}
+      </div>
+      {selected.length === 0 && <p className="admin-module-warning">Aucun module sélectionné : l’utilisateur pourra se connecter mais n’aura accès à aucun module.</p>}
+      <p className="admin-module-hint">Les modules incompatibles sont désactivés. Le rôle conserve ses droits d’action.</p>
+    </fieldset>
   );
 }
 
@@ -375,6 +468,24 @@ const ADMIN_CSS = `
   .admin-filters label { min-width:170px }
   .admin-message { margin:10px 0;padding:10px 14px;border-radius:12px;font-weight:700 }
   .admin-message.is-error { background:#fff0ee;color:#a23a32 }.admin-message.is-success { background:#e9f5ef;color:#216847 }
+  .admin-modules-editor { grid-column:1/-1;min-width:0;margin:6px 0;padding:14px;border:1px solid #d1e5df;border-radius:16px;background:#f4faf7;box-shadow:inset 1px 1px 0 #fff }
+  .admin-modules-editor legend { padding:0 7px;font-size:14px;font-weight:700;color:#245354 }
+  .admin-modules-top { display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;margin-bottom:11px }
+  .admin-module-count { font-size:12px;font-weight:700;color:#0c7771 }
+  .admin-page .admin-module-trigger { background:#e0efeb;color:#205d5d;border:1px solid #c3ddd5;font-size:12px;min-height:32px;padding:6px 10px }
+  .admin-page .admin-module-trigger:hover:not(:disabled) { background:#cbe5dc }
+  .admin-module-grid { display:grid;grid-template-columns:repeat(auto-fit,minmax(165px,1fr));gap:8px }
+  .admin-page .admin-module-item { display:flex;align-items:flex-start;gap:8px;padding:10px;border-radius:10px;border:1px solid #dae6e2;background:white;cursor:pointer;min-height:40px;box-sizing:border-box }
+  .admin-module-item input { accent-color:#0e8077;width:16px;height:16px;flex:none;margin:0 }
+  .admin-module-item.selected { border-color:#80c2b1;background:#e5f4ed;color:#135b50 }
+  .admin-module-item.unavailable { opacity:.58;cursor:not-allowed;background:#edf1f0 }
+  .admin-module-item span { font-size:12px;line-height:1.4 }.admin-module-item small { display:block;font-weight:400;font-size:10px;color:#6b8086 }
+  .admin-module-hint,.admin-module-warning,.admin-modules-loading { margin:10px 0 0;color:#617873;font-size:12px }
+  .admin-module-warning { color:#9a5315 }
+  .admin-module-row td { background:#f0f7f4;padding:13px!important }
+  .admin-module-detail { max-width:100%;display:grid;gap:8px }
+  .admin-module-actions { display:flex;gap:8px;justify-content:flex-end;flex-wrap:wrap }
+  .admin-create-form>.admin-modules-loading { grid-column:1/-1 }
   @media(max-width:600px) { .admin-create-form { grid-template-columns:1fr 1fr }.admin-create-form button { grid-column:1/-1 }.admin-filters label { flex:1 1 130px } }
   @media(max-width:380px) { .admin-create-form { grid-template-columns:1fr } }
 `;

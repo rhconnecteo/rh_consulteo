@@ -22,13 +22,14 @@ const RhInformationSettings = lazy(() => import("../modules/information_rh/RhInf
 
 const SESSION_EXPIRED = "Votre session a expiré. Veuillez vous reconnecter.";
 const MODULES = [
-  { id: "sanction-rh", label: "Sanction RH", icon: "scale", roles: ["production","support","rh","hro_sanction"] },
+  { id: "sanction-rh", label: "Sanction RH", icon: "scale" },
   { id: "consultation", label: "Consultation", icon: "stethoscope" },
   { id: "cantine", label: "Cantine", icon: "cantine" },
   { id: "services-rh", label: "Services RH", icon: "documents" },
-  { id: "hospitalisation", label: "Hospitalisation", icon: "hospital", roles: ["rh"] },
-  { id: "arret-maladie", label: "Arrêt maladie", icon: "medical", roles: ["rh"] },
-  { id: "conge-maternite", label: "Congé de maternité", icon: "maternity", roles: ["rh"] },
+  { id: "hospitalisation", label: "Hospitalisation", icon: "hospital" },
+  { id: "arret-maladie", label: "Arrêt maladie", icon: "medical" },
+  { id: "conge-maternite", label: "Congé de maternité", icon: "maternity" },
+  { id: "administration", label: "Administration", icon: "management" },
 ];
 
 const APP_SHELL_CSS = `
@@ -119,13 +120,10 @@ export default function App() {
   const [role, setRole] = useState(() => sessionStorage.getItem("rdvRole") || "");
   const [username, setUsername] = useState(() => sessionStorage.getItem("rdvUsername") || "");
   const [error, setError] = useState("");
-  const [activeModule, setActiveModule] = useState(() => {
-    const savedModule = sessionStorage.getItem("rdvActiveModule");
-    const savedRole = sessionStorage.getItem("rdvRole") || "";
-    const isAvailable = getVisibleModules(savedRole).some((item) => item.id === savedModule);
-    const isAdministration = savedModule === "administration" && savedRole === "rh";
-    return isAvailable || isAdministration ? savedModule : defaultModule(savedRole);
-  });
+  // Always verify restored sessions with the server before showing business data.
+  const [allowedModules, setAllowedModules] = useState(null);
+  const [accessError, setAccessError] = useState("");
+  const [activeModule, setActiveModule] = useState(() => sessionStorage.getItem("rdvActiveModule") || "");
   const [rhInformationSettingsOpen, setRhInformationSettingsOpen] = useState(false);
 
   const login = async (credentials) => {
@@ -150,17 +148,20 @@ export default function App() {
 
       const data = await response.json().catch(() => ({}));
       if (!response.ok) throw new Error(data.detail || `La connexion a échoué (HTTP ${response.status}).`);
-      if (!data.access_token || !["production", "rh", "collaborateur", "support", "hro_sanction", "qvct", "hrbp"].includes(data.role)) {
+      if (!data.access_token || !Array.isArray(data.modules) || !["production", "rh", "collaborateur", "support", "hro_sanction", "qvct", "hrbp"].includes(data.role)) {
         throw new Error("Réponse de connexion invalide. Redémarrez le backend et réessayez.");
       }
       sessionStorage.setItem("rdvToken", data.access_token);
       sessionStorage.setItem("rdvRole", data.role);
-      sessionStorage.setItem("rdvUsername", credentials.username);
+      sessionStorage.setItem("rdvUsername", data.username || credentials.username);
       setToken(data.access_token);
       setRole(data.role);
-      setUsername(credentials.username);
-      setActiveModule(defaultModule(data.role));
-      sessionStorage.setItem("rdvActiveModule", defaultModule(data.role));
+      setUsername(data.username || credentials.username);
+      setAllowedModules(data.modules);
+      setAccessError("");
+      const initialModule = defaultModule(data.role, data.modules);
+      setActiveModule(initialModule);
+      sessionStorage.setItem("rdvActiveModule", initialModule);
     } finally {
       window.clearTimeout(timeout);
     }
@@ -175,8 +176,63 @@ export default function App() {
     setRole("");
     setUsername("");
     setError(message);
-    setActiveModule("consultation");
+    setActiveModule("");
+    setAllowedModules(null);
+    setAccessError("");
+    setRhInformationSettingsOpen(false);
   }, []);
+  const logoutExpired = useCallback(() => logout(SESSION_EXPIRED), [logout]);
+
+  useEffect(() => {
+    if (!token) return undefined;
+    let alive = true;
+    let inFlight = false;
+    let controller;
+    const refreshAccess = async () => {
+      if (!alive || inFlight || document.hidden) return;
+      inFlight = true;
+      controller = new AbortController();
+      const timeout = window.setTimeout(() => controller.abort(), 8000);
+      try {
+        const response = await fetch("/auth/me", {
+          headers: { Authorization: "Bearer " + token },
+          cache: "no-store",
+          signal: controller.signal,
+        });
+        if (!alive) return;
+        if (response.status === 401) { logoutExpired(); return; }
+        if (!response.ok) throw new Error("Impossible de vérifier les droits d’accès.");
+        const data = await response.json();
+        if (!alive) return;
+        if (!Array.isArray(data.modules) || typeof data.role !== "string") throw new Error("Droits d’accès invalides.");
+        setAllowedModules((previous) => previous && previous.length === data.modules.length && previous.every((m, i) => m === data.modules[i]) ? previous : data.modules);
+        setRole(data.role);
+        setUsername(data.username);
+        sessionStorage.setItem("rdvRole", data.role);
+        sessionStorage.setItem("rdvUsername", data.username);
+        setAccessError("");
+      } catch {
+        if (alive) {
+          // Fail closed while the server cannot confirm the current permissions.
+          setAllowedModules(null);
+          setAccessError("Impossible de vérifier vos accès. Nouvelle tentative automatique…");
+        }
+      } finally {
+        window.clearTimeout(timeout);
+        inFlight = false;
+      }
+    };
+    void refreshAccess();
+    const interval = window.setInterval(refreshAccess, 2000);
+    document.addEventListener("visibilitychange", refreshAccess);
+    return () => {
+      alive = false;
+      controller?.abort();
+      window.clearInterval(interval);
+      document.removeEventListener("visibilitychange", refreshAccess);
+    };
+  }, [token, logoutExpired]);
+
   const changeActiveModule = useCallback((module) => {
     sessionStorage.setItem("rdvActiveModule", module);
     setActiveModule(module);
@@ -186,38 +242,55 @@ export default function App() {
     [],
   );
   const warmCantineData = useCallback(() => {
-    if (!token || !["production", "support", "rh", "collaborateur"].includes(role)) return;
+    if (!token || !allowedModules?.includes("cantine")) return;
     void preloadCantineData(token, role)
       .catch((prefetchError) => console.error("Préchargement Cantine impossible :", prefetchError));
-  }, [role, token]);
+  }, [role, token, allowedModules]);
 
 
+
+  const visibleModules = getVisibleModules(allowedModules);
+  const canManage = visibleModules.some((item) => item.id === "administration");
+  const selectedModule = visibleModules.some((item) => item.id === activeModule)
+    ? activeModule : defaultModule(role, allowedModules);
+
+  useEffect(() => {
+    if (!token || allowedModules === null || selectedModule === activeModule) return;
+    setActiveModule(selectedModule);
+    sessionStorage.setItem("rdvActiveModule", selectedModule);
+  }, [token, allowedModules, activeModule, selectedModule]);
+
+  useEffect(() => {
+    if (!canManage) setRhInformationSettingsOpen(false);
+  }, [canManage]);
 
   if (!token) return <LoginPage onLogin={login} error={error} />;
 
-  const selectedModule = getVisibleModules(role).some((item) => item.id === activeModule) || (activeModule === "administration" && role === "rh")
-    ? activeModule : defaultModule(role);
-  const activeItem = getVisibleModules(role).find((item) => item.id === selectedModule);
-  const content = selectedModule === "services-rh"
+  const content = allowedModules === null
+    ? <ModulePlaceholder title={accessError || "Vérification de vos accès…"} detail={accessError ? "Les modules seront réaffichés dès la reconnexion au serveur." : "Chargement de votre espace personnalisé."} />
+    : !selectedModule
+    ? <ModulePlaceholder title="Aucun module attribué" detail="Votre compte est connecté. Contactez le RH pour obtenir un accès." />
+    : selectedModule === "services-rh"
     ? <ServicesRhPage token={token} role={role} onLogout={logout} />
-    : ["hospitalisation","arret-maladie","conge-maternite"].includes(selectedModule) && role === "rh"
+    : ["hospitalisation","arret-maladie","conge-maternite"].includes(selectedModule)
     ? <Hospitalisation key={selectedModule} category={selectedModule} token={token} onLogout={logout} />
-    : selectedModule === "sanction-rh" && activeItem
+    : selectedModule === "sanction-rh"
     ? <SanctionPage token={token} role={role} username={username} onLogout={logout} />
     : selectedModule === "cantine"
-    ? <CantinePage token={token} role={role} onLogout={() => logout(SESSION_EXPIRED)} />
+    ? <CantinePage token={token} role={role} onLogout={logoutExpired} />
     : selectedModule === "administration"
-      ? <AdminPage token={token} onLogout={() => logout(SESSION_EXPIRED)} />
-    : activeItem?.placeholder
-      ? <ModulePlaceholder title={activeItem.label} />
-      : <Consultation token={token} role={role} username={username} onLogout={logout} />;
+    ? <AdminPage token={token} currentUsername={username} onLogout={logoutExpired} />
+    : selectedModule === "consultation"
+    ? <Consultation token={token} role={role} username={username} onLogout={logout} />
+    : <ModulePlaceholder title="Ce module n’est pas disponible." />;
 
   return (
     <NotificationSoundProvider>
       <div className="app-shell">
         <style>{APP_SHELL_CSS}</style>
         <AppSidebar
-          role={role}
+          items={visibleModules}
+          canManage={canManage}
           activeModule={selectedModule}
           onChange={changeActiveModule}
           onWarmCantine={warmCantineData}
@@ -225,11 +298,11 @@ export default function App() {
           onOpenRhInformation={() => setRhInformationSettingsOpen(true)}
         />
         <div className="app-main">
-          <Suspense fallback={<main className="app-module-placeholder"><section className="app-module-placeholder-card"><h1>Chargement…</h1></section></main>}>
+          <Suspense key={role + ":" + selectedModule} fallback={<main className="app-module-placeholder"><section className="app-module-placeholder-card"><h1>Chargement…</h1></section></main>}>
             {content}
           </Suspense>
         </div>
-        {rhInformationSettingsOpen && (
+        {canManage && rhInformationSettingsOpen && (
           <Suspense fallback={null}>
             <RhInformationSettings
               token={token}
@@ -243,19 +316,18 @@ export default function App() {
   );
 }
 
-function defaultModule(role) {
-  if (role === "hro_sanction") return "sanction-rh";
-  if (["qvct", "hrbp"].includes(role)) return "services-rh";
-  return "consultation";
+function defaultModule(role, allowedModules) {
+  const preferred = role === "hro_sanction" ? "sanction-rh"
+    : ["qvct", "hrbp"].includes(role) ? "services-rh" : "consultation";
+  const visible = getVisibleModules(allowedModules);
+  return visible.some((item) => item.id === preferred) ? preferred : (visible[0]?.id || "");
 }
 
-function getVisibleModules(role) {
-  if (role === "hro_sanction") return MODULES.filter((item) => ["sanction-rh", "services-rh"].includes(item.id));
-  if (["qvct", "hrbp"].includes(role)) return MODULES.filter((item) => item.id === "services-rh");
-  return MODULES.filter((item) => !item.roles || item.roles.includes(role));
+function getVisibleModules(allowedModules) {
+  return Array.isArray(allowedModules) ? MODULES.filter((item) => allowedModules.includes(item.id)) : [];
 }
 
-function ModulePlaceholder({ title }) {
+function ModulePlaceholder({ title, detail }) {
   return (
     <main className="app-module-placeholder">
       <style>{`
@@ -267,21 +339,19 @@ function ModulePlaceholder({ title }) {
       `}</style>
       <section className="app-module-placeholder-card" aria-labelledby="app-module-placeholder-title">
         <h1 id="app-module-placeholder-title">{title}</h1>
-        <p>Bonjour.</p>
-        <p>Cette partie est en cours de préparation.</p>
+        {detail && <p>{detail}</p>}
       </section>
     </main>
   );
 }
 
-function AppSidebar({ role, activeModule, onChange, onWarmCantine, onLogout, onOpenRhInformation }) {
+function AppSidebar({ items, canManage, activeModule, onChange, onWarmCantine, onLogout, onOpenRhInformation }) {
   const { enabled: soundEnabled, error: soundError, toggle: toggleSound, sound, volume, chooseSound, changeVolume, preview } = useNotificationSoundControl();
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [collapsed, setCollapsed] = useState(
     () => localStorage.getItem("rdvSidebarCollapsed") === "true",
   );
   const settingsAreaRef = useRef(null);
-  const items = getVisibleModules(role);
   const toggleSidebar = () => {
     const nextCollapsed = !collapsed;
     setCollapsed(nextCollapsed);
@@ -353,7 +423,7 @@ function AppSidebar({ role, activeModule, onChange, onWarmCantine, onLogout, onO
         {settingsOpen && (
           <div className="app-sidebar-settings-menu" id="app-sidebar-settings-menu" role="group" aria-label="Paramètres de session">
             <strong className="settings-heading">Paramètres</strong>
-            {role === "rh" && (
+            {canManage && (
               <>
                 <button
                   className={`app-sidebar-sound${activeModule === "administration" ? " is-active" : ""}`}

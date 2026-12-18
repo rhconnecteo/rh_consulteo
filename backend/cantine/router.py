@@ -35,7 +35,7 @@ def get_choice_link(db: Session = Depends(get_db)):
 @router.put("/rh/lien-choix", response_model=CantineLinkOut)
 def update_choice_link(
     payload: CantineLinkUpdate,
-    _: dict = Depends(require_role("rh")),
+    _: dict = Depends(require_role("rh", module="cantine")),
     db: Session = Depends(get_db),
 ):
     link = str(payload.link) if payload.link else None
@@ -45,7 +45,7 @@ def update_choice_link(
 @router.get("", response_model=List[CantineOut])
 def list_cantine(
     week_start: date = Query(...),
-    user: dict = Depends(require_role("production", "rh", "collaborateur", "support")),
+    user: dict = Depends(require_role("production", "rh", "collaborateur", "support", module="cantine")),
     db: Session = Depends(get_db),
 ):
     monday = week_start - timedelta(days=week_start.weekday())
@@ -88,7 +88,7 @@ def list_cantine(
 @router.get("/disponibles")
 def list_available_meals(
     week_start: date = Query(...),
-    _: dict = Depends(require_role("production", "rh", "collaborateur", "support")),
+    _: dict = Depends(require_role("production", "rh", "collaborateur", "support", module="cantine")),
     db: Session = Depends(get_db),
 ):
     monday = week_start - timedelta(days=week_start.weekday())
@@ -97,7 +97,7 @@ def list_available_meals(
 
 @router.get("/collaborateurs", response_model=List[CantineCollaboratorOut])
 def list_collaborators(
-    _: dict = Depends(require_role("production", "rh", "support")),
+    _: dict = Depends(require_role("production", "rh", "support", module="cantine")),
     db: Session = Depends(get_db),
 ):
     return [
@@ -109,7 +109,7 @@ def list_collaborators(
 @router.get("/rh/actions-mail", response_model=List[CantineMailActionOut])
 def list_pending_mail_actions(
     week_start: date = Query(...),
-    _: dict = Depends(require_role("rh")),
+    _: dict = Depends(require_role("rh", module="cantine")),
     db: Session = Depends(get_db),
 ):
     monday = week_start - timedelta(days=week_start.weekday())
@@ -119,7 +119,7 @@ def list_pending_mail_actions(
 @router.put("/rh/actions-mail/terminer")
 def complete_mail_actions(
     payload: CantineMailActionBatch,
-    _: dict = Depends(require_role("rh")),
+    _: dict = Depends(require_role("rh", module="cantine")),
     db: Session = Depends(get_db),
 ):
     try:
@@ -133,7 +133,7 @@ def complete_mail_actions(
 @router.put("/rh/actions-mail/copier")
 def copy_mail_actions(
     payload: CantineMailActionBatch,
-    _: dict = Depends(require_role("rh")),
+    _: dict = Depends(require_role("rh", module="cantine")),
     db: Session = Depends(get_db),
 ):
     try:
@@ -147,7 +147,7 @@ def copy_mail_actions(
 @router.post("/collaborateurs", response_model=List[CantineOut], status_code=201)
 def create_collaborator(
     payload: CantineCollaboratorCreate,
-    user: dict = Depends(require_role("production", "rh", "support")),
+    user: dict = Depends(require_role("production", "rh", "support", module="cantine")),
     db: Session = Depends(get_db),
 ):
     try:
@@ -162,7 +162,7 @@ def create_collaborator(
 @router.post("", response_model=CantineOut, status_code=201)
 def request_addition(
     payload: CantineAddition,
-    user: dict = Depends(require_role("production", "rh", "support")),
+    user: dict = Depends(require_role("production", "rh", "support", module="cantine")),
     db: Session = Depends(get_db),
 ):
     try:
@@ -185,7 +185,7 @@ def request_addition(
 @router.post("/rajouts", response_model=List[CantineOut], status_code=201)
 def request_additions(
     payload: CantineBatchAddition,
-    user: dict = Depends(require_role("production", "rh", "support")),
+    user: dict = Depends(require_role("production", "rh", "support", module="cantine")),
     db: Session = Depends(get_db),
 ):
     try:
@@ -202,7 +202,7 @@ def validate_addition(
     meal_date: date,
     matricule: str,
     payload: CantineDecision,
-    _: dict = Depends(require_role("rh")),
+    _: dict = Depends(require_role("rh", module="cantine")),
     db: Session = Depends(get_db),
 ):
     entry = crud.get_entry(db, matricule, meal_date)
@@ -220,7 +220,7 @@ def validate_addition(
 def validate_additions(
     matricule: str,
     payload: CantineBatchDecision,
-    _: dict = Depends(require_role("rh")),
+    _: dict = Depends(require_role("rh", module="cantine")),
     db: Session = Depends(get_db),
 ):
     if len(set(payload.dates)) != len(payload.dates):
@@ -240,7 +240,7 @@ def validate_additions(
 def copy_and_validate_additions(
     matricule: str,
     payload: CantineCopyBatch,
-    _: dict = Depends(require_role("rh")),
+    _: dict = Depends(require_role("rh", module="cantine")),
     db: Session = Depends(get_db),
 ):
     entries = crud.get_pending_additions(db, matricule, payload.dates)
@@ -258,7 +258,7 @@ def copy_and_validate_additions(
 def cancel_meal(
     meal_date: date,
     matricule: str,
-    _: dict = Depends(require_role("production", "rh", "support")),
+    _: dict = Depends(require_role("production", "rh", "support", module="cantine")),
     db: Session = Depends(get_db),
 ):
     entry = crud.get_entry(db, matricule, meal_date)
@@ -275,7 +275,7 @@ def cancel_meal(
 def assign_meal(
     pool_id: int,
     payload: CantineAssignment,
-    user: dict = Depends(require_role("production", "rh", "support")),
+    user: dict = Depends(require_role("production", "rh", "support", module="cantine")),
     db: Session = Depends(get_db),
 ):
     available_meal = crud.get_meal_pool_entry(db, pool_id)
@@ -289,7 +289,7 @@ def assign_meal(
 
 
 @router.post("/{meal_date}/{matricule}/attribuer", response_model=CantineOut)
-def direct_assign_meal(meal_date: date, matricule: str, payload: CantineAssignment, user: dict = Depends(require_role("production", "rh", "support")), db: Session = Depends(get_db)):
+def direct_assign_meal(meal_date: date, matricule: str, payload: CantineAssignment, user: dict = Depends(require_role("production", "rh", "support", module="cantine")), db: Session = Depends(get_db)):
     if not payload.commentaire or not payload.commentaire.strip():
         raise HTTPException(422, "Le commentaire est obligatoire.")
     entry = crud.get_entry(db, matricule, meal_date)

@@ -2,6 +2,7 @@ from datetime import datetime, time
 from typing import Literal, Optional
 from pydantic import AnyHttpUrl, BaseModel, Field, field_validator, model_validator
 from time_utils import LOCAL_TIMEZONE
+from system.module_access import ModuleId
 
 
 class LoginRequest(BaseModel):
@@ -15,6 +16,14 @@ class LoginResponse(BaseModel):
     role: str
     username: str
     user_id: str
+    modules: list[ModuleId]
+
+
+class SessionOut(BaseModel):
+    user_id: str
+    username: str
+    role: str
+    modules: list[ModuleId]
 
 
 class UserCreate(BaseModel):
@@ -25,6 +34,7 @@ class UserCreate(BaseModel):
     last_name: Optional[str] = Field(default=None, max_length=100)
     email: Optional[str] = Field(default=None, max_length=255)
     role_code: Literal["rh", "production", "support", "collaborateur", "hro_sanction", "qvct", "hrbp"]
+    allowed_modules: Optional[list[ModuleId]] = Field(default=None, max_length=8)
 
     @field_validator("username")
     @classmethod
@@ -60,6 +70,7 @@ class UserUpdate(BaseModel):
     email: Optional[str] = Field(default=None, max_length=255)
     role_code: Optional[Literal["rh", "production", "support", "collaborateur", "hro_sanction", "qvct", "hrbp"]] = None
     is_active: Optional[bool] = None
+    allowed_modules: Optional[list[ModuleId]] = Field(default=None, max_length=8)
 
     @field_validator("username")
     @classmethod
@@ -80,6 +91,8 @@ class UserOut(BaseModel):
     last_name: Optional[str]
     email: Optional[str]
     role_code: str
+    allowed_modules: Optional[list[ModuleId]]
+    effective_modules: list[ModuleId]
     is_active: bool
     last_login_at: Optional[datetime]
     created_at: datetime

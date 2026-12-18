@@ -2,15 +2,19 @@ from datetime import datetime, timezone
 from ipaddress import ip_address
 from typing import Optional
 
-from fastapi import APIRouter, Depends, HTTPException, Query, Request
+from fastapi import APIRouter, Depends, HTTPException, Query, Request, Response
 from fastapi.openapi.docs import get_swagger_ui_html
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from system import schemas
-from auth import authenticate, docs_user, hash_password, require_role
+from auth import authenticate, current_user, docs_user, hash_password, require_role
 from database import get_db
 from system.models import AppRole, AppUser, AuditLog, RhInformation
+from system.module_access import (
+    MODULE_CATALOG, ROLE_MODULES, assignment_after_update, effective_modules,
+    ensure_admin_keeps_access, validate_assignment,
+)
 from consultation.models import RdvOstie
 
 router = APIRouter(tags=["Système"])
@@ -81,6 +85,8 @@ def _user_out(user: AppUser, role: AppRole) -> dict:
         "last_name": user.last_name,
         "email": user.email,
         "role_code": role.code,
+        "allowed_modules": user.allowed_modules,
+        "effective_modules": effective_modules(role.code, user.allowed_modules),
         "is_active": user.is_active,
         "last_login_at": user.last_login_at,
         "created_at": user.created_at,
@@ -96,6 +102,8 @@ def _user_audit_data(user: AppUser, role_code: str) -> dict:
         "last_name": user.last_name,
         "email": user.email,
         "role_code": role_code,
+        "allowed_modules": user.allowed_modules,
+        "effective_modules": effective_modules(role_code, user.allowed_modules),
         "is_active": user.is_active,
     }
 
@@ -122,9 +130,20 @@ def register(payload: schemas.RegistrationRequest, request: Request, db: Session
     return {"message": "Demande enregistrée. Votre compte doit être activé par le RH."}
 
 
+@router.get("/auth/me", response_model=schemas.SessionOut)
+def session_info(response: Response, user: dict = Depends(current_user)):
+    response.headers["Cache-Control"] = "no-store"
+    return user
+
+
+@router.get("/admin/modules")
+def module_catalog(_: dict = Depends(require_role("rh", module="administration"))):
+    return {"modules": MODULE_CATALOG, "by_role": ROLE_MODULES}
+
+
 @router.get("/admin/users", response_model=list[schemas.UserOut])
 def list_users(
-    _: dict = Depends(require_role("rh")),
+    _: dict = Depends(require_role("rh", module="administration")),
     db: Session = Depends(get_db),
 ):
     rows = (
@@ -140,7 +159,7 @@ def list_users(
 def create_user(
     payload: schemas.UserCreate,
     request: Request,
-    actor: dict = Depends(require_role("rh")),
+    actor: dict = Depends(require_role("rh", module="administration")),
     db: Session = Depends(get_db),
 ):
     role = db.query(AppRole).filter(AppRole.code == payload.role_code).first()
@@ -154,6 +173,7 @@ def create_user(
         last_name=payload.last_name.strip() if payload.last_name else None,
         email=payload.email.strip() if payload.email else None,
         role_id=role.role_id,
+        allowed_modules=validate_assignment(role.code, payload.allowed_modules),
         is_active=True,
     )
     db.add(user)
@@ -184,10 +204,10 @@ def update_user(
     user_id: int,
     payload: schemas.UserUpdate,
     request: Request,
-    actor: dict = Depends(require_role("rh")),
+    actor: dict = Depends(require_role("rh", module="administration")),
     db: Session = Depends(get_db),
 ):
-    user = db.query(AppUser).filter(AppUser.user_id == user_id).first()
+    user = db.query(AppUser).filter(AppUser.user_id == user_id).with_for_update().first()
     if user is None:
         raise HTTPException(404, "Utilisateur introuvable.")
 
@@ -213,6 +233,9 @@ def update_user(
             raise HTTPException(422, "Le rôle demandé n'existe pas dans app_roles.")
         user.role_id = new_role.role_id
         role = new_role
+    assignment = assignment_after_update(role.code, user.allowed_modules, updates)
+    ensure_admin_keeps_access(int(actor["user_id"]), user_id, role.code, assignment)
+    user.allowed_modules = assignment
     for field in ("username", "employee_number", "first_name", "last_name", "email", "is_active"):
         if field in updates:
             value = updates[field]
@@ -259,7 +282,7 @@ def list_audit_logs(
     end: Optional[datetime] = None,
     limit: int = Query(default=100, ge=1, le=200),
     offset: int = Query(default=0, ge=0),
-    _: dict = Depends(require_role("rh")),
+    _: dict = Depends(require_role("rh", module="administration")),
     db: Session = Depends(get_db),
 ):
     query = db.query(AuditLog)
@@ -313,7 +336,7 @@ def get_rh_information(db: Session = Depends(get_db)):
 @router.put("/rh/information", response_model=schemas.RhInformationOut)
 def update_rh_information(
     payload: schemas.RhInformationUpdate,
-    _: dict = Depends(require_role("rh")),
+    _: dict = Depends(require_role("rh", module="administration")),
     db: Session = Depends(get_db),
 ):
     information = db.query(RhInformation).filter(RhInformation.id == 1).first()

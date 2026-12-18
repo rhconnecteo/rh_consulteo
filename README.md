@@ -70,3 +70,22 @@ Au démarrage du backend, la table `public.rh_service_requests`, ses index et le
 rôles QVCT/HRBP sont créés si nécessaire. Les PDF sont stockés dans cette table,
 donc inclus dans les sauvegardes PostgreSQL ; appliquer les règles internes de
 confidentialité, de rétention et de sauvegarde de l'entreprise.
+
+## Modules attribués par utilisateur
+
+Dans **Administration → Utilisateurs**, sélectionner les modules lors de la
+création d'un compte ou ouvrir le bouton « Modules » de la ligne d'un compte
+existant, puis enregistrer. Les cases sont limitées aux capacités du rôle ;
+les droits d’action des rôles ne sont pas modifiés.
+
+`app_users.allowed_modules` est ajouté automatiquement au démarrage du backend.
+La valeur SQL NULL conserve les accès habituels du rôle, tandis qu'un tableau
+JSON (y compris un tableau vide) représente une personnalisation. Le bouton
+« Rétablir les accès du rôle » revient à NULL. Le système empêche un
+administrateur de retirer son propre accès à l'Administration.
+
+Les API métier vérifient l'attribution en plus des droits du rôle. Les sessions
+ouvertes reconsultent `/auth/me` toutes les deux secondes : un module désattribué
+disparaît et, s'il était affiché, l'application revient à un module autorisé
+ou à un écran sans module. Les informations publiques de la page de connexion
+restent accessibles.
