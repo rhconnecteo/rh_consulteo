@@ -11,6 +11,7 @@ import {
 } from "../shared/useNotificationSound.jsx";
 
 const Hospitalisation = lazy(() => import('../modules/absences/Hospitalisation.jsx'));
+const ServicesRhPage = lazy(() => import("../modules/services_rh/ServicesRhPage.jsx"));
 const SanctionPage = lazy(() => import("../modules/sanction_rh/SanctionPage.jsx"));
 const CantinePage = lazy(() => import("../modules/cantine/CantinePage.jsx"));
 const AdminPage = lazy(() => import("../modules/administration/AdminPage.jsx"));
@@ -24,6 +25,7 @@ const MODULES = [
   { id: "sanction-rh", label: "Sanction RH", icon: "scale", roles: ["production","support","rh","hro_sanction"] },
   { id: "consultation", label: "Consultation", icon: "stethoscope" },
   { id: "cantine", label: "Cantine", icon: "cantine" },
+  { id: "services-rh", label: "Services RH", icon: "documents" },
   { id: "hospitalisation", label: "Hospitalisation", icon: "hospital", roles: ["rh"] },
   { id: "arret-maladie", label: "Arrêt maladie", icon: "medical", roles: ["rh"] },
   { id: "conge-maternite", label: "Congé de maternité", icon: "maternity", roles: ["rh"] },
@@ -122,7 +124,7 @@ export default function App() {
     const savedRole = sessionStorage.getItem("rdvRole") || "";
     const isAvailable = getVisibleModules(savedRole).some((item) => item.id === savedModule);
     const isAdministration = savedModule === "administration" && savedRole === "rh";
-    return isAvailable || isAdministration ? savedModule : "consultation";
+    return isAvailable || isAdministration ? savedModule : defaultModule(savedRole);
   });
   const [rhInformationSettingsOpen, setRhInformationSettingsOpen] = useState(false);
 
@@ -148,7 +150,7 @@ export default function App() {
 
       const data = await response.json().catch(() => ({}));
       if (!response.ok) throw new Error(data.detail || `La connexion a échoué (HTTP ${response.status}).`);
-      if (!data.access_token || !["production", "rh", "collaborateur", "support", "hro_sanction"].includes(data.role)) {
+      if (!data.access_token || !["production", "rh", "collaborateur", "support", "hro_sanction", "qvct", "hrbp"].includes(data.role)) {
         throw new Error("Réponse de connexion invalide. Redémarrez le backend et réessayez.");
       }
       sessionStorage.setItem("rdvToken", data.access_token);
@@ -157,6 +159,8 @@ export default function App() {
       setToken(data.access_token);
       setRole(data.role);
       setUsername(credentials.username);
+      setActiveModule(defaultModule(data.role));
+      sessionStorage.setItem("rdvActiveModule", defaultModule(data.role));
     } finally {
       window.clearTimeout(timeout);
     }
@@ -182,7 +186,7 @@ export default function App() {
     [],
   );
   const warmCantineData = useCallback(() => {
-    if (!token || !role || role === "hro_sanction") return;
+    if (!token || !["production", "support", "rh", "collaborateur"].includes(role)) return;
     void preloadCantineData(token, role)
       .catch((prefetchError) => console.error("Préchargement Cantine impossible :", prefetchError));
   }, [role, token]);
@@ -191,14 +195,18 @@ export default function App() {
 
   if (!token) return <LoginPage onLogin={login} error={error} />;
 
-  const activeItem = getVisibleModules(role).find((item) => item.id === activeModule);
-  const content = role === "hro_sanction" ? <SanctionPage token={token} role={role} username={username} onLogout={logout} /> : ["hospitalisation","arret-maladie","conge-maternite"].includes(activeModule) && role === "rh"
-    ? <Hospitalisation key={activeModule} category={activeModule} token={token} onLogout={logout} />
-    : activeModule === "sanction-rh" && activeItem
+  const selectedModule = getVisibleModules(role).some((item) => item.id === activeModule) || (activeModule === "administration" && role === "rh")
+    ? activeModule : defaultModule(role);
+  const activeItem = getVisibleModules(role).find((item) => item.id === selectedModule);
+  const content = selectedModule === "services-rh"
+    ? <ServicesRhPage token={token} role={role} onLogout={logout} />
+    : ["hospitalisation","arret-maladie","conge-maternite"].includes(selectedModule) && role === "rh"
+    ? <Hospitalisation key={selectedModule} category={selectedModule} token={token} onLogout={logout} />
+    : selectedModule === "sanction-rh" && activeItem
     ? <SanctionPage token={token} role={role} username={username} onLogout={logout} />
-    : activeModule === "cantine"
+    : selectedModule === "cantine"
     ? <CantinePage token={token} role={role} onLogout={() => logout(SESSION_EXPIRED)} />
-    : activeModule === "administration"
+    : selectedModule === "administration"
       ? <AdminPage token={token} onLogout={() => logout(SESSION_EXPIRED)} />
     : activeItem?.placeholder
       ? <ModulePlaceholder title={activeItem.label} />
@@ -210,7 +218,7 @@ export default function App() {
         <style>{APP_SHELL_CSS}</style>
         <AppSidebar
           role={role}
-          activeModule={role === "hro_sanction" ? "sanction-rh" : activeModule}
+          activeModule={selectedModule}
           onChange={changeActiveModule}
           onWarmCantine={warmCantineData}
           onLogout={() => logout()}
@@ -235,8 +243,16 @@ export default function App() {
   );
 }
 
+function defaultModule(role) {
+  if (role === "hro_sanction") return "sanction-rh";
+  if (["qvct", "hrbp"].includes(role)) return "services-rh";
+  return "consultation";
+}
+
 function getVisibleModules(role) {
-  return MODULES.filter((item) => role === "hro_sanction" ? item.id === "sanction-rh" : !item.roles || item.roles.includes(role));
+  if (role === "hro_sanction") return MODULES.filter((item) => ["sanction-rh", "services-rh"].includes(item.id));
+  if (["qvct", "hrbp"].includes(role)) return MODULES.filter((item) => item.id === "services-rh");
+  return MODULES.filter((item) => !item.roles || item.roles.includes(role));
 }
 
 function ModulePlaceholder({ title }) {
@@ -295,7 +311,7 @@ function AppSidebar({ role, activeModule, onChange, onWarmCantine, onLogout, onO
         <img src={CONSULTEO_LOGO_BASE64} alt="Consulteo" title="Consulteo" />
       </div>
       <nav className="app-sidebar-nav" aria-label="Modules">
-        {[["Santé & bien-être",items.filter(i=>["consultation","hospitalisation","arret-maladie","conge-maternite"].includes(i.id))],["Services collaborateurs",items.filter(i=>i.id==="cantine")],["Espace manager",items.filter(i=>i.id==="sanction-rh")],["Administration",items.filter(i=>!["consultation","hospitalisation","arret-maladie","conge-maternite","cantine","sanction-rh"].includes(i.id))]].filter(([,group])=>group.length).map(([label,group])=>(
+        {[["Santé & bien-être",items.filter(i=>["consultation","hospitalisation","arret-maladie","conge-maternite"].includes(i.id))],["Services collaborateurs",items.filter(i=>["cantine","services-rh"].includes(i.id))],["Espace manager",items.filter(i=>i.id==="sanction-rh")],["Administration",items.filter(i=>!["consultation","hospitalisation","arret-maladie","conge-maternite","cantine","sanction-rh","services-rh"].includes(i.id))]].filter(([,group])=>group.length).map(([label,group])=>(
           <div className="app-sidebar-group" key={label}><div className="app-sidebar-group-title">{label}</div>{group.map((item) => (
           <button
             key={item.id}
@@ -398,3 +414,4 @@ function AppSidebar({ role, activeModule, onChange, onWarmCantine, onLogout, onO
     </aside>
   );
 }
+

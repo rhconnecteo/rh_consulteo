@@ -36,3 +36,32 @@ npm run build
 ```
 
 Ne jamais versionner les secrets, les exports RH ni les journaux contenant des données personnelles.
+
+
+## Services RH
+
+Le module est accessible à tous les comptes actifs. Le matricule CN du compte
+est vérifié dans `public.base` (même référentiel que Sanction RH). Le nom et les
+prénoms ainsi que la fonction sont récupérés automatiquement. Le RH doit
+vérifier le matricule lors de l'activation d'un compte collaborateur.
+
+- HRO (`hro_sanction`) : attestations et module Sanction RH.
+- QVCT (`qvct`) : demandes de fiches de paie.
+- HRBP (`hrbp`) : demandes de fiches de modification du montant salaire MVola.
+
+Créer ou affecter les comptes QVCT et HRBP dans Paramètres → Administration.
+Aucun compte n'est créé avec un mot de passe prédéfini. Les collaborateurs
+peuvent sélectionner plusieurs types ; chaque service reçoit un dossier distinct,
+avec les précisions propres à ce type. La liste se met à jour automatiquement
+toutes les cinq secondes lorsque la page est visible.
+
+Le service peut marquer un dossier en cours, prêt à récupérer sur place,
+ou publier un PDF (5 Mio maximum) pour le rendre téléchargeable. Le collaborateur
+confirme la récupération. Le téléchargement est authentifié et limité au
+propriétaire de la demande ou à l'équipe assignée ; le document n'est jamais
+exposé comme un fichier public.
+
+Au démarrage du backend, la table `public.rh_service_requests`, ses index et les
+rôles QVCT/HRBP sont créés si nécessaire. Les PDF sont stockés dans cette table,
+donc inclus dans les sauvegardes PostgreSQL ; appliquer les règles internes de
+confidentialité, de rétention et de sauvegarde de l'entreprise.

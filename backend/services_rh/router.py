@@ -1,0 +1,282 @@
+"""Self-service HR requests. Identity and assignment are enforced server-side."""
+import base64
+import binascii
+import json
+import re
+from typing import Literal
+
+from fastapi import APIRouter, Depends, HTTPException, Request, Response
+from pydantic import BaseModel, Field, field_validator
+from sqlalchemy import text
+from sqlalchemy.orm import Session
+
+from auth import current_user
+from database import engine, get_db
+from models import AppUser
+from sanction_rh.router import lookup as lookup_employee
+
+router = APIRouter(prefix="/services-rh", tags=["Services RH"])
+DocumentType = Literal["attestation", "fiche_paie", "mvola"]
+ROLE_TYPE = {"hro_sanction": "attestation", "qvct": "fiche_paie", "hrbp": "mvola"}
+MAX_PDF_BYTES = 5 * 1024 * 1024
+MAX_UPLOAD_BODY = 4 * ((MAX_PDF_BYTES + 2) // 3) + 24 * 1024
+
+# Never select the PDF bytes in a list or return them as JSON.
+COLS = """id, demandeur_id, matricule, nom_prenoms, fonction, type_dossier,
+    precisions, statut, commentaire, created_at, updated_at, ready_at, collected_at,
+    (document_pdf IS NOT NULL) AS document_disponible"""
+
+
+def init_services_rh():
+    with engine.begin() as db:
+        db.execute(text("""
+            INSERT INTO app_roles(code,label) VALUES
+                ('qvct','QVCT – Fiches de paie'),
+                ('hrbp','HRBP – MVola')
+            ON CONFLICT (code) DO NOTHING
+        """))
+        db.execute(text("""
+            CREATE TABLE IF NOT EXISTS public.rh_service_requests (
+                id BIGSERIAL PRIMARY KEY,
+                demandeur_id BIGINT NOT NULL REFERENCES app_users(user_id),
+                matricule VARCHAR(50) NOT NULL,
+                nom_prenoms TEXT NOT NULL,
+                fonction TEXT NOT NULL DEFAULT '',
+                type_dossier TEXT NOT NULL CHECK (type_dossier IN ('attestation','fiche_paie','mvola')),
+                precisions TEXT NOT NULL DEFAULT '',
+                statut TEXT NOT NULL DEFAULT 'en_attente'
+                    CHECK (statut IN ('en_attente','en_cours','pret','recupere','refuse')),
+                commentaire TEXT NOT NULL DEFAULT '',
+                document_pdf BYTEA,
+                treated_by BIGINT REFERENCES app_users(user_id),
+                created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+                updated_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+                ready_at TIMESTAMPTZ,
+                collected_at TIMESTAMPTZ
+            )
+        """))
+        db.execute(text("""
+            CREATE INDEX IF NOT EXISTS ix_rh_service_requests_owner
+            ON public.rh_service_requests (demandeur_id, matricule, id DESC)
+        """))
+        db.execute(text("""
+            CREATE INDEX IF NOT EXISTS ix_rh_service_requests_type
+            ON public.rh_service_requests (type_dossier, id DESC)
+        """))
+
+
+def normalized_matricule(value):
+    return (value or "").strip().upper()
+
+
+def account_matricule(db, user):
+    value = db.query(AppUser.employee_number).filter(
+        AppUser.user_id == int(user["user_id"])
+    ).scalar()
+    return normalized_matricule(value)
+
+
+def employee_profile(db, user):
+    matricule = account_matricule(db, user)
+    if not re.fullmatch(r"CN[A-Z0-9]+", matricule):
+        raise HTTPException(409, "Votre compte doit être associé à votre matricule CN. Contactez le RH.")
+    employee = lookup_employee(db, matricule)
+    return {
+        "matricule": matricule,
+        "nom_prenoms": employee["nom_prenoms"],
+        "fonction": employee["fonction"],
+    }
+
+
+def owner_filter(db, user):
+    return {"uid": int(user["user_id"]), "matricule": account_matricule(db, user)}
+
+
+def assigned_type(user):
+    kind = ROLE_TYPE.get(user["role"])
+    if not kind:
+        raise HTTPException(403, "Vous n'avez pas accès au traitement de ces dossiers.")
+    return kind
+
+
+def own_request(db, user, request_id, lock=False):
+    row = db.execute(text(
+        "SELECT " + COLS + " FROM public.rh_service_requests WHERE id=:id "
+        "AND demandeur_id=:uid AND matricule=:matricule" + (" FOR UPDATE" if lock else "")
+    ), {"id": request_id, **owner_filter(db, user)}).mappings().first()
+    if row is None:
+        raise HTTPException(404, "Demande introuvable.")
+    return row
+
+
+def staff_request(db, user, request_id, lock=False):
+    row = db.execute(text(
+        "SELECT " + COLS + " FROM public.rh_service_requests WHERE id=:id "
+        "AND type_dossier=:kind" + (" FOR UPDATE" if lock else "")
+    ), {"id": request_id, "kind": assigned_type(user)}).mappings().first()
+    if row is None:
+        raise HTTPException(404, "Demande introuvable.")
+    return row
+
+
+class Creation(BaseModel):
+    matricule: str = Field(min_length=3, max_length=50)
+    types: list[DocumentType] = Field(min_length=1, max_length=3)
+    precisions: dict[DocumentType, str] = Field(default_factory=dict)
+
+    @field_validator("precisions")
+    @classmethod
+    def limit_notes(cls, value):
+        if any(len(note) > 2000 for note in value.values()):
+            raise ValueError("Les précisions ne doivent pas dépasser 2000 caractères par type.")
+        return value
+
+
+class Treatment(BaseModel):
+    statut: Literal["en_cours", "pret", "refuse"]
+    commentaire: str = Field(default="", max_length=2000)
+
+
+@router.get("/profil")
+def profile(response: Response, user=Depends(current_user), db: Session = Depends(get_db)):
+    response.headers["Cache-Control"] = "no-store"
+    return employee_profile(db, user)
+
+
+@router.post("/demandes", status_code=201)
+def create(payload: Creation, request: Request, user=Depends(current_user), db: Session = Depends(get_db)):
+    employee = employee_profile(db, user)
+    if normalized_matricule(payload.matricule) != employee["matricule"]:
+        raise HTTPException(403, "Utilisez le matricule associé à votre propre compte.")
+    ids = []
+    for kind in dict.fromkeys(payload.types):
+        ids.append(db.execute(text("""
+            INSERT INTO public.rh_service_requests
+                (demandeur_id, matricule, nom_prenoms, fonction, type_dossier, precisions)
+            VALUES (:uid,:matricule,:nom_prenoms,:fonction,:kind,:precisions)
+            RETURNING id
+        """), {**employee, "uid": int(user["user_id"]), "kind": kind,
+               "precisions": payload.precisions.get(kind, "").strip()}).scalar_one())
+    db.commit()
+    request.state.audit_summary = "Demandes de documents RH créées"
+    return {"ids": ids}
+
+
+@router.get("/mes-demandes")
+def my_requests(response: Response, user=Depends(current_user), db: Session = Depends(get_db)):
+    response.headers["Cache-Control"] = "no-store"
+    rows = db.execute(text(
+        "SELECT " + COLS + " FROM public.rh_service_requests "
+        "WHERE demandeur_id=:uid AND matricule=:matricule ORDER BY id DESC"
+    ), owner_filter(db, user)).mappings()
+    return [dict(row) for row in rows]
+
+
+@router.get("/traitement")
+def queue(response: Response, user=Depends(current_user), db: Session = Depends(get_db)):
+    response.headers["Cache-Control"] = "no-store"
+    rows = db.execute(text(
+        "SELECT " + COLS + " FROM public.rh_service_requests WHERE type_dossier=:kind ORDER BY id DESC"
+    ), {"kind": assigned_type(user)}).mappings()
+    return [dict(row) for row in rows]
+
+
+def check_treatment(row):
+    if row["statut"] not in ("en_attente", "en_cours"):
+        raise HTTPException(409, "Cette demande est déjà traitée.")
+
+
+@router.patch("/demandes/{request_id}/traitement")
+def treat(request_id: int, payload: Treatment, request: Request,
+          user=Depends(current_user), db: Session = Depends(get_db)):
+    row = staff_request(db, user, request_id, lock=True)
+    check_treatment(row)
+    if payload.statut == "refuse" and not payload.commentaire.strip():
+        raise HTTPException(422, "Indiquez le motif du refus.")
+    db.execute(text("""
+        UPDATE public.rh_service_requests SET statut=:status, commentaire=:comment,
+            treated_by=:uid, updated_at=now(),
+            ready_at=CASE WHEN :status='pret' THEN now() ELSE ready_at END
+        WHERE id=:id
+    """), {"status": payload.statut, "comment": payload.commentaire.strip(),
+           "uid": int(user["user_id"]), "id": request_id})
+    db.commit()
+    request.state.audit_summary = "Statut de la demande RH mis à jour"
+    return {"ok": True}
+
+
+@router.put("/demandes/{request_id}/document")
+async def publish_pdf(request_id: int, request: Request, user=Depends(current_user),
+                      db: Session = Depends(get_db)):
+    # Verify the role and the assignment before accepting document bytes.
+    row = staff_request(db, user, request_id)
+    check_treatment(row)
+    db.rollback()  # do not keep a DB transaction open while receiving the upload
+    if request.headers.get("content-type", "").split(";")[0].strip().lower() != "application/json":
+        raise HTTPException(415, "Format de publication invalide.")
+    buffer = bytearray()
+    async for chunk in request.stream():
+        if len(buffer) + len(chunk) > MAX_UPLOAD_BODY:
+            raise HTTPException(413, "Le PDF ne doit pas dépasser 5 Mo.")
+        buffer.extend(chunk)
+    try:
+        payload = json.loads(buffer)
+        content = base64.b64decode(payload["pdf"], validate=True)
+        comment = payload.get("commentaire", "")
+        if not isinstance(comment, str) or len(comment) > 2000:
+            raise ValueError("Commentaire invalide")
+    except (ValueError, KeyError, TypeError, AttributeError, binascii.Error):
+        raise HTTPException(422, "Le fichier ou le commentaire est invalide.")
+    if len(content) > MAX_PDF_BYTES:
+        raise HTTPException(413, "Le PDF ne doit pas dépasser 5 Mo.")
+    if not content.startswith(b"%PDF-"):
+        raise HTTPException(422, "Le fichier n'est pas un PDF valide.")
+    row = staff_request(db, user, request_id, lock=True)
+    check_treatment(row)
+    db.execute(text("""
+        UPDATE public.rh_service_requests SET statut='pret', document_pdf=:pdf, commentaire=:comment,
+            treated_by=:uid, ready_at=now(), updated_at=now()
+        WHERE id=:id
+    """), {"id": request_id, "pdf": content, "comment": comment.strip(), "uid": int(user["user_id"])})
+    db.commit()
+    request.state.audit_summary = "Document PDF mis à disposition du collaborateur"
+    return {"ok": True}
+
+
+@router.get("/demandes/{request_id}/document")
+def download(request_id: int, user=Depends(current_user), db: Session = Depends(get_db)):
+    # A processor may only retrieve a document of the assigned type; a
+    # collaborator may only retrieve a document belonging to their account.
+    if user["role"] in ROLE_TYPE:
+        row = db.execute(text(
+            "SELECT " + COLS + " FROM public.rh_service_requests WHERE id=:id AND "
+            "(type_dossier=:kind OR (demandeur_id=:uid AND matricule=:matricule))"
+        ), {"id": request_id, "kind": assigned_type(user), **owner_filter(db, user)}).mappings().first()
+        if row is None:
+            raise HTTPException(404, "Demande introuvable.")
+    else:
+        row = own_request(db, user, request_id)
+    if row["statut"] not in ("pret", "recupere") or not row["document_disponible"]:
+        raise HTTPException(404, "Aucun document disponible.")
+    content = db.execute(text(
+        "SELECT document_pdf FROM public.rh_service_requests WHERE id=:id"
+    ), {"id": request_id}).scalar_one()
+    return Response(content=bytes(content), media_type="application/pdf", headers={
+        "Content-Disposition": f'attachment; filename="RH-{request_id}.pdf"',
+        "Cache-Control": "no-store, private",
+        "X-Content-Type-Options": "nosniff",
+    })
+
+
+@router.patch("/demandes/{request_id}/recuperation")
+def collect(request_id: int, request: Request, user=Depends(current_user), db: Session = Depends(get_db)):
+    row = own_request(db, user, request_id, lock=True)
+    if row["statut"] != "pret":
+        raise HTTPException(409, "Cette demande n'est pas prête à être récupérée.")
+    db.execute(text("""
+        UPDATE public.rh_service_requests SET statut='recupere', collected_at=now(), updated_at=now()
+        WHERE id=:id
+    """), {"id": request_id})
+    db.commit()
+    request.state.audit_summary = "Récupération du document RH confirmée"
+    return {"ok": True}

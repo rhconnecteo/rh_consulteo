@@ -22,6 +22,7 @@ from consultation.router import router as consultation_router
 from database import SessionLocal, engine
 from models import AppRole, AppUser, AuditLog
 from system.router import router as system_router
+from services_rh.router import router as services_rh_router, init_services_rh
 
 logger = logging.getLogger(__name__)
 
@@ -309,7 +310,7 @@ async def audit_successful_mutations(request: Request, call_next):
     module = (
         "cantine" if root == "cantine"
         else "consultation" if root in {"rdv", "availability", "blocked-slots", "presence"}
-        else root if root in {"hospitalisation", "arret-maladie", "conge-maternite"}
+        else root if root in {"hospitalisation", "arret-maladie", "conge-maternite", "services-rh"}
         else "system"
     )
     entity_types = {
@@ -363,6 +364,7 @@ app.include_router(absences_router)
 app.include_router(system_router)
 app.include_router(consultation_router)
 app.include_router(cantine_router)
+app.include_router(services_rh_router)
 
 
 def auto_validate_due_appointments():
@@ -407,3 +409,8 @@ app.include_router(sanction_router)
 @app.on_event("startup")
 def startup_sanctions():
     init_sanctions()
+
+
+@app.on_event("startup")
+def startup_services_rh():
+    init_services_rh()

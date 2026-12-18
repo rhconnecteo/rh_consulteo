@@ -1,4 +1,5 @@
 const ICON_PATHS = {
+  documents: <><path d="M6 3h9l5 5v13H6a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2Z"/><path d="M15 3v6h5M8 13h8M8 17h6"/></>,
   scale: <><path d="M12 3v18M5 21h14M4 7h16M6 7l-4 8h8L6 7ZM18 7l-4 8h8l-4-8Z"/></>,
   bell: (
     <>
@@ -115,3 +116,4 @@ export default function Icon({ name, size = 20, strokeWidth = 1.8 }) {
     </svg>
   );
 }
+
