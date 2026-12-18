@@ -113,7 +113,7 @@ const isAllowedAppointmentDate = (value, location = "antenne", reason = "") => {
     && date.getSeconds() === 0
     && minuteOfDay <= GRID_END
     && (outsideHours || (minuteOfDay >= DAY_START && minuteOfDay < DAY_END))
-    && (location !== "antenne" || (!(minuteOfDay >= BREAK_START && minuteOfDay < BREAK_END) && (!isSimpleConsultation(reason) || minuteOfDay > 9 * 60)));
+    && (location !== "antenne" || (!(minuteOfDay >= BREAK_START && minuteOfDay < BREAK_END) && (!isSimpleConsultation(reason) || minuteOfDay >= 9 * 60)));
 };
 const isOutsideBusinessHours = (date) => {
   const minuteOfDay = date.getHours() * 60 + date.getMinutes();
@@ -1619,7 +1619,7 @@ function CreateModal({ initialDate, initialUrgent, initialLocation, slotCount, i
   const slotOptions = (day, urgent, location) => {
     const opts = [];
     for (let m = 0; m <= GRID_END; m += SLOT) {
-      if (location === "antenne" && ((m >= BREAK_START && m < BREAK_END) || (isSimpleConsultation(f.raison) && m <= 9 * 60))) continue;
+      if (location === "antenne" && ((m >= BREAK_START && m < BREAK_END) || (isSimpleConsultation(f.raison) && m < 9 * 60))) continue;
       const value = `${pad(Math.floor(m / 60))}:${pad(m % 60)}`;
       const date = new Date(`${day}T${value}`);
       const count = location === "antenne" ? slotCount(date) : 0;
