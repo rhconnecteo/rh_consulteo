@@ -313,7 +313,10 @@ def suivi_form(db,id):
     return d
 
 @router.get("/dossiers/{id}/suivi")
-def read_suivi(id:int,user=Depends(rh),db:Session=Depends(get_db)):
+def read_suivi(id:int,user=Depends(access),db:Session=Depends(get_db)):
+    owner=db.execute(text("SELECT demandeur_id FROM sanction_rh.dossiers WHERE id=:id"),{"id":id}).scalar_one_or_none()
+    if owner is None or (user["role"]!="hro_sanction" and owner!=int(user["user_id"])):
+        raise HTTPException(404,"Dossier introuvable.")
     return suivi_form(db,id)
 
 @router.put("/dossiers/{id}/suivi")
