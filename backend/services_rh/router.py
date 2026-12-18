@@ -56,6 +56,14 @@ def init_services_rh():
             )
         """))
         db.execute(text("""
+            ALTER TABLE public.rh_service_requests
+            ADD COLUMN IF NOT EXISTS saisie_manuelle BOOLEAN NOT NULL DEFAULT FALSE
+        """))
+        db.execute(text("""
+            CREATE INDEX IF NOT EXISTS ix_rh_service_requests_matricule
+            ON public.rh_service_requests (matricule, id DESC)
+        """))
+        db.execute(text("""
             CREATE INDEX IF NOT EXISTS ix_rh_service_requests_owner
             ON public.rh_service_requests (demandeur_id, matricule, id DESC)
         """))
@@ -76,10 +84,34 @@ def account_matricule(db, user):
     return normalized_matricule(value)
 
 
-def employee_profile(db, user):
+def is_cn(value):
+    return bool(re.fullmatch(r"CN[A-Z0-9]{1,48}", value))
+
+
+def linked_matricule(db, user):
     matricule = account_matricule(db, user)
-    if not re.fullmatch(r"CN[A-Z0-9]+", matricule):
-        raise HTTPException(409, "Votre compte doit être associé à votre matricule CN. Contactez le RH.")
+    return matricule if is_cn(matricule) else ""
+
+
+def verified_matricule(db, user):
+    """Only a unique, active account association can authorize private documents."""
+    matricule = linked_matricule(db, user)
+    if not matricule:
+        return ""
+    count = db.execute(text("""
+        SELECT count(*) FROM app_users
+        WHERE is_active IS TRUE AND upper(trim(employee_number))=:matricule
+    """), {"matricule": matricule}).scalar_one()
+    return matricule if count == 1 else ""
+
+
+def employee_profile(db, user, requested_matricule):
+    matricule = normalized_matricule(requested_matricule)
+    if not is_cn(matricule):
+        raise HTTPException(422, "Saisissez un matricule valide commençant par CN.")
+    linked = linked_matricule(db, user)
+    if linked and linked != matricule:
+        raise HTTPException(403, "Utilisez le matricule associé à votre compte.")
     employee = lookup_employee(db, matricule)
     return {
         "matricule": matricule,
@@ -89,7 +121,7 @@ def employee_profile(db, user):
 
 
 def owner_filter(db, user):
-    return {"uid": int(user["user_id"]), "matricule": account_matricule(db, user)}
+    return {"uid": int(user["user_id"]), "matricule": verified_matricule(db, user)}
 
 
 def assigned_type(user):
@@ -100,10 +132,13 @@ def assigned_type(user):
 
 
 def own_request(db, user, request_id, lock=False):
+    matricule = verified_matricule(db, user)
+    if not matricule:
+        raise HTTPException(404, "Demande introuvable.")
     row = db.execute(text(
         "SELECT " + COLS + " FROM public.rh_service_requests WHERE id=:id "
-        "AND demandeur_id=:uid AND matricule=:matricule" + (" FOR UPDATE" if lock else "")
-    ), {"id": request_id, **owner_filter(db, user)}).mappings().first()
+        "AND matricule=:matricule" + (" FOR UPDATE" if lock else "")
+    ), {"id": request_id, "matricule": matricule}).mappings().first()
     if row is None:
         raise HTTPException(404, "Demande introuvable.")
     return row
@@ -140,23 +175,30 @@ class Treatment(BaseModel):
 @router.get("/profil")
 def profile(response: Response, user=Depends(current_user), db: Session = Depends(get_db)):
     response.headers["Cache-Control"] = "no-store"
-    return employee_profile(db, user)
+    matricule = linked_matricule(db, user)
+    return {"matricule": matricule, "lie": bool(matricule),
+            "peut_recuperer": bool(verified_matricule(db, user))}
+
+
+@router.get("/collaborateur/{matricule}")
+def find_employee(matricule: str, response: Response, user=Depends(current_user), db: Session = Depends(get_db)):
+    response.headers["Cache-Control"] = "no-store"
+    return employee_profile(db, user, matricule)
 
 
 @router.post("/demandes", status_code=201)
 def create(payload: Creation, request: Request, user=Depends(current_user), db: Session = Depends(get_db)):
-    employee = employee_profile(db, user)
-    if normalized_matricule(payload.matricule) != employee["matricule"]:
-        raise HTTPException(403, "Utilisez le matricule associé à votre propre compte.")
+    employee = employee_profile(db, user, payload.matricule)
+    manual = verified_matricule(db, user) != employee["matricule"]
     ids = []
     for kind in dict.fromkeys(payload.types):
         ids.append(db.execute(text("""
             INSERT INTO public.rh_service_requests
-                (demandeur_id, matricule, nom_prenoms, fonction, type_dossier, precisions)
-            VALUES (:uid,:matricule,:nom_prenoms,:fonction,:kind,:precisions)
+                (demandeur_id, matricule, nom_prenoms, fonction, type_dossier, precisions, saisie_manuelle)
+            VALUES (:uid,:matricule,:nom_prenoms,:fonction,:kind,:precisions,:manual)
             RETURNING id
         """), {**employee, "uid": int(user["user_id"]), "kind": kind,
-               "precisions": payload.precisions.get(kind, "").strip()}).scalar_one())
+               "precisions": payload.precisions.get(kind, "").strip(), "manual": manual}).scalar_one())
     db.commit()
     request.state.audit_summary = "Demandes de documents RH créées"
     return {"ids": ids}
@@ -165,11 +207,23 @@ def create(payload: Creation, request: Request, user=Depends(current_user), db: 
 @router.get("/mes-demandes")
 def my_requests(response: Response, user=Depends(current_user), db: Session = Depends(get_db)):
     response.headers["Cache-Control"] = "no-store"
+    owner = owner_filter(db, user)
     rows = db.execute(text(
-        "SELECT " + COLS + " FROM public.rh_service_requests "
-        "WHERE demandeur_id=:uid AND matricule=:matricule ORDER BY id DESC"
-    ), owner_filter(db, user)).mappings()
-    return [dict(row) for row in rows]
+        "SELECT " + COLS + " FROM public.rh_service_requests WHERE "
+        "(matricule=:matricule AND :matricule<>'') OR "
+        "(:matricule='' AND demandeur_id=:uid AND saisie_manuelle IS TRUE) ORDER BY id DESC"
+    ), owner).mappings()
+    result = []
+    for row in rows:
+        item = dict(row)
+        item["peut_recuperer"] = bool(owner["matricule"] and row["matricule"] == owner["matricule"])
+        if not item["peut_recuperer"]:
+            # A requester without a verified personal identity can follow status,
+            # but must not see confidential RH comments or document contents.
+            item["commentaire"] = ""
+            item["precisions"] = ""
+        result.append(item)
+    return result
 
 
 @router.get("/traitement")
@@ -250,7 +304,7 @@ def download(request_id: int, user=Depends(current_user), db: Session = Depends(
     if user["role"] in ROLE_TYPE:
         row = db.execute(text(
             "SELECT " + COLS + " FROM public.rh_service_requests WHERE id=:id AND "
-            "(type_dossier=:kind OR (demandeur_id=:uid AND matricule=:matricule))"
+            "(type_dossier=:kind OR (matricule=:matricule AND :matricule<>''))"
         ), {"id": request_id, "kind": assigned_type(user), **owner_filter(db, user)}).mappings().first()
         if row is None:
             raise HTTPException(404, "Demande introuvable.")

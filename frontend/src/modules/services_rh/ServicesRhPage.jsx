@@ -31,7 +31,11 @@ const ref = (id) => "RH-" + String(id).padStart(5, "0");
 export default function ServicesRhPage({ token, role, onLogout }) {
   const staffType = STAFF[role];
   const [tab, setTab] = useState(staffType ? "queue" : "mine");
+  const [account, setAccount] = useState(null);
+  const [matricule, setMatricule] = useState("");
   const [profile, setProfile] = useState(null);
+  const [lookupError, setLookupError] = useState("");
+  const [lookupLoading, setLookupLoading] = useState(false);
   const [profileError, setProfileError] = useState("");
   const [profileLoading, setProfileLoading] = useState(true);
   const [types, setTypes] = useState([]);
@@ -77,11 +81,38 @@ export default function ServicesRhPage({ token, role, onLogout }) {
   useEffect(() => {
     const controller = new AbortController();
     api("/profil", { signal: controller.signal })
-      .then((data) => { setProfile(data); setProfileError(""); })
+      .then((data) => {
+        if (controller.signal.aborted) return;
+        setAccount(data);
+        setMatricule(data.matricule || "");
+        setProfileError("");
+      })
       .catch((err) => { if (!controller.signal.aborted) setProfileError(err.message); })
       .finally(() => { if (!controller.signal.aborted) setProfileLoading(false); });
     return () => controller.abort();
   }, [api]);
+
+  useEffect(() => {
+    if (!account || !/^CN[A-Z0-9]{1,48}$/.test(matricule)) {
+      setProfile(null); setLookupError(""); setLookupLoading(false);
+      return;
+    }
+    const controller = new AbortController();
+    setProfile(null); setLookupError(""); setLookupLoading(true);
+    const timer = window.setTimeout(() => {
+      api("/collaborateur/" + encodeURIComponent(matricule), { signal: controller.signal })
+        .then((data) => { if (!controller.signal.aborted) setProfile(data); })
+        .catch((err) => { if (!controller.signal.aborted) setLookupError(err.message); })
+        .finally(() => { if (!controller.signal.aborted) setLookupLoading(false); });
+    }, account.lie ? 0 : 450);
+    return () => { window.clearTimeout(timer); controller.abort(); };
+  }, [account, matricule, api]);
+
+  const validProfile = profile?.matricule === matricule ? profile : null;
+  const changeMatricule = (event) => {
+    setMatricule(event.target.value.toUpperCase().replace(/\s+/g, ""));
+    setProfile(null); setLookupError(""); setTypes([]); setNotes({});
+  };
 
   const refresh = useCallback(async () => {
     const version = ++refreshVersion.current;
@@ -120,11 +151,11 @@ export default function ServicesRhPage({ token, role, onLogout }) {
 
   const submit = (event) => {
     event.preventDefault();
-    if (!profile || types.length === 0) return;
+    if (!validProfile || types.length === 0 || lookupLoading) return;
     void runAction(async () => {
       await api("/demandes", {
         method: "POST", headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ matricule: profile.matricule, types, precisions: Object.fromEntries(types.map((type) => [type, notes[type] || ""])) }),
+        body: JSON.stringify({ matricule: validProfile.matricule, types, precisions: Object.fromEntries(types.map((type) => [type, notes[type] || ""])) }),
       });
       setTypes([]); setNotes({}); setStatusFilter(""); setSearch(""); setPage(1);
     }, "Votre demande a été transmise au service concerné.");
@@ -204,15 +235,22 @@ export default function ServicesRhPage({ token, role, onLogout }) {
 
       {!isQueue && <section className="srh-card">
         <div className="srh-card-heading"><h2>Nouvelle demande</h2></div>
-        {profileLoading && <p>Recherche de votre matricule…</p>}
+        {profileLoading && <p>Chargement du profil…</p>}
         {profileError && <p className="srh-alert srh-alert-error" role="alert">{profileError}</p>}
         <form onSubmit={submit}>
           <div className="srh-profile">
-            <label>Matricule<input value={profile?.matricule || ""} placeholder="CN…" readOnly /></label>
-            <label>Nom et prénoms<input value={profile?.nom_prenoms || ""} readOnly /></label>
-            <label>Fonction<input value={profile?.fonction || ""} readOnly /></label>
+            <label>Matricule<input value={matricule} placeholder="Ex. CN01234" maxLength={50} autoComplete="off" autoCapitalize="characters" spellCheck={false} readOnly={Boolean(account?.lie)} disabled={busy || profileLoading || !account} onChange={changeMatricule} /></label>
+            <label>Nom et prénoms<input value={validProfile?.nom_prenoms || ""} readOnly /></label>
+            <label>Fonction<input value={validProfile?.fonction || ""} readOnly /></label>
           </div>
-          <fieldset className="srh-fieldset" disabled={!profile || busy}>
+          <div className="srh-lookup-status" aria-live="polite">
+            {lookupLoading ? <span>Recherche du collaborateur…</span> :
+              lookupError ? <span className="srh-lookup-error">{lookupError}</span> :
+              validProfile ? <span className="srh-lookup-ok"><Icon name="check" size={15}/> Collaborateur retrouvé</span> :
+              account && !account.lie ? <span>Saisissez votre matricule CN pour retrouver automatiquement vos informations.</span> : null}
+          </div>
+          {account && !account.peut_recuperer && <p className="srh-privacy-note">Vous pouvez déposer et suivre une demande depuis ce compte. Pour télécharger un document personnel ou confirmer sa récupération, utilisez votre compte associé au matricule.</p>}
+          <fieldset className="srh-fieldset" disabled={!validProfile || busy || lookupLoading}>
             <legend>Type de dossier <span>Plusieurs choix possibles</span></legend>
             <div className="srh-options">
               {Object.entries(TYPES).map(([key, type]) => {
@@ -227,7 +265,7 @@ export default function ServicesRhPage({ token, role, onLogout }) {
               })}
             </div>
           </fieldset>
-          <div className="srh-form-actions"><button className="srh-primary" disabled={busy || !profile || !types.length} type="submit">{busy ? "Veuillez patienter…" : "Envoyer la demande"}</button></div>
+          <div className="srh-form-actions"><button className="srh-primary" disabled={busy || !validProfile || lookupLoading || !types.length} type="submit">{busy ? "Veuillez patienter…" : "Envoyer la demande"}</button></div>
         </form>
       </section>}
 
@@ -249,18 +287,19 @@ export default function ServicesRhPage({ token, role, onLogout }) {
         </div>
         <div className="srh-table-scroll">
           <table>
-            <thead><tr><th>Référence / Date</th>{isQueue && <th>Collaborateur</th>}<th>Type de dossier</th><th>Statut</th><th>Actions</th></tr></thead>
+            <thead><tr><th>Référence / Date</th><th>Collaborateur</th><th>Type de dossier</th><th>Statut</th><th>Actions</th></tr></thead>
             <tbody>
-              {loading ? <tr><td colSpan={isQueue ? 5 : 4}>Chargement…</td></tr> : !filtered.length ? <tr><td colSpan={isQueue ? 5 : 4} className="srh-empty">Aucune demande à afficher.</td></tr> : filtered.slice((currentPage - 1) * PAGE_SIZE, currentPage * PAGE_SIZE).map((row) => (
+              {loading ? <tr><td colSpan={5}>Chargement…</td></tr> : !filtered.length ? <tr><td colSpan={5} className="srh-empty">Aucune demande à afficher.</td></tr> : filtered.slice((currentPage - 1) * PAGE_SIZE, currentPage * PAGE_SIZE).map((row) => (
                 <tr key={row.id}>
                   <td><strong>{ref(row.id)}</strong><small>{formatDate(row.created_at)}</small></td>
-                  {isQueue && <td><strong>{row.nom_prenoms}</strong><small>{row.matricule} · {row.fonction}</small></td>}
+                  <td><strong>{row.nom_prenoms}</strong><small>{row.matricule} · {row.fonction}</small></td>
                   <td>{TYPES[row.type_dossier]?.label}<small>{TYPES[row.type_dossier]?.team}</small>{row.precisions && <small className="srh-details">{row.precisions}</small>}</td>
                   <td><span className={"srh-status " + row.statut}>{STATUS[row.statut]}</span>{row.commentaire && <small className="srh-details">{row.commentaire}</small>}{row.ready_at && <small>Prêt le {formatDate(row.ready_at)}</small>}{row.collected_at && <small>Récupéré le {formatDate(row.collected_at)}</small>}</td>
                   <td><div className="srh-row-actions">
                     {isQueue && <button type="button" disabled={busy} className="srh-secondary" onClick={() => selectRow(row)}>{["en_attente", "en_cours"].includes(row.statut) ? "Traiter" : "Voir"}</button>}
-                    {row.document_disponible && <button type="button" disabled={busy} className="srh-secondary" onClick={() => download(row.id)}>Télécharger</button>}
-                    {!isQueue && row.statut === "pret" && <button type="button" disabled={busy} className="srh-secondary" onClick={() => collection(row.id)}>Confirmer la récupération</button>}
+                    {row.document_disponible && (isQueue || row.peut_recuperer) && <button type="button" disabled={busy} className="srh-secondary" onClick={() => download(row.id)}>Télécharger</button>}
+                    {!isQueue && row.peut_recuperer && row.statut === "pret" && <button type="button" disabled={busy} className="srh-secondary" onClick={() => collection(row.id)}>Confirmer la récupération</button>}
+                    {!isQueue && !row.peut_recuperer && row.document_disponible && <small>PDF disponible depuis le compte personnel associé au matricule.</small>}
                     {!isQueue && row.statut === "pret" && !row.document_disponible && <small>À récupérer auprès du service {TYPES[row.type_dossier]?.team}</small>}
                     {!isQueue && !row.document_disponible && row.statut !== "pret" && "—"}
                   </div></td>

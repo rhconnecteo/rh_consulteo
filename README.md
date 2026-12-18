@@ -40,10 +40,12 @@ Ne jamais versionner les secrets, les exports RH ni les journaux contenant des d
 
 ## Services RH
 
-Le module est accessible à tous les comptes actifs. Le matricule CN du compte
-est vérifié dans `public.base` (même référentiel que Sanction RH). Le nom et les
-prénoms ainsi que la fonction sont récupérés automatiquement. Le RH doit
-vérifier le matricule lors de l'activation d'un compte collaborateur.
+Le module est accessible à tous les comptes actifs. Le matricule CN peut être
+saisi manuellement lorsque le compte n'est pas lié à un matricule CN ; sinon,
+il est prérempli. La recherche dans `public.base` (même référentiel que Sanction RH)
+récupère automatiquement le nom, les prénoms et la fonction et vérifie de
+nouveau le matricule lors de l'enregistrement. Le RH doit vérifier le matricule
+lors de l'activation d'un compte collaborateur.
 
 - HRO (`hro_sanction`) : attestations et module Sanction RH.
 - QVCT (`qvct`) : demandes de fiches de paie.
@@ -57,9 +59,12 @@ toutes les cinq secondes lorsque la page est visible.
 
 Le service peut marquer un dossier en cours, prêt à récupérer sur place,
 ou publier un PDF (5 Mio maximum) pour le rendre téléchargeable. Le collaborateur
-confirme la récupération. Le téléchargement est authentifié et limité au
-propriétaire de la demande ou à l'équipe assignée ; le document n'est jamais
-exposé comme un fichier public.
+confirme la récupération. Une demande saisie manuellement peut être suivie
+depuis le compte qui l'a déposée, sans accès aux commentaires confidentiels
+ni au PDF. Le compte personnel associé de manière unique au matricule de
+destination peut aussi retrouver cette demande, télécharger le document et
+confirmer sa récupération. Les équipes assignées gardent leur accès au
+traitement. Le document n'est jamais exposé comme un fichier public.
 
 Au démarrage du backend, la table `public.rh_service_requests`, ses index et les
 rôles QVCT/HRBP sont créés si nécessaire. Les PDF sont stockés dans cette table,

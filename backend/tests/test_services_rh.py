@@ -13,7 +13,7 @@ os.environ.setdefault("AUTH_SECRET", "unit-test-secret-not-used-in-production")
 os.environ.setdefault("SWAGGER_USERNAME", "test")
 os.environ.setdefault("SWAGGER_PASSWORD", "test")
 
-from fastapi import HTTPException
+from fastapi import HTTPException, Response
 from services_rh import router as services
 
 
@@ -41,15 +41,15 @@ class ServicesRhTests(unittest.TestCase):
                 services.assigned_type(user(role))
             self.assertEqual(outcome.exception.status_code, 403)
 
-    def test_own_request_filters_account_and_matricule(self):
+    def test_own_request_filters_verified_matricule(self):
         db = MagicMock()
         db.execute.return_value.mappings.return_value.first.return_value = None
-        with patch.object(services, "account_matricule", return_value="CN01234"):
+        with patch.object(services, "verified_matricule", return_value="CN01234"):
             with self.assertRaises(HTTPException) as outcome:
                 services.own_request(db, user(), 20)
         self.assertEqual(outcome.exception.status_code, 404)
         params = db.execute.call_args.args[1]
-        self.assertEqual(params, {"id": 20, "uid": 7, "matricule": "CN01234"})
+        self.assertEqual(params, {"id": 20, "matricule": "CN01234"})
 
     def test_staff_request_cannot_read_other_service(self):
         db = MagicMock()
@@ -66,7 +66,7 @@ class ServicesRhTests(unittest.TestCase):
                                     precisions={"attestation": "Travail", "fiche_paie": "Novembre"})
         with patch.object(services, "employee_profile", return_value={
             "matricule": "CN01234", "nom_prenoms": "Exemple", "fonction": "Test",
-        }):
+        }), patch.object(services, "verified_matricule", return_value="CN01234"):
             result = services.create(payload, FakeRequest(), user(), db)
         self.assertEqual(result["ids"], [12, 13])
         self.assertEqual([c.args[1]["kind"] for c in db.execute.call_args_list], ["attestation", "fiche_paie"])
@@ -76,11 +76,85 @@ class ServicesRhTests(unittest.TestCase):
     def test_cannot_submit_for_another_matricule(self):
         db = MagicMock()
         payload = services.Creation(matricule="CN99999", types=["attestation"])
-        with patch.object(services, "employee_profile", return_value={"matricule": "CN01234"}):
+        with patch.object(services, "linked_matricule", return_value="CN01234"):
             with self.assertRaises(HTTPException) as outcome:
                 services.create(payload, FakeRequest(), user(), db)
         self.assertEqual(outcome.exception.status_code, 403)
         db.execute.assert_not_called()
+
+    def test_unlinked_account_profile_does_not_block_the_form(self):
+        db = MagicMock()
+        with patch.object(services, "account_matricule", return_value=""):
+            result = services.profile(Response(), user(), db)
+        self.assertEqual(result, {"matricule": "", "lie": False, "peut_recuperer": False})
+
+    def test_unlinked_account_lookup_and_manual_submission(self):
+        db = MagicMock()
+        db.execute.return_value.scalar_one.return_value = 42
+        employee = {"nom_prenoms": "Exemple", "fonction": "Test"}
+        with patch.object(services, "account_matricule", return_value=""), patch.object(
+                services, "lookup_employee", return_value=employee) as lookup:
+            found = services.find_employee(" cn01234 ", Response(), user(), db)
+            payload = services.Creation(matricule="cn01234", types=["attestation"])
+            result = services.create(payload, FakeRequest(), user(), db)
+        self.assertEqual(found, {"matricule": "CN01234", **employee})
+        self.assertEqual(result["ids"], [42])
+        lookup.assert_called_with(db, "CN01234")
+        self.assertTrue(db.execute.call_args.args[1]["manual"])
+
+    def test_manual_lookup_rejects_invalid_matricule(self):
+        db = MagicMock()
+        with patch.object(services, "lookup_employee") as lookup:
+            with self.assertRaises(HTTPException) as outcome:
+                services.employee_profile(db, user(), "CI01234")
+        self.assertEqual(outcome.exception.status_code, 422)
+        lookup.assert_not_called()
+
+    def test_unlinked_account_cannot_download_or_confirm_pickup(self):
+        db = MagicMock()
+        with patch.object(services, "verified_matricule", return_value=""):
+            for action in (
+                lambda: services.download(42, user(), db),
+                lambda: services.collect(42, FakeRequest(), user(), db),
+            ):
+                with self.assertRaises(HTTPException) as outcome:
+                    action()
+                self.assertEqual(outcome.exception.status_code, 404)
+        db.execute.assert_not_called()
+
+    def test_manual_request_status_hides_private_comments(self):
+        db = MagicMock()
+        db.execute.return_value.mappings.return_value = [
+            {"id": 42, "matricule": "CN01234", "statut": "pret",
+             "document_disponible": True, "commentaire": "Confidentiel", "precisions": "Paie"}
+        ]
+        with patch.object(services, "verified_matricule", return_value=""):
+            result = services.my_requests(Response(), user(), db)
+        self.assertFalse(result[0]["peut_recuperer"])
+        self.assertEqual(result[0]["commentaire"], "")
+        self.assertEqual(result[0]["precisions"], "")
+        self.assertEqual(db.execute.call_args.args[1], {"uid": 7, "matricule": ""})
+
+    def test_verified_recipient_can_access_request_submitted_on_their_behalf(self):
+        db = MagicMock()
+        row = {"id": 42, "demandeur_id": 99, "matricule": "CN01234", "statut": "pret",
+               "document_disponible": True, "commentaire": "Disponible", "precisions": ""}
+        db.execute.return_value.mappings.return_value = [row]
+        with patch.object(services, "verified_matricule", return_value="CN01234"):
+            result = services.my_requests(Response(), user(), db)
+        self.assertTrue(result[0]["peut_recuperer"])
+        self.assertEqual(result[0]["commentaire"], "Disponible")
+        db.execute.return_value.mappings.return_value = MagicMock()
+        db.execute.return_value.mappings.return_value.first.return_value = row
+        with patch.object(services, "verified_matricule", return_value="CN01234"):
+            self.assertEqual(services.own_request(db, user(), 42)["id"], 42)
+        self.assertEqual(db.execute.call_args.args[1], {"id": 42, "matricule": "CN01234"})
+
+    def test_ambiguous_account_associations_do_not_grant_private_access(self):
+        db = MagicMock()
+        db.execute.return_value.scalar_one.return_value = 2
+        with patch.object(services, "account_matricule", return_value="CN01234"):
+            self.assertEqual(services.verified_matricule(db, user()), "")
 
     def test_closed_requests_cannot_be_changed(self):
         for status in ("pret", "recupere", "refuse"):
