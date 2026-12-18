@@ -346,11 +346,11 @@ def save_suivi(id:int,payload:SuiviForm,user=Depends(rh),db:Session=Depends(get_
     if p["date_reelle_demex"] and not (p["reception_demande"] or d["date_reception_rh"]): raise HTTPException(422,"Confirmez la réception de la demande.")
     if p["resultat_epl"] and (p["resultat_epl"] not in ("Mise à pied","Licenciement avec préavis","Licenciement sans préavis") or not p["date_reelle_epl"] or p["decision"]!="Procédure EPL"): raise HTTPException(422,"Résultat EPL invalide.")
     if p["decision"]=="Procédure EPL": p["type_sanction"]=p["resultat_epl"]
-    if p["decision"] in ("Sanction 1er degré","Sanction 2e degré") and p["type_sanction"] not in (None,"Avertissement oral","Avertissement écrit","Blâme"): raise HTTPException(422,"Sanction directe invalide.")
+    if p["decision"] in ("Sanction 1er degré","Sanction 2e degré") and p["type_sanction"] not in ((None,"Avertissement oral","Avertissement écrit","Blâme","Mise à pied") if p["decision"]=="Sanction 2e degré" else (None,"Avertissement oral","Avertissement écrit","Blâme")): raise HTTPException(422,"Sanction directe invalide.")
     if p["type_sanction"]=="Mise à pied":
         a,b=p["date_debut_mise_a_pied"],p["date_fin_mise_a_pied"]
         if a and b and b<a: raise HTTPException(422,"Dates de mise à pied invalides.")
-        if p["cloturer"] and not (a and b): raise HTTPException(422,"Renseignez les dates de mise à pied.")
+        if (p["cloturer"] or (p["decision"]=="Sanction 2e degré" and p["date_notification_degre"])) and not (a and b): raise HTTPException(422,"Renseignez les dates de mise à pied.")
     if p["decision"] and p["decision"] not in DECISIONS: raise HTTPException(422,"Décision invalide.")
     if p["type_sanction"] and p["type_sanction"] not in SANCTION_TYPES: raise HTTPException(422,"Type de sanction invalide.")
     for key,value in p.items():
