@@ -358,6 +358,8 @@ def save_suivi(id:int,payload:SuiviForm,user=Depends(rh),db:Session=Depends(get_
     if p["date_reception_reponse_demex"] and (not p["date_reelle_demex"] or p["date_reception_reponse_demex"]<p["date_reelle_demex"]): raise HTTPException(422,"La réponse doit suivre la remise DEMEX.")
     if p["date_reelle_epl"] and (not p["date_convocation_epl"] or p["date_reelle_epl"]<p["date_convocation_epl"]): raise HTTPException(422,"L’EPL doit suivre la convocation.")
     if p["date_notification_finale"] and (not p["date_reelle_epl"] or p["date_notification_finale"]<p["date_reelle_epl"]): raise HTTPException(422,"La notification finale doit suivre l’EPL.")
+    if p["decision"] in ("Sanction 1er degré","Sanction 2e degré") and p["date_notification_degre"] and p["type_sanction"]:
+        p["cloturer"]=True
     if p["cloturer"] and not (p["decision"]=="Sans sanction" or p["decision"] in ("Sanction 1er degré","Sanction 2e degré") and p["date_notification_degre"] and p["type_sanction"] or p["decision"]=="Procédure EPL" and p["date_notification_finale"] and p["type_sanction"]): raise HTTPException(422,"Complétez la décision et la notification applicable avant clôture.")
     p["id"]=id
     db.execute(text("""INSERT INTO sanction_rh.demex(dossier_id,date_reelle_demex,date_reception_reponse_demex,analyse_reponse) VALUES (:id,:date_reelle_demex,:date_reception_reponse_demex,:analyse_reponse) ON CONFLICT(dossier_id) DO UPDATE SET date_reelle_demex=excluded.date_reelle_demex,date_reception_reponse_demex=excluded.date_reception_reponse_demex,analyse_reponse=excluded.analyse_reponse"""),p)
