@@ -1,6 +1,13 @@
 import { Fragment, useCallback, useEffect, useState } from "react";
+import Icon from "../../shared/Icon.jsx";
+import "./administration.css";
 
 const API = window.location.origin;
+const MODULE_ICONS = {
+  consultation: "stethoscope", cantine: "cantine", hospitalisation: "hospital",
+  "arret-maladie": "medical", "conge-maternite": "maternity",
+  "sanction-rh": "scale", "services-rh": "documents", administration: "management",
+};
 const ROLES = [
   ["hro_sanction", "HRO – Sanctions et attestations"],
   ["qvct", "QVCT – Fiches de paie"],
@@ -193,22 +200,33 @@ export default function AdminPage({ token, currentUsername, onLogout }) {
 
   return (
     <main className="admin-page">
-      <style>{ADMIN_CSS}</style>
       <header className="admin-header">
-        <div>
-          <p className="admin-eyebrow">ESPACE RH</p>
+        <div className="admin-heading-icon"><Icon name="management" size={30}/></div>
+        <div className="admin-title">
           <h1>Administration</h1>
-          <p>Gérez les accès et consultez les actions enregistrées.</p>
+          <p>Gérez les comptes, les accès et l’historique des actions.</p>
         </div>
       </header>
 
-      {error && <p className="admin-message is-error" role="alert">{error}</p>}
-      {notice && <p className="admin-message is-success" role="status">{notice}</p>}
+      {error && <p className="admin-message is-error" role="alert"><Icon name="warning" size={19}/>{error}</p>}
+      {notice && <p className="admin-message is-success" role="status"><Icon name="check" size={19}/>{notice}</p>}
 
-      <div className="admin-kpis">{[["Comptes",users.length],["Actifs",users.filter(u=>u.is_active).length],["Inactifs",users.filter(u=>!u.is_active).length],["Comptes RH",users.filter(u=>u.role_code==="rh").length]].map(([label,value])=><article key={label}><strong>{value}</strong><span>{label}</span></article>)}</div>
-      <section className="admin-panel">
+      <div className="admin-kpis">
+        {[
+          ["Comptes", users.length, "management", "indigo"],
+          ["Actifs", users.filter(u => u.is_active).length, "check", "mint"],
+          ["Inactifs", users.filter(u => !u.is_active).length, "close", "peach"],
+          ["Comptes RH", users.filter(u => u.role_code === "rh").length, "settings", "lilac"],
+        ].map(([label, value, icon, tone]) => (
+          <article key={label} data-tone={tone}>
+            <div className="admin-kpi-text"><span>{label}</span><strong>{value}</strong></div>
+            <span className="admin-kpi-icon"><Icon name={icon} size={25}/></span>
+          </article>
+        ))}
+      </div>
+      <section className="admin-panel admin-create-panel">
         <div className="admin-section-heading">
-          <div><h2>Utilisateurs</h2><p>{users.length} compte(s)</p></div>
+          <div className="admin-section-title"><span className="admin-section-icon"><Icon name="medical" size={20}/></span><h2>Créer un compte</h2></div>
         </div>
         <form className="admin-create-form" onSubmit={createUser}>
           <label>Nom d’utilisateur<input required minLength={2} maxLength={80} autoComplete="off" value={newUser.username} onChange={(event) => setNewUser({ ...newUser, username: event.target.value })} /></label>
@@ -224,10 +242,15 @@ export default function AdminPage({ token, currentUsername, onLogout }) {
           }}>{ROLES.map(([code, label]) => <option key={code} value={code}>{label}</option>)}</select></label>
           <ModuleSelection catalog={catalog} role={newUser.role_code} value={newUser.allowed_modules}
             disabled={busy} onChange={(value) => setNewUser((current) => ({ ...current, allowed_modules: value }))} />
-          <button type="submit" disabled={busy || !catalog}>Créer le compte</button>
+          <div className="admin-create-actions"><button className="admin-primary" type="submit" disabled={busy || !catalog}><Icon name="check" size={18}/> Créer le compte</button></div>
         </form>
+      </section>
 
-        <label>Rechercher un compte<input value={userSearch} onChange={e=>setUserSearch(e.target.value)} placeholder="Nom, matricule, identifiant"/></label>
+      <section className="admin-panel admin-users-panel">
+        <div className="admin-section-heading admin-users-heading">
+          <div className="admin-section-title"><span className="admin-section-icon"><Icon name="management" size={20}/></span><div><h2>Utilisateurs</h2><p>{users.length} compte(s)</p></div></div>
+          <label className="admin-search"><span>Rechercher un compte</span><span className="admin-search-field"><Icon name="search" size={18}/><input value={userSearch} onChange={e=>setUserSearch(e.target.value)} placeholder="Nom, matricule, identifiant"/></span></label>
+        </div>
         <div className="admin-table-wrap">
           <table className="admin-table">
             <thead><tr><th>Compte</th><th>Matricule</th><th>Rôle</th><th>État</th><th>Modules attribués</th><th>Nouveau mot de passe</th><th /></tr></thead>
@@ -241,17 +264,17 @@ export default function AdminPage({ token, currentUsername, onLogout }) {
                 return (
                   <Fragment key={user.user_id}>
                   <tr>
-                    <td><strong>{user.username}</strong><small>{[user.first_name, user.last_name].filter(Boolean).join(" ") || user.email || "—"}</small></td>
+                    <td><div className="admin-account"><span className="admin-avatar" data-role={user.role_code}>{String(user.username || "?").slice(0, 2).toUpperCase()}</span><div><strong>{user.username}</strong><small>{[user.first_name, user.last_name].filter(Boolean).join(" ") || user.email || "—"}</small></div></div></td>
                     <td>{user.employee_number || "—"}</td>
-                    <td><select value={draftRole} disabled={isSelf || busy || !catalog} onChange={(event) => changeDraft(user.user_id, "role_code", event.target.value)}>{ROLES.map(([code, label]) => <option key={code} value={code}>{label}</option>)}</select></td>
-                    <td><label className="admin-active"><input type="checkbox" disabled={busy || isSelf} checked={draft.is_active ?? user.is_active} onChange={(event) => changeDraft(user.user_id, "is_active", event.target.checked)} /> {draft.is_active ?? user.is_active ? "Actif" : "Inactif"}</label></td>
+                    <td><select className="admin-role-select" data-role={draftRole} value={draftRole} disabled={isSelf || busy || !catalog} onChange={(event) => changeDraft(user.user_id, "role_code", event.target.value)}>{ROLES.map(([code, label]) => <option key={code} value={code}>{label}</option>)}</select></td>
+                    <td><label className="admin-active" data-active={draft.is_active ?? user.is_active}><input type="checkbox" disabled={busy || isSelf} checked={draft.is_active ?? user.is_active} onChange={(event) => changeDraft(user.user_id, "is_active", event.target.checked)} /> {draft.is_active ?? user.is_active ? "Actif" : "Inactif"}</label></td>
                     <td><button type="button" className="admin-module-trigger" disabled={busy || !catalog}
                       aria-expanded={editingModules} aria-label={`Configurer les modules de ${user.username}`}
                       onClick={() => setExpandedUserId(editingModules ? null : user.user_id)}>
-                      {catalog ? `${count} module${count === 1 ? "" : "s"}` : "Chargement…"}
+                      <Icon name="documents" size={16}/>{catalog ? `${count} module${count === 1 ? "" : "s"}` : "Chargement…"}
                     </button><small>{draft.allowed_modules == null ? "Selon le rôle" : "Personnalisé"}</small></td>
                     <td><input aria-label={`Nouveau mot de passe pour ${user.username}`} type="password" minLength={12} autoComplete="new-password" placeholder="12 caractères min." value={draft.new_password || ""} onChange={(event) => changeDraft(user.user_id, "new_password", event.target.value)} /></td>
-                    <td><button type="button" disabled={busy || !catalog} onClick={() => saveUser(user)}>Enregistrer</button></td>
+                    <td><button className="admin-save" type="button" disabled={busy || !catalog} onClick={() => saveUser(user)}><Icon name="check" size={16}/> Enregistrer</button></td>
                   </tr>
                   {editingModules && <tr className="admin-module-row"><td colSpan={7}>
                     <div className="admin-module-detail">
@@ -275,15 +298,15 @@ export default function AdminPage({ token, currentUsername, onLogout }) {
         </div>
       </section>
 
-      <section className="admin-panel">
+      <section className="admin-panel admin-history-panel">
         <div className="admin-section-heading">
-          <div><h2>Historique des actions</h2><p>{logs.length} événements sur cette page</p></div>
+          <div className="admin-section-title"><span className="admin-section-icon"><Icon name="calendar" size={20}/></span><div><h2>Historique des actions</h2><p>{logs.length} événements sur cette page</p></div></div>
         </div>
         <form className="admin-filters" onSubmit={filterLogs}>
           <label>Du<input type="date" value={start} onChange={e=>setStart(e.target.value)}/></label><label>Au<input type="date" value={end} onChange={e=>setEnd(e.target.value)}/></label><label>Action<select value={action} onChange={e=>setAction(e.target.value)}><option value="">Toutes</option>{["create","update","delete","login","login_failed"].map(a=><option key={a} value={a}>{auditActionLabel(a)}</option>)}</select></label><label>Mot-clé<input value={search} onChange={e=>setSearch(e.target.value)} maxLength={100}/></label>
           <label>Module<select value={moduleFilter} onChange={(event) => setModuleFilter(event.target.value)}><option value="">Tous</option><option value="auth">Authentification</option><option value="users">Utilisateurs</option><option value="consultation">Consultation</option><option value="cantine">Cantine</option><option value="services-rh">Services RH</option><option value="system">Système</option><option value="hospitalisation">Hospitalisation</option><option value="arret-maladie">Arrêt maladie</option><option value="conge-maternite">Congé de maternité</option></select></label>
           <label>Utilisateur<select value={userFilter} onChange={(event) => setUserFilter(event.target.value)}><option value="">Tous</option>{users.map((user) => <option key={user.user_id} value={user.user_id}>{user.username}</option>)}</select></label>
-          <button type="submit">Filtrer</button>
+          <button className="admin-filter-button" type="submit"><Icon name="search" size={16}/> Filtrer</button>
         </form>
         <div className="admin-table-wrap">
           <table className="admin-table">
@@ -293,8 +316,8 @@ export default function AdminPage({ token, currentUsername, onLogout }) {
                 <tr key={log.audit_id}>
                   <td>{formatDate(log.occurred_at)}</td>
                   <td>{log.actor_username || "Système"}</td>
-                  <td>{auditModuleLabel(log.module)}</td>
-                  <td>{auditActionLabel(log.action)}</td>
+                  <td><span className="admin-audit-module" data-module={log.module}>{auditModuleLabel(log.module)}</span></td>
+                  <td><span className="admin-action-badge" data-action={log.action}>{auditActionLabel(log.action)}</span></td>
                   <td>
                     {auditSummary(log)}
                     {log.entity_id && !log.appointment_matricule && !auditSummary(log).includes(`#${log.entity_id}`) && (
@@ -305,16 +328,16 @@ export default function AdminPage({ token, currentUsername, onLogout }) {
                       </small>
                     )}
                   </td>
-                  <td><button type="button" aria-label="Voir le détail" onClick={()=>setSelectedLog(log)}><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12Z"/><circle cx="12" cy="12" r="3"/></svg></button></td>
+                  <td><button className="admin-view" type="button" aria-label="Voir le détail" onClick={()=>setSelectedLog(log)}><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12Z"/><circle cx="12" cy="12" r="3"/></svg></button></td>
                 </tr>
               ))}
               {logs.length === 0 && <tr><td colSpan="6">Aucune action enregistrée.</td></tr>}
             </tbody>
           </table>
         </div>
-        <div className="admin-filters"><button disabled={!page} onClick={()=>loadLogs({...appliedFilters,page:page-1}).catch(handleError)}>Précédent</button><span>Page {page+1}</span><button disabled={!hasNext} onClick={()=>loadLogs({...appliedFilters,page:page+1}).catch(handleError)}>Suivant</button></div>
+        <div className="admin-pagination"><button disabled={!page} onClick={()=>loadLogs({...appliedFilters,page:page-1}).catch(handleError)}>Précédent</button><span>Page {page+1}</span><button disabled={!hasNext} onClick={()=>loadLogs({...appliedFilters,page:page+1}).catch(handleError)}>Suivant</button></div>
       </section>
-      {selectedLog && <section className="admin-panel" aria-label="Détail de l’événement"><h2>Événement #{selectedLog.audit_id}</h2><p>{auditSummary(selectedLog)}</p><p>{formatDate(selectedLog.occurred_at)} · {selectedLog.actor_username || "Système"} · {auditModuleLabel(selectedLog.module)}</p>{selectedLog.appointment_matricule && <p><strong>Matricule :</strong> {selectedLog.appointment_matricule}<br/><strong>Date actuelle du rendez-vous :</strong> {formatDate(selectedLog.appointment_date)}</p>}<details><summary>Informations techniques</summary><p>Référence : {selectedLog.entity_id || "Non enregistrée"} · HTTP : {selectedLog.after_data?.http_status || "Non enregistré"}</p></details><button onClick={()=>setSelectedLog(null)}>Fermer</button></section>}
+      {selectedLog && <section className="admin-panel admin-event-panel" aria-label="Détail de l’événement"><h2>Événement #{selectedLog.audit_id}</h2><p>{auditSummary(selectedLog)}</p><p>{formatDate(selectedLog.occurred_at)} · {selectedLog.actor_username || "Système"} · {auditModuleLabel(selectedLog.module)}</p>{selectedLog.appointment_matricule && <p><strong>Matricule :</strong> {selectedLog.appointment_matricule}<br/><strong>Date actuelle du rendez-vous :</strong> {formatDate(selectedLog.appointment_date)}</p>}<details><summary>Informations techniques</summary><p>Référence : {selectedLog.entity_id || "Non enregistrée"} · HTTP : {selectedLog.after_data?.http_status || "Non enregistré"}</p></details><button onClick={()=>setSelectedLog(null)}>Fermer</button></section>}
     </main>
   );
 }
@@ -350,10 +373,13 @@ function ModuleSelection({ catalog, role, value, onChange, disabled, protectAdmi
           const compatible = allowed.includes(item.id);
           const checked = selected.includes(item.id);
           const locked = protectAdmin && item.id === "administration";
-          return <label key={item.id} className={`admin-module-item${!compatible ? " unavailable" : ""}${checked ? " selected" : ""}`}>
-            <input type="checkbox" checked={checked} disabled={!compatible || locked}
-              onChange={(event) => toggle(item.id, event.target.checked)} />
-            <span>{item.label}{!compatible ? <small>Non autorisé par le rôle</small> : locked ? <small>Votre accès est protégé</small> : null}</span>
+          return <label key={item.id} data-module={item.id} className={`admin-module-item${!compatible ? " unavailable" : ""}${checked ? " selected" : ""}`}>
+            <span className="admin-module-item-top">
+              <span className="admin-module-icon"><Icon name={MODULE_ICONS[item.id] || "documents"} size={21}/></span>
+              <input type="checkbox" checked={checked} disabled={!compatible || locked}
+                onChange={(event) => toggle(item.id, event.target.checked)} />
+            </span>
+            <span className="admin-module-label">{item.label}{!compatible ? <small>Non autorisé</small> : locked ? <small>Accès protégé</small> : null}</span>
           </label>;
         })}
       </div>
@@ -440,53 +466,3 @@ function auditActionLabel(action) {
     login_failed: "Échec de connexion",
   })[action] || action;
 }
-
-const ADMIN_CSS = `
-  .admin-kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:12px}.admin-kpis article{display:grid;gap:8px;padding:18px;border-radius:18px;background:linear-gradient(145deg,#fff,#d4eee5);box-shadow:var(--clay-raised)}.admin-kpis strong{font-size:28px}.admin-kpis span{font-size:12px}
-  .admin-page { min-height:100%;box-sizing:border-box;padding:clamp(14px,2vw,28px);background:#f3f6f5;color:#17383d;font:14px 'Segoe UI',system-ui,sans-serif }
-  .admin-header { margin-bottom:16px }.admin-header h1,.admin-panel h2 { margin:0;font-family:inherit }
-  .admin-header h1 { font-size:clamp(24px,2.4vw,34px);font-weight:700;letter-spacing:-.025em }.admin-header p { margin:4px 0 0;color:#647975 }
-  .admin-eyebrow { color:#0f6b73!important;font-size:11px;font-weight:700;letter-spacing:.1em }
-  .admin-panel { margin-top:14px;padding:clamp(12px,1.5vw,20px);border:1px solid #e3ebe9;border-radius:14px;background:#fff;box-shadow:0 2px 8px rgba(15,43,51,.05) }
-  .admin-section-heading { display:flex;align-items:center;justify-content:space-between;margin-bottom:12px }
-  .admin-section-heading h2 { font-size:20px;font-weight:650 }.admin-section-heading p { margin:2px 0 0;color:#6b8086;font-size:12px }
-  .admin-create-form { display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,170px),1fr));align-items:end;gap:10px;margin-bottom:16px }
-  .admin-page label { display:grid;gap:4px;color:#40595f;font-size:12px;font-weight:600 }
-  .admin-page input:not([type=checkbox]),.admin-page select { width:100%;min-width:0;height:38px;box-sizing:border-box;padding:0 10px;border:1px solid #cbd8d5;border-radius:8px;background:#fff;color:#17383d;font:inherit }
-  .admin-page button { min-height:38px;padding:8px 14px;border:0;border-radius:8px;background:#0f6b73;color:#fff;font:inherit;font-weight:650;cursor:pointer;transition:background-color .15s ease }
-  .admin-page button:hover:not(:disabled) { background:#0b565d }
-  .admin-page button:disabled { opacity:.55;cursor:wait }
-  .admin-table-wrap { width:100%;overflow-x:auto;border-radius:12px }
-  .admin-table { width:100%;border-collapse:collapse;min-width:780px;background:#fff }
-  .admin-table th,.admin-table td { padding:9px 10px;border-bottom:1px solid #e8efed;text-align:left;vertical-align:middle }
-  .admin-table th { background:#f1f6f4;color:#31585a;font-size:11px;text-transform:uppercase;letter-spacing:.04em }
-  .admin-table td small { display:block;color:#6b8086;font-size:11px }
-  .admin-table td:last-child { white-space:normal;overflow-wrap:anywhere }
-  .admin-table td input:not([type=checkbox]),.admin-table td select { height:34px }
-  .admin-active { display:flex!important;grid-template-columns:auto 1fr!important;align-items:center;white-space:nowrap }
-  .admin-filters { display:flex;flex-wrap:wrap;align-items:end;gap:10px;margin:0 0 12px }
-  .admin-filters label { min-width:170px }
-  .admin-message { margin:10px 0;padding:10px 14px;border-radius:12px;font-weight:700 }
-  .admin-message.is-error { background:#fff0ee;color:#a23a32 }.admin-message.is-success { background:#e9f5ef;color:#216847 }
-  .admin-modules-editor { grid-column:1/-1;min-width:0;margin:6px 0;padding:14px;border:1px solid #d1e5df;border-radius:16px;background:#f4faf7;box-shadow:inset 1px 1px 0 #fff }
-  .admin-modules-editor legend { padding:0 7px;font-size:14px;font-weight:700;color:#245354 }
-  .admin-modules-top { display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;margin-bottom:11px }
-  .admin-module-count { font-size:12px;font-weight:700;color:#0c7771 }
-  .admin-page .admin-module-trigger { background:#e0efeb;color:#205d5d;border:1px solid #c3ddd5;font-size:12px;min-height:32px;padding:6px 10px }
-  .admin-page .admin-module-trigger:hover:not(:disabled) { background:#cbe5dc }
-  .admin-module-grid { display:grid;grid-template-columns:repeat(auto-fit,minmax(165px,1fr));gap:8px }
-  .admin-page .admin-module-item { display:flex;align-items:flex-start;gap:8px;padding:10px;border-radius:10px;border:1px solid #dae6e2;background:white;cursor:pointer;min-height:40px;box-sizing:border-box }
-  .admin-module-item input { accent-color:#0e8077;width:16px;height:16px;flex:none;margin:0 }
-  .admin-module-item.selected { border-color:#80c2b1;background:#e5f4ed;color:#135b50 }
-  .admin-module-item.unavailable { opacity:.58;cursor:not-allowed;background:#edf1f0 }
-  .admin-module-item span { font-size:12px;line-height:1.4 }.admin-module-item small { display:block;font-weight:400;font-size:10px;color:#6b8086 }
-  .admin-module-hint,.admin-module-warning,.admin-modules-loading { margin:10px 0 0;color:#617873;font-size:12px }
-  .admin-module-warning { color:#9a5315 }
-  .admin-module-row td { background:#f0f7f4;padding:13px!important }
-  .admin-module-detail { max-width:100%;display:grid;gap:8px }
-  .admin-module-actions { display:flex;gap:8px;justify-content:flex-end;flex-wrap:wrap }
-  .admin-create-form>.admin-modules-loading { grid-column:1/-1 }
-  @media(max-width:600px) { .admin-create-form { grid-template-columns:1fr 1fr }.admin-create-form button { grid-column:1/-1 }.admin-filters label { flex:1 1 130px } }
-  @media(max-width:380px) { .admin-create-form { grid-template-columns:1fr } }
-`;
-

@@ -1,4 +1,5 @@
 import "../styles/sidebar-compact.css";
+import "../styles/module-colors.css";
 import { lazy, Suspense, useCallback, useEffect, useRef, useState } from "react";
 import LoginPage from "../modules/authentification/Loginpage.jsx";
 import { CONSULTEO_LOGO_BASE64 } from "../assets/consulteoLogo.js";
@@ -385,6 +386,7 @@ function AppSidebar({ items, canManage, activeModule, onChange, onWarmCantine, o
           <div className="app-sidebar-group" key={label}><div className="app-sidebar-group-title">{label}</div>{group.map((item) => (
           <button
             key={item.id}
+            data-module={item.id}
             className={`app-sidebar-button${activeModule === item.id ? " is-active" : ""}`}
             type="button"
             title={item.label}
