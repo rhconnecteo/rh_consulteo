@@ -60,14 +60,25 @@ toutes les cinq secondes lorsque la page est visible.
 Le service peut marquer un dossier en cours, prêt à récupérer sur place,
 ou publier un PDF (5 Mio maximum) pour le rendre téléchargeable. Le collaborateur
 confirme la récupération. Une demande saisie manuellement peut être suivie
-depuis le compte qui l'a déposée, sans accès aux commentaires confidentiels
-ni au PDF. Le compte personnel associé de manière unique au matricule de
+depuis le compte qui l'a déposée, avec accès aux commentaires partagés de ce
+dossier, mais sans accès aux commentaires confidentiels ni au PDF. Le compte personnel associé de manière unique au matricule de
 destination peut aussi retrouver cette demande, télécharger le document et
 confirmer sa récupération. Les équipes assignées gardent leur accès au
 traitement. Le document n'est jamais exposé comme un fichier public.
 
-Au démarrage du backend, la table `consulteo.rh_service_requests`, ses index et les
-rôles QVCT/HRBP sont créés si nécessaire. Les PDF sont stockés dans cette table,
+Chaque dossier dispose d'un historique de commentaires dans les deux espaces
+(« Mes demandes » et traitement HRO, QVCT ou HRBP). Les participants autorisés
+peuvent ajouter des messages à tout statut, sans modifier le statut du dossier.
+Les nouveaux commentaires de traitement peuvent être partagés avec le compte
+demandeur ou réservés au collaborateur identifié. Les anciens commentaires
+sont conservés avec leur confidentialité d'origine. L'historique s'actualise
+automatiquement toutes les cinq secondes lorsque la page est visible.
+Ne pas saisir de données salariales ou bancaires confidentielles dans les messages
+partagés.
+
+Au démarrage du backend, les tables `consulteo.rh_service_requests` et
+`consulteo.rh_service_comments`, leurs index et les rôles QVCT/HRBP sont créés
+si nécessaire. Les PDF sont stockés dans cette table,
 donc inclus dans les sauvegardes PostgreSQL ; appliquer les règles internes de
 confidentialité, de rétention et de sauvegarde de l'entreprise.
 
@@ -105,7 +116,7 @@ pas déplacées. Les noms des six tables disciplinaires sont préfixés par
 | Cantine | cantine, cantine_settings, cantine_meals_available, cantine_addition_snapshots, cantine_mail_actions |
 | Hospitalisation / absences | hospitalisations, rh_absences |
 | Administration | app_roles, app_users, audit_logs, rh_information |
-| Services RH | rh_service_requests |
+| Services RH | rh_service_requests, rh_service_comments |
 | Sanction RH | sanction_dossiers, sanction_demex, sanction_decisions, sanction_historique, sanction_jours_feries, sanction_suivi_etapes |
 | Vues Sanction RH | v_suivi_dossiers, v_kpi_sanctions |
 

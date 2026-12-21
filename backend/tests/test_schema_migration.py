@@ -182,3 +182,85 @@ class PostgreSQLMigrationTests(unittest.TestCase):
             self.assertIsNone(self.scalar(f"SELECT to_regclass('{namespace}.{name}')"))
             self.assertTrue(self.scalar(f"SELECT to_regclass('consulteo.{target}') IS NOT NULL"))
         self.assertTrue(self.scalar("SELECT to_regclass('public.base') IS NOT NULL"))
+
+
+    def test_service_comment_thread_permissions_and_legacy_preservation(self):
+        from fastapi import HTTPException, Response
+        from sqlalchemy.orm import Session
+
+        ensure_consulteo_schema(self.connection)
+        Base.metadata.create_all(bind=self.connection)
+
+        @contextmanager
+        def same_connection():
+            yield self.connection
+
+        fake_engine = SimpleNamespace(begin=same_connection)
+        with patch.object(services, "engine", fake_engine):
+            services.init_services_rh()
+        self.execute("""INSERT INTO consulteo.app_roles(code,label)
+            VALUES ('collaborateur','Collaborateur'),('hro_sanction','HRO')""")
+
+        def make_user(name, role, matricule=None):
+            uid = self.connection.execute(text("""
+                INSERT INTO consulteo.app_users(username,password_hash,employee_number,role_id,is_active,failed_login_attempts)
+                SELECT :name,'test',:matricule,role_id,TRUE,0 FROM consulteo.app_roles WHERE code=:role
+                RETURNING user_id
+            """), {"name": name, "role": role, "matricule": matricule}).scalar_one()
+            return {"user_id": uid, "role": role, "username": name}
+
+        requester = make_user("demandeur_demo", "collaborateur")
+        recipient = make_user("collaborateur_demo", "collaborateur", "CN00001")
+        unrelated = make_user("autre_demo", "collaborateur", "CN00002")
+        hro = make_user("hro_demo", "hro_sanction")
+        qvct = make_user("qvct_demo", "qvct")
+        request_id = self.connection.execute(text("""
+            INSERT INTO consulteo.rh_service_requests
+                (demandeur_id,matricule,nom_prenoms,type_dossier,precisions,statut,commentaire,treated_by,saisie_manuelle)
+            VALUES (:uid,'CN00001','Collaborateur démo','attestation','Précision initiale','en_cours',
+                    'Ancien commentaire confidentiel',:staff,TRUE)
+            RETURNING id
+        """), {"uid": requester["user_id"], "staff": hro["user_id"]}).scalar_one()
+        with patch.object(services, "engine", fake_engine):
+            services.init_services_rh()
+            services.init_services_rh()
+        self.assertEqual(self.scalar("SELECT count(*) FROM consulteo.rh_service_comments"), 1)
+
+        session = Session(bind=self.connection, join_transaction_mode="create_savepoint")
+        self.addCleanup(session.close)
+        request = SimpleNamespace(state=SimpleNamespace())
+
+        def send(actor, space, message, private=False):
+            return services.create_comment(
+                request_id, services.CommentCreation(message=message, prive=private),
+                request, space, actor, session,
+            )
+
+        def read(actor, space):
+            return services.read_comments(request_id, Response(), space, actor, session)
+
+        services.treat(request_id, services.Treatment(statut="pret", commentaire="Document prêt",
+                       partager_commentaire=True), request, hro, session)
+        send(requester, "mine", "Merci, quand puis-je venir ?")
+        send(hro, "queue", "Passez au service HRO.")
+        send(hro, "queue", "Information privée", private=True)
+
+        manual = [m["message"] for m in read(requester, "mine")]
+        self.assertEqual(manual, ["Précision initiale", "Document prêt",
+                                 "Merci, quand puis-je venir ?", "Passez au service HRO."])
+        verified = [m["message"] for m in read(recipient, "mine")]
+        for value in manual + ["Ancien commentaire confidentiel", "Information privée"]:
+            self.assertIn(value, verified)
+        self.assertEqual([m["message"] for m in read(hro, "queue")], verified)
+
+        for actor, space in ((unrelated, "mine"), (qvct, "queue"), (requester, "queue")):
+            with self.assertRaises(HTTPException):
+                read(actor, space)
+            with self.assertRaises(HTTPException):
+                send(actor, space, "Accès interdit")
+        self.assertEqual(self.scalar("SELECT count(*) FROM consulteo.rh_service_comments"), 5)
+        self.assertEqual(self.scalar("SELECT statut FROM consulteo.rh_service_requests"), "pret")
+        session.close()
+        with patch.object(services, "engine", fake_engine):
+            services.init_services_rh()
+        self.assertEqual(self.scalar("SELECT count(*) FROM consulteo.rh_service_comments"), 5)

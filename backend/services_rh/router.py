@@ -71,6 +71,44 @@ def init_services_rh():
             CREATE INDEX IF NOT EXISTS ix_rh_service_requests_type
             ON consulteo.rh_service_requests (type_dossier, id DESC)
         """))
+        db.execute(text("""
+            CREATE TABLE IF NOT EXISTS consulteo.rh_service_comments (
+                id BIGSERIAL PRIMARY KEY,
+                request_id BIGINT NOT NULL REFERENCES consulteo.rh_service_requests(id) ON DELETE CASCADE,
+                author_id BIGINT REFERENCES consulteo.app_users(user_id) ON DELETE SET NULL,
+                author_role TEXT NOT NULL,
+                author_side TEXT NOT NULL CHECK (author_side IN ('collaborateur','service')),
+                message TEXT NOT NULL CHECK (length(btrim(message)) > 0),
+                visibility TEXT NOT NULL CHECK (visibility IN ('shared','recipient')),
+                origin TEXT NOT NULL CHECK (origin IN ('message','treatment','legacy')),
+                created_at TIMESTAMPTZ NOT NULL DEFAULT now()
+            )
+        """))
+        db.execute(text("""
+            CREATE INDEX IF NOT EXISTS ix_rh_service_comments_request
+            ON consulteo.rh_service_comments (request_id, id)
+        """))
+        db.execute(text("""
+            CREATE UNIQUE INDEX IF NOT EXISTS ux_rh_service_comments_legacy
+            ON consulteo.rh_service_comments (request_id) WHERE origin='legacy'
+        """))
+        # Preserve existing treatment comments without making formerly private
+        # information visible to a manually identified submitter.
+        db.execute(text("""
+            INSERT INTO consulteo.rh_service_comments
+                (request_id, author_id, author_role, author_side, message, visibility, origin, created_at)
+            SELECT r.id, r.treated_by,
+                CASE r.type_dossier WHEN 'attestation' THEN 'hro_sanction'
+                    WHEN 'fiche_paie' THEN 'qvct' ELSE 'hrbp' END,
+                'service', r.commentaire, 'recipient', 'legacy', COALESCE(r.ready_at, r.updated_at)
+            FROM consulteo.rh_service_requests r
+            WHERE length(btrim(r.commentaire)) > 0
+              AND NOT EXISTS (
+                SELECT 1 FROM consulteo.rh_service_comments c
+                WHERE c.request_id=r.id AND c.origin IN ('legacy','treatment')
+              )
+            ON CONFLICT (request_id) WHERE origin='legacy' DO NOTHING
+        """))
 
 
 def normalized_matricule(value):
@@ -170,6 +208,93 @@ class Creation(BaseModel):
 class Treatment(BaseModel):
     statut: Literal["en_cours", "pret", "refuse"]
     commentaire: str = Field(default="", max_length=2000)
+    # Backwards-compatible: an older client did not explicitly authorize
+    # sharing its treatment note with an unverified requesting account.
+    partager_commentaire: bool = False
+
+
+class CommentCreation(BaseModel):
+    message: str = Field(min_length=1, max_length=2000)
+    prive: bool = False
+
+    @field_validator("message")
+    @classmethod
+    def clean_message(cls, value):
+        value = value.strip()
+        if not value:
+            raise ValueError("Le commentaire ne peut pas être vide.")
+        return value
+
+
+CommentSpace = Literal["mine", "queue"]
+
+
+def comment_context(db, user, request_id, space):
+    """The thread follows exactly the existing request access boundaries."""
+    if space == "queue":
+        return staff_request(db, user, request_id), True, "service"
+    owner = owner_filter(db, user)
+    row = db.execute(text(
+        "SELECT " + COLS + " FROM consulteo.rh_service_requests WHERE id=:id AND ("
+        "(matricule=:matricule AND :matricule<>'') OR "
+        "(:matricule='' AND demandeur_id=:uid AND saisie_manuelle IS TRUE))"
+    ), {"id": request_id, **owner}).mappings().first()
+    if row is None:
+        raise HTTPException(404, "Demande introuvable.")
+    verified = bool(owner["matricule"] and owner["matricule"] == row["matricule"])
+    return row, verified, "collaborateur"
+
+
+def append_comment(db, request_id, user, message, side, visibility, origin="message"):
+    message = message.strip()
+    if not message:
+        return
+    db.execute(text("""
+        INSERT INTO consulteo.rh_service_comments
+            (request_id, author_id, author_role, author_side, message, visibility, origin)
+        VALUES (:id,:uid,:role,:side,:message,:visibility,:origin)
+    """), {"id": request_id, "uid": int(user["user_id"]), "role": user["role"],
+           "side": side, "message": message, "visibility": visibility, "origin": origin})
+
+
+@router.get("/demandes/{request_id}/commentaires")
+def read_comments(request_id: int, response: Response, espace: CommentSpace = "mine",
+                  user=Depends(current_user), db: Session = Depends(get_db)):
+    response.headers["Cache-Control"] = "no-store, private"
+    row, can_read_private, _ = comment_context(db, user, request_id, espace)
+    uid = int(user["user_id"])
+    result = []
+    # The original requester may read their own initial note. It is not a
+    # newly disclosed HR treatment note, and verified recipients can see it.
+    if (row["precisions"] or "").strip():
+        result.append({
+            "id": "initial", "author_side": "collaborateur",
+            "author_role": "collaborateur", "message": row["precisions"],
+            "visibility": "shared", "origin": "initial", "created_at": row["created_at"],
+            "mine": row["demandeur_id"] == uid,
+        })
+    rows = db.execute(text("""
+        SELECT id, author_side, author_role, message, visibility, origin, created_at,
+            COALESCE(author_id=:uid, FALSE) AS mine
+        FROM consulteo.rh_service_comments
+        WHERE request_id=:id AND (visibility='shared' OR :can_read_private)
+        ORDER BY created_at, id
+    """), {"id": request_id, "uid": uid, "can_read_private": can_read_private}).mappings()
+    result.extend(dict(item) for item in rows)
+    return result
+
+
+@router.post("/demandes/{request_id}/commentaires", status_code=201)
+def create_comment(request_id: int, payload: CommentCreation, request: Request,
+                   espace: CommentSpace = "mine", user=Depends(current_user), db: Session = Depends(get_db)):
+    _, _, side = comment_context(db, user, request_id, espace)
+    if payload.prive and side != "service":
+        raise HTTPException(403, "Seul le service chargé du dossier peut réserver un commentaire.")
+    append_comment(db, request_id, user, payload.message, side,
+                   "recipient" if payload.prive else "shared")
+    db.commit()
+    request.state.audit_summary = "Commentaire Services RH ajouté"
+    return {"ok": True}
 
 
 @router.get("/profil")
@@ -247,6 +372,8 @@ def treat(request_id: int, payload: Treatment, request: Request,
     check_treatment(row)
     if payload.statut == "refuse" and not payload.commentaire.strip():
         raise HTTPException(422, "Indiquez le motif du refus.")
+    append_comment(db, request_id, user, payload.commentaire, "service",
+                   "shared" if payload.partager_commentaire else "recipient", "treatment")
     db.execute(text("""
         UPDATE consulteo.rh_service_requests SET statut=:status, commentaire=:comment,
             treated_by=:uid, updated_at=now(),
@@ -277,7 +404,8 @@ async def publish_pdf(request_id: int, request: Request, user=Depends(current_us
         payload = json.loads(buffer)
         content = base64.b64decode(payload["pdf"], validate=True)
         comment = payload.get("commentaire", "")
-        if not isinstance(comment, str) or len(comment) > 2000:
+        share_comment = payload.get("partager_commentaire", False)
+        if not isinstance(comment, str) or len(comment) > 2000 or not isinstance(share_comment, bool):
             raise ValueError("Commentaire invalide")
     except (ValueError, KeyError, TypeError, AttributeError, binascii.Error):
         raise HTTPException(422, "Le fichier ou le commentaire est invalide.")
@@ -287,6 +415,8 @@ async def publish_pdf(request_id: int, request: Request, user=Depends(current_us
         raise HTTPException(422, "Le fichier n'est pas un PDF valide.")
     row = staff_request(db, user, request_id, lock=True)
     check_treatment(row)
+    append_comment(db, request_id, user, comment, "service",
+                   "shared" if share_comment else "recipient", "treatment")
     db.execute(text("""
         UPDATE consulteo.rh_service_requests SET statut='pret', document_pdf=:pdf, commentaire=:comment,
             treated_by=:uid, ready_at=now(), updated_at=now()

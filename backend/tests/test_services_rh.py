@@ -162,6 +162,56 @@ class ServicesRhTests(unittest.TestCase):
                 services.check_treatment({"statut": status})
             self.assertEqual(outcome.exception.status_code, 409)
 
+    def test_comment_fields_reject_blank_and_oversized_messages(self):
+        from pydantic import ValidationError
+        for value in ("   ", "a" * 2001):
+            with self.assertRaises(ValidationError):
+                services.CommentCreation(message=value)
+        self.assertEqual(services.CommentCreation(message=" Bonjour ").message, "Bonjour")
+
+    def test_manual_requester_can_open_only_own_thread(self):
+        db = MagicMock()
+        row = {"matricule": "CN01234", "demandeur_id": 7, "statut": "pret"}
+        db.execute.return_value.mappings.return_value.first.return_value = row
+        with patch.object(services, "verified_matricule", return_value=""):
+            result, private, side = services.comment_context(db, user(), 42, "mine")
+        self.assertEqual(result, row)
+        self.assertFalse(private)
+        self.assertEqual(side, "collaborateur")
+        self.assertEqual(db.execute.call_args.args[1], {"id": 42, "uid": 7, "matricule": ""})
+        self.assertIn("demandeur_id=:uid AND saisie_manuelle IS TRUE", str(db.execute.call_args.args[0]))
+
+    def test_thread_reuses_the_assigned_service_authorization(self):
+        for role, kind in services.ROLE_TYPE.items():
+            db = MagicMock()
+            db.execute.return_value.mappings.return_value.first.return_value = {"id": 42}
+            _, can_read_private, side = services.comment_context(db, user(role), 42, "queue")
+            self.assertTrue(can_read_private)
+            self.assertEqual(side, "service")
+            self.assertEqual(db.execute.call_args.args[1], {"id": 42, "kind": kind})
+
+    def test_private_message_cannot_be_created_by_collaborator(self):
+        db = MagicMock()
+        with patch.object(services, "comment_context", return_value=({}, True, "collaborateur")):
+            with self.assertRaises(HTTPException) as outcome:
+                services.create_comment(42, services.CommentCreation(message="test", prive=True),
+                                        FakeRequest(), "mine", user(), db)
+        self.assertEqual(outcome.exception.status_code, 403)
+        db.execute.assert_not_called()
+        db.commit.assert_not_called()
+
+    def test_status_note_visibility_requires_explicit_consent(self):
+        for share in (False, True):
+            db = MagicMock()
+            with patch.object(services, "staff_request", return_value={"statut": "en_cours"}):
+                services.treat(42, services.Treatment(statut="pret", commentaire="Disponible",
+                                                      partager_commentaire=share), FakeRequest(),
+                              user("hro_sanction"), db)
+            params = db.execute.call_args_list[0].args[1]
+            self.assertEqual(params["visibility"], "shared" if share else "recipient")
+            self.assertEqual(params["origin"], "treatment")
+            db.commit.assert_called_once()
+
     def test_invalid_pdf_cannot_be_published(self):
         db = MagicMock()
         body = json.dumps({"pdf": base64.b64encode(b"not pdf").decode()}).encode()
