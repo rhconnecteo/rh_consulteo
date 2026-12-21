@@ -8,27 +8,11 @@
 @media(max-width:1000px){.srh-options{grid-template-columns:1fr}.srh .srh-choice{min-height:auto}.srh-profile{grid-template-columns:1fr 1fr}.srh-profile label:last-child{grid-column:1/-1}}@media(max-width:650px){.srh-profile{grid-template-columns:1fr}.srh-kpis{grid-template-columns:repeat(2,minmax(0,1fr))}.srh-options{gap:8px}.srh-header{gap:10px}.srh-card-heading{align-items:flex-start}.srh-filters{width:100%}.srh-search,.srh-filters select{width:100%}.srh-form-actions button{width:100%}.srh-upload label{min-width:0}.srh-upload button{width:100%}}
 .srh-lookup-status{min-height:20px;margin-top:7px;color:var(--srh-muted);font-size:12px}.srh-lookup-error{color:#a23737}.srh-lookup-ok{display:inline-flex;align-items:center;gap:4px;color:#146b43;font-weight:600}.srh-privacy-note{font-size:12px!important;line-height:1.5;padding:8px 10px;border-radius:9px;background:#eaf2ef;margin-top:6px!important}
 
-/* Comment threads: separate messages, visible author and scope. */
-.srh-comments-button{display:inline-flex;align-items:center;gap:6px;color:#56449a;border-color:#dfd5f0;background:#f2ecfa}
-.srh-comments-button.active{outline:2px solid #8b73c9;outline-offset:1px}
-.srh-conversation{margin-top:20px;border:1px solid #e5dff0;border-radius:20px;padding:16px;background:linear-gradient(145deg,#fefcff,#f3effa);box-shadow:4px 6px 14px #67548715,inset 1px 1px 2px #fff;min-width:0}
-.srh-conversation-head{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:12px}
-.srh-conversation-head h3{margin:0;font-size:16px;color:#59458d}.srh-conversation-head p{font-size:12px;margin-top:3px}
-.srh-conversation-icon{width:42px;height:42px;display:grid;place-items:center;flex:none;border-radius:14px;color:#7150b3;background:linear-gradient(145deg,#fff,#e6d9fa);box-shadow:3px 4px 8px #7150b32b,inset 1px 1px 2px #fff}
-.srh-conversation-count{margin-left:auto;font-size:12px;font-weight:700;color:#65529a;background:#eae2f7;border-radius:20px;padding:6px 10px}
-.srh-comment-log{max-height:360px;min-height:90px;overflow:auto;display:flex;flex-direction:column;gap:12px;padding:12px;background:#fff;border:1px solid #e5dfef;border-radius:14px;scrollbar-color:#c8b9df #f3eff9;scrollbar-width:thin}
-.srh .srh-comment-empty{text-align:center;color:#796e88;font-size:13px;padding:17px}
-.srh-message{align-self:flex-start;max-width:min(90%,660px);min-width:0;border:1px solid #e5def3;border-radius:15px 15px 15px 4px;background:#f4effa;padding:10px 12px;box-shadow:2px 3px 7px #69519010}
-.srh-message.own{align-self:flex-end;background:#e1f3ee;border-color:#c5e5da;border-radius:15px 15px 4px 15px}
-.srh-message-meta{display:flex;align-items:baseline;gap:8px 15px;flex-wrap:wrap;margin-bottom:5px}.srh-message-meta strong{color:#5c4496;font-size:12px}.srh-message.own .srh-message-meta strong{color:#146d60}.srh-message-meta time{font-size:11px;color:#706a83}
-.srh-message-tags{display:flex;gap:5px;flex-wrap:wrap;margin-bottom:4px}.srh-message-tags:empty{display:none}
-.srh-message-tags span{padding:2px 6px;border-radius:7px;background:#e4dcf3;color:#5f4b95;font-size:10px;font-weight:700}.srh-message-tags .srh-private-tag{background:#fff0cf;color:#79520a}
-.srh .srh-message p{white-space:pre-wrap;overflow-wrap:anywhere;color:#283c4a;font-size:13px}
-.srh-comment-composer{display:grid;gap:8px;margin-top:14px}
-.srh-comment-composer textarea{background:#fff;border-color:#d7cce9}
+/* A single comment in the list, without a chat or a conversation button. */
+.srh-comment-cell{width:28%;min-width:200px;white-space:pre-wrap;overflow-wrap:anywhere}
+.srh-document-list{display:grid;gap:8px}
+.srh-document-item{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;padding:10px 12px;border:1px solid #e0ebe7;border-radius:11px}
+.srh-document-item small{display:block;margin-top:3px}
 .srh .srh-share-choice{display:flex;align-items:center;gap:8px;font-size:12px;font-weight:600;color:#4e436b;margin:8px 0 0}
 .srh-share-choice input{width:17px;height:17px;accent-color:#7150b3;flex:none;margin:0}
 .srh .srh-comment-hint{font-size:12px;line-height:1.5;color:#706680}
-.srh-comment-actions{display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap}
-.srh-comment-actions small{color:#7a7088;font-size:12px}
-@media(max-width:650px){.srh-conversation{padding:11px}.srh-message{max-width:96%}.srh-conversation-count{margin-left:0}.srh-comment-log{max-height:300px}.srh-comment-actions button{flex:1}}

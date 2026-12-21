@@ -133,7 +133,7 @@ class ServicesRhTests(unittest.TestCase):
         self.assertFalse(result[0]["peut_recuperer"])
         self.assertEqual(result[0]["commentaire"], "")
         self.assertEqual(result[0]["precisions"], "")
-        self.assertEqual(db.execute.call_args.args[1], {"uid": 7, "matricule": ""})
+        self.assertEqual(db.execute.call_args.args[1], {"uid": 7, "matricule": "", "can_read_private": False})
 
     def test_verified_recipient_can_access_request_submitted_on_their_behalf(self):
         db = MagicMock()

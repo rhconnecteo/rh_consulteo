@@ -26,6 +26,15 @@ COLS = """id, demandeur_id, matricule, nom_prenoms, fonction, type_dossier,
     precisions, statut, commentaire, created_at, updated_at, ready_at, collected_at,
     (document_pdf IS NOT NULL) AS document_disponible"""
 
+# One visible comment per request in the lists. Never fall back to the raw
+# treatment note, which may be confidential for a manually identified requester.
+LATEST_COMMENT = """COALESCE(
+    (SELECT c.message FROM consulteo.rh_service_comments c
+     WHERE c.request_id=r.id AND (c.visibility='shared' OR :can_read_private)
+     ORDER BY c.created_at DESC, c.id DESC LIMIT 1),
+    NULLIF(btrim(r.precisions), ''), ''
+) AS dernier_commentaire"""
+
 
 def init_services_rh():
     with engine.begin() as db:
@@ -334,10 +343,10 @@ def my_requests(response: Response, user=Depends(current_user), db: Session = De
     response.headers["Cache-Control"] = "no-store"
     owner = owner_filter(db, user)
     rows = db.execute(text(
-        "SELECT " + COLS + " FROM consulteo.rh_service_requests WHERE "
+        "SELECT " + COLS + ", " + LATEST_COMMENT + " FROM consulteo.rh_service_requests r WHERE "
         "(matricule=:matricule AND :matricule<>'') OR "
         "(:matricule='' AND demandeur_id=:uid AND saisie_manuelle IS TRUE) ORDER BY id DESC"
-    ), owner).mappings()
+    ), {**owner, "can_read_private": bool(owner["matricule"])}).mappings()
     result = []
     for row in rows:
         item = dict(row)
@@ -355,8 +364,8 @@ def my_requests(response: Response, user=Depends(current_user), db: Session = De
 def queue(response: Response, user=Depends(current_user), db: Session = Depends(get_db)):
     response.headers["Cache-Control"] = "no-store"
     rows = db.execute(text(
-        "SELECT " + COLS + " FROM consulteo.rh_service_requests WHERE type_dossier=:kind ORDER BY id DESC"
-    ), {"kind": assigned_type(user)}).mappings()
+        "SELECT " + COLS + ", " + LATEST_COMMENT + " FROM consulteo.rh_service_requests r WHERE type_dossier=:kind ORDER BY id DESC"
+    ), {"kind": assigned_type(user), "can_read_private": True}).mappings()
     return [dict(row) for row in rows]
 
 

@@ -66,13 +66,16 @@ destination peut aussi retrouver cette demande, télécharger le document et
 confirmer sa récupération. Les équipes assignées gardent leur accès au
 traitement. Le document n'est jamais exposé comme un fichier public.
 
-Chaque dossier dispose d'un historique de commentaires dans les deux espaces
-(« Mes demandes » et traitement HRO, QVCT ou HRBP). Les participants autorisés
-peuvent ajouter des messages à tout statut, sans modifier le statut du dossier.
-Les nouveaux commentaires de traitement peuvent être partagés avec le compte
-demandeur ou réservés au collaborateur identifié. Les anciens commentaires
-sont conservés avec leur confidentialité d'origine. L'historique s'actualise
-automatiquement toutes les cinq secondes lorsque la page est visible.
+La liste « Mes demandes » affiche un seul commentaire par dossier, le dernier
+visible par le compte connecté (ou les précisions initiales en l'absence de
+nouveau commentaire). Il n'y a plus de colonne Actions dans cette liste ;
+le téléchargement et la confirmation de récupération restent disponibles dans
+la section séparée « Documents disponibles » pour les comptes autorisés.
+Les services HRO, QVCT et HRBP conservent leurs actions de traitement et
+peuvent enregistrer un commentaire indépendamment du statut. L'historique
+est conservé en base, sans conversation affichée. Les commentaires réservés
+restent accessibles uniquement au collaborateur identifié et au service assigné.
+Les listes s'actualisent automatiquement toutes les cinq secondes.
 Ne pas saisir de données salariales ou bancaires confidentielles dans les messages
 partagés.
 

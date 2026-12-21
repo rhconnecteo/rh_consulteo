@@ -239,6 +239,11 @@ class PostgreSQLMigrationTests(unittest.TestCase):
         def read(actor, space):
             return services.read_comments(request_id, Response(), space, actor, session)
 
+        self.assertEqual(services.my_requests(Response(), requester, session)[0]["dernier_commentaire"],
+                         "Précision initiale")
+        self.assertEqual(services.my_requests(Response(), recipient, session)[0]["dernier_commentaire"],
+                         "Ancien commentaire confidentiel")
+
         services.treat(request_id, services.Treatment(statut="pret", commentaire="Document prêt",
                        partager_commentaire=True), request, hro, session)
         send(requester, "mine", "Merci, quand puis-je venir ?")
@@ -252,6 +257,18 @@ class PostgreSQLMigrationTests(unittest.TestCase):
         for value in manual + ["Ancien commentaire confidentiel", "Information privée"]:
             self.assertIn(value, verified)
         self.assertEqual([m["message"] for m in read(hro, "queue")], verified)
+
+        # Lists expose just the latest comment the current account may read.
+        # A private comment must never replace the last shared comment in a
+        # manually submitted request's public-facing summary.
+        self.assertEqual(services.my_requests(Response(), requester, session)[0]["dernier_commentaire"],
+                         "Passez au service HRO.")
+        self.assertEqual(services.my_requests(Response(), recipient, session)[0]["dernier_commentaire"],
+                         "Information privée")
+        self.assertEqual(services.queue(Response(), hro, session)[0]["dernier_commentaire"],
+                         "Information privée")
+        self.assertEqual(services.my_requests(Response(), unrelated, session), [])
+        self.assertEqual(services.queue(Response(), qvct, session), [])
 
         for actor, space in ((unrelated, "mine"), (qvct, "queue"), (requester, "queue")):
             with self.assertRaises(HTTPException):
