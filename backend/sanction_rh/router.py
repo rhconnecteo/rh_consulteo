@@ -293,7 +293,16 @@ def suivi_form(db,id):
     d["echeance_remise_demex"]=deadline(j,1,"jours",h)
     d["echeance_reponse_demex"]=deadline(j,4,"jours",h)
     d["echeance_epl"]=deadline(d["date_convocation_epl"],72,"heures",h) if d["date_convocation_epl"] else None
-    d["echeance_notification"]=deadline(d["date_reelle_epl"],3,"jours",h) if d["date_reelle_epl"] else deadline(j,6,"jours",h) if d["decision"] in ("Sanction 1er degré","Sanction 2e degré") else None
+    # Expose the potential J+6 due date even before the HRO saves a decision.
+    # The actual notification due date and KPIs remain conditional on the saved decision.
+    d["echeance_notification_degre"]=deadline(j,6,"jours",h)
+    d["jours_feries"]=[day.isoformat() for day in sorted(h)]
+    if d["decision"] in ("Sanction 1er degré","Sanction 2e degré"):
+        d["echeance_notification"]=d["echeance_notification_degre"]
+    elif d["decision"]=="Procédure EPL" and d["date_reelle_epl"]:
+        d["echeance_notification"]=deadline(d["date_reelle_epl"],3,"jours",h)
+    else:
+        d["echeance_notification"]=None
     items=[("DEMEX remise",d["date_reelle_demex"],d["echeance_remise_demex"]),("Réception de réponse DEMEX",d["date_reception_reponse_demex"],d["echeance_reponse_demex"])]
     if d["decision"]=="Procédure EPL":
         items += [("Convocation EPL",d["date_convocation_epl"],deadline(j,6,"jours",h)),("EPL réalisé",d["date_reelle_epl"],d["echeance_epl"]),("Notification de la sanction",d["date_notification_finale"],d["echeance_notification"])]

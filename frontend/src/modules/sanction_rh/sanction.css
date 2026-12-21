@@ -266,8 +266,8 @@
 .san-summary-tile strong {color:var(--tone-ink);font-size:13px;line-height:1.25;overflow-wrap:anywhere;display:block;}
 .san-stage-card {
   position:relative;display:grid;gap:14px;min-width:0;padding:14px 16px 16px;
-  border:1px solid #e6dfee;border-left:4px solid var(--status-ink);border-radius:19px;
-  background:linear-gradient(145deg,#fff 20%,#fcfbfe);
+  border:1px solid #e6dfee;border-radius:19px;
+  background:#fff;
   box-shadow:4px 6px 14px #56466d13,inset 2px 2px 4px #fff;
 }
 .san-stage-heading {
@@ -345,7 +345,7 @@
   .san-bars,.san-filters,.san-holidays form {grid-template-columns:1fr;}
   .san-table :is(th,td) {padding:10px;}
   .sanction-page footer {justify-content:space-between;gap:8px;}
-  .san-stage-card {padding:10px;border-left-width:3px;border-radius:16px;gap:12px;}
+  .san-stage-card {padding:10px;border-radius:16px;gap:12px;}
   .san-stage-heading {padding:7px 9px;gap:8px;}
   .san-stage-heading-icon {width:31px;height:31px;border-radius:10px;}
   .san-stage-row {grid-template-columns:32px minmax(0,1fr) 8px;gap:7px;padding:10px 8px;}
