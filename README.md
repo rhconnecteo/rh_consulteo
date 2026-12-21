@@ -4,7 +4,7 @@ Application RH : consultations OSTIE, cantine, informations RH et administration
 
 ## Développement
 
-Configurer `backend/.env` (DATABASE_URL, AUTH_SECRET, SWAGGER_USERNAME, SWAGGER_PASSWORD, RH_USERNAME et RH_PASSWORD pour l'initialisation). Les rôles doivent être provisionnés dans PostgreSQL avant le premier démarrage.
+Configurer `backend/.env` (DATABASE_URL, AUTH_SECRET, SWAGGER_USERNAME, SWAGGER_PASSWORD, RH_USERNAME et RH_PASSWORD pour l'initialisation). Les rôles doivent être provisionnés dans `consulteo.app_roles` avant le premier démarrage (sur une base neuve, le premier lancement crée la structure puis signale les rôles manquants).
 
 ```sh
 docker compose up --build
@@ -66,7 +66,7 @@ destination peut aussi retrouver cette demande, télécharger le document et
 confirmer sa récupération. Les équipes assignées gardent leur accès au
 traitement. Le document n'est jamais exposé comme un fichier public.
 
-Au démarrage du backend, la table `public.rh_service_requests`, ses index et les
+Au démarrage du backend, la table `consulteo.rh_service_requests`, ses index et les
 rôles QVCT/HRBP sont créés si nécessaire. Les PDF sont stockés dans cette table,
 donc inclus dans les sauvegardes PostgreSQL ; appliquer les règles internes de
 confidentialité, de rétention et de sauvegarde de l'entreprise.
@@ -78,7 +78,7 @@ création d'un compte ou ouvrir le bouton « Modules » de la ligne d'un compte
 existant, puis enregistrer. Les cases sont limitées aux capacités du rôle ;
 les droits d’action des rôles ne sont pas modifiés.
 
-`app_users.allowed_modules` est ajouté automatiquement au démarrage du backend.
+`consulteo.app_users.allowed_modules` est ajouté automatiquement au démarrage du backend.
 La valeur SQL NULL conserve les accès habituels du rôle, tandis qu'un tableau
 JSON (y compris un tableau vide) représente une personnalisation. Le bouton
 « Rétablir les accès du rôle » revient à NULL. Le système empêche un
@@ -89,3 +89,87 @@ ouvertes reconsultent `/auth/me` toutes les deux secondes : un module désattrib
 disparaît et, s'il était affiché, l'application revient à un module autorisé
 ou à un écran sans module. Les informations publiques de la page de connexion
 restent accessibles.
+
+
+## Schéma PostgreSQL dédié : consulteo
+
+Tous les objets propres à Consulteo résident désormais dans le schéma
+`consulteo` de la **même base PostgreSQL**. Le référentiel partagé
+`public.base` reste à sa place et les tables des autres applications ne sont
+pas déplacées. Les noms des six tables disciplinaires sont préfixés par
+`sanction_` pour faciliter le diagnostic.
+
+| Module | Tables dans `consulteo` |
+|---|---|
+| Consultation | rdvostie, ostie_presence, blocked_slots |
+| Cantine | cantine, cantine_settings, cantine_meals_available, cantine_addition_snapshots, cantine_mail_actions |
+| Hospitalisation / absences | hospitalisations, rh_absences |
+| Administration | app_roles, app_users, audit_logs, rh_information |
+| Services RH | rh_service_requests |
+| Sanction RH | sanction_dossiers, sanction_demex, sanction_decisions, sanction_historique, sanction_jours_feries, sanction_suivi_etapes |
+| Vues Sanction RH | v_suivi_dossiers, v_kpi_sanctions |
+
+### Installation existante : migration obligatoire
+
+**Prévoir un créneau de maintenance et une sauvegarde restaurable**. Tester sur
+une copie de la base, vérifier que les tables de la liste appartiennent bien à
+Consulteo et que les autres applications / rapports SQL ne dépendent pas de
+leurs anciens noms. Les requêtes Power BI/SQL existantes devront qualifier les
+nouveaux noms. Ne pas appliquer pendant que l'ancien backend exécute des écritures.
+
+Pour un déploiement Docker Compose de développement :
+
+```bash
+docker compose stop backend
+git pull origin main
+docker compose build backend
+
+# Diagnostic uniquement : aucun changement de schéma.
+docker compose run --rm --no-deps backend python -m schema_migration
+
+# Après la sauvegarde, le diagnostic et validation de la base cible :
+docker compose run --rm --no-deps backend python -m schema_migration --apply
+
+docker compose up -d --build
+```
+
+Pour la production, utiliser les mêmes commandes Compose avec
+`-f docker-compose.production.yml`. Ne pas redémarrer le backend si la migration
+échoue. Pour une base ancienne, le nouveau backend refuse de démarrer tant que
+des objets historiques existent : il ne crée pas de tables vides qui
+masqueraient les données historiques.
+
+Alternative graphique dans pgAdmin : avec le rôle PostgreSQL propriétaire
+des objets (idéalement le rôle déjà utilisé par Consulteo), ouvrir le Query Tool
+sur la bonne base et exécuter intégralement
+[`backend/migrations/001_consulteo_schema.sql`](backend/migrations/001_consulteo_schema.sql)
+après l'arrêt du backend et la sauvegarde. Le bloc est atomique ; une erreur
+annule tous les déplacements. Relancer le fichier est sans effet si tout a
+déjà été déplacé. Ne pas supprimer un objet en double : analyser les deux
+versions avant de décider comment les réconcilier.
+
+La migration utilise des déplacements PostgreSQL `ALTER ... SET SCHEMA`, non
+des copies ni des suppressions de lignes. Elle conserve les objets d'origine,
+les données (y compris PDF et mots de passe hachés), clés, index, contraintes
+et séquences possédées par les tables. Le schéma historique `sanction_rh`
+n'est pas supprimé. Le rôle du backend doit disposer des droits nécessaires
+sur le nouveau schéma ; si le SQL est exécuté avec un autre rôle propriétaire,
+faire configurer les droits ciblés par l'administrateur de la base. Ne pas
+accorder de privilèges d'accès à PUBLIC sur les données RH.
+
+### Diagnostic après migration
+
+Dans pgAdmin, rafraîchir **Schemas → consulteo → Tables / Views**. Vérification :
+
+```sql
+SELECT table_name, table_type
+FROM information_schema.tables
+WHERE table_schema = 'consulteo'
+ORDER BY table_type, table_name;
+
+SELECT to_regclass('public.base') AS referentiel_partage;
+```
+
+Pour revenir à l'ancien code, une restauration de la sauvegarde ou une migration
+inverse explicitement préparée est nécessaire ; ne pas relancer un ancien
+backend sur des tables déjà déplacées.

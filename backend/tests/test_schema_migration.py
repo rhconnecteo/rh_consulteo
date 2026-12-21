@@ -1,0 +1,184 @@
+"""Schema migration tests. Live PostgreSQL checks use an explicit disposable DB."""
+import os
+import re
+import unittest
+from contextlib import contextmanager
+from types import SimpleNamespace
+from unittest.mock import MagicMock, patch
+
+os.environ.setdefault("DATABASE_URL", "postgresql+psycopg://test:test@localhost/test")
+os.environ.setdefault("AUTH_SECRET", "unit-test-secret-not-used-in-production")
+os.environ.setdefault("SWAGGER_USERNAME", "test")
+os.environ.setdefault("SWAGGER_PASSWORD", "test")
+
+from sqlalchemy import create_engine, select, text
+from sqlalchemy.engine import make_url
+from database import Base
+import models
+from cantine import models as cantine_models
+from modules.absences import models as absence_models
+from services_rh import router as services
+from sanction_rh import router as sanctions
+from schema_migration import (
+    MIGRATION_FILE, PUBLIC_TABLES, RELATIONS, SCHEMA,
+    ensure_consulteo_schema, migration_plan,
+)
+
+
+class SchemaPlanTests(unittest.TestCase):
+    def test_migration_and_application_agree_on_every_relation(self):
+        mappings = tuple(re.findall(
+            r"\('([^']+)','([^']+)','([^']+)','(table|view)'\)",
+            MIGRATION_FILE.read_text(encoding="utf-8"),
+        ))
+        self.assertEqual(mappings, RELATIONS)
+        self.assertEqual(sum(kind == "table" for _, _, _, kind in RELATIONS), 21)
+        self.assertEqual(sum(kind == "view" for _, _, _, kind in RELATIONS), 2)
+        self.assertFalse(any(name == "base" for _, name, _, _ in RELATIONS))
+        self.assertEqual(
+            set(Base.metadata.tables),
+            {f"{SCHEMA}.{name}" for name in PUBLIC_TABLES if name != "rh_service_requests"},
+        )
+        query = str(select(models.AppUser))
+        self.assertIn("consulteo.app_users", query)
+
+    def test_plan_never_touches_other_tables_and_conflicts_are_blockers(self):
+        objects = {
+            ("public", "base"): "r",
+            ("public", "unrelated"): "r",
+            ("public", "rdvostie"): "r",
+            ("public", "app_users"): "r",
+            ("consulteo", "app_users"): "r",
+            ("sanction_rh", "v_kpi_sanctions"): "v",
+            ("consulteo", "rh_information"): "r",
+            ("consulteo", "demex"): "r",
+        }
+        plan = {old: state for old, _, state in migration_plan(objects)}
+        self.assertEqual(plan["public.rdvostie"], "DEPLACER")
+        self.assertEqual(plan["public.app_users"], "CONFLIT")
+        self.assertEqual(plan["sanction_rh.v_kpi_sanctions"], "DEPLACER")
+        self.assertEqual(plan["sanction_rh.demex"], "CONFLIT_NOM")
+        self.assertEqual(plan["public.rh_information"], "DEJA_MIGRE")
+        self.assertNotIn("public.base", plan)
+        self.assertNotIn("public.unrelated", plan)
+
+    def test_startup_refuses_legacy_objects(self):
+        connection = MagicMock()
+        with patch("schema_migration.catalog", return_value={("public", "app_users"): "r"}), patch(
+            "schema_migration.assert_default_schema_supported"
+        ):
+            with self.assertRaisesRegex(RuntimeError, "Migration Consulteo nécessaire"):
+                ensure_consulteo_schema(connection)
+        executed = " ".join(str(call.args[0]) for call in connection.execute.call_args_list)
+        self.assertNotIn("CREATE SCHEMA", executed)
+
+
+TEST_URL = os.environ.get("CONSULTEO_SCHEMA_TEST_URL")
+
+
+@unittest.skipUnless(TEST_URL, "PostgreSQL de test non configuré")
+class PostgreSQLMigrationTests(unittest.TestCase):
+    def setUp(self):
+        url = make_url(TEST_URL)
+        if url.database != "consulteo_schema_test":
+            self.fail("Utilisez exclusivement une base jetable nommée consulteo_schema_test.")
+        self.engine = create_engine(url.set(drivername="postgresql+psycopg"))
+        self.connection = self.engine.connect()
+        self.tx = self.connection.begin()
+        self.addCleanup(self.engine.dispose)
+        self.addCleanup(self.connection.close)
+        self.addCleanup(self.tx.rollback)
+        self.assertFalse(self.scalar("""
+            SELECT EXISTS(SELECT 1 FROM pg_catalog.pg_namespace
+            WHERE nspname IN ('consulteo','sanction_rh'))
+        """), "Les schémas de test doivent être absents au départ")
+
+    def execute(self, sql):
+        return self.connection.execute(text(sql))
+
+    def scalar(self, sql):
+        return self.execute(sql).scalar_one()
+
+    def migrate(self):
+        self.execute(MIGRATION_FILE.read_text(encoding="utf-8"))
+
+    def test_relocation_preserves_rows_oids_sequences_fk_views_and_pdf(self):
+        self.execute("CREATE SCHEMA sanction_rh")
+        self.execute("CREATE TABLE public.base (id BIGSERIAL PRIMARY KEY, matricule TEXT)")
+        self.execute("INSERT INTO public.base(matricule) VALUES ('CN_TEST')")
+        self.execute("CREATE TABLE public.unrelated (id INT)")
+        self.execute("CREATE TABLE public.app_roles (role_id BIGSERIAL PRIMARY KEY, code TEXT)")
+        self.execute("INSERT INTO public.app_roles(code) VALUES ('rh')")
+        self.execute("""CREATE TABLE public.app_users (
+            user_id BIGSERIAL PRIMARY KEY, role_id BIGINT REFERENCES public.app_roles(role_id),
+            username TEXT)""")
+        self.execute("INSERT INTO public.app_users(role_id,username) VALUES (1,'test')")
+        self.execute("""CREATE TABLE public.rh_service_requests (
+            id BIGSERIAL PRIMARY KEY, demandeur_id BIGINT REFERENCES public.app_users(user_id),
+            document_pdf BYTEA)""")
+        self.execute("INSERT INTO public.rh_service_requests(demandeur_id,document_pdf) VALUES (1,decode('25504446','hex'))")
+        self.execute("CREATE TABLE sanction_rh.dossiers (id BIGSERIAL PRIMARY KEY, statut TEXT)")
+        self.execute("INSERT INTO sanction_rh.dossiers(statut) VALUES ('test')")
+        self.execute("CREATE TABLE sanction_rh.demex (dossier_id BIGINT PRIMARY KEY REFERENCES sanction_rh.dossiers(id))")
+        self.execute("INSERT INTO sanction_rh.demex VALUES (1)")
+        self.execute("CREATE VIEW sanction_rh.v_suivi_dossiers AS SELECT * FROM sanction_rh.dossiers")
+        self.execute("CREATE VIEW sanction_rh.v_kpi_sanctions AS SELECT * FROM sanction_rh.demex")
+        special = {
+            ("public","app_roles"), ("public","app_users"), ("public","rh_service_requests"),
+            ("sanction_rh","dossiers"), ("sanction_rh","demex"),
+        }
+        for namespace, name, _, object_type in RELATIONS:
+            if object_type == "table" and (namespace, name) not in special:
+                self.execute(f"CREATE TABLE {namespace}.{name} (id BIGSERIAL PRIMARY KEY)")
+                self.execute(f"INSERT INTO {namespace}.{name} DEFAULT VALUES")
+        oid_before = {
+            (namespace, name): self.scalar(f"SELECT '{namespace}.{name}'::regclass::oid")
+            for namespace, name, _, _ in RELATIONS
+        }
+        base_before = self.scalar("SELECT 'public.base'::regclass::oid")
+        self.migrate()
+        for namespace, name, target, object_type in RELATIONS:
+            self.assertIsNone(self.scalar(f"SELECT to_regclass('{namespace}.{name}')"))
+            self.assertEqual(self.scalar(f"SELECT 'consulteo.{target}'::regclass::oid"),
+                             oid_before[namespace,name])
+            self.assertEqual(self.scalar(f"SELECT count(*) FROM consulteo.{target}"), 1)
+        self.assertEqual(self.scalar("SELECT 'public.base'::regclass::oid"), base_before)
+        self.assertEqual(self.scalar("SELECT matricule FROM public.base"), "CN_TEST")
+        self.assertTrue(self.scalar("SELECT to_regclass('public.unrelated') IS NOT NULL"))
+        self.assertEqual(self.scalar("SELECT encode(document_pdf,'hex') FROM consulteo.rh_service_requests"), "25504446")
+        self.assertEqual(self.scalar("""INSERT INTO consulteo.app_users(role_id,username)
+            VALUES (1,'second') RETURNING user_id"""), 2)
+        self.assertTrue(self.scalar("SELECT pg_get_serial_sequence('consulteo.sanction_dossiers','id') LIKE 'consulteo.%'"))
+        with self.assertRaises(Exception), self.connection.begin_nested():
+            self.execute("INSERT INTO consulteo.sanction_demex VALUES (999)")
+        self.migrate()  # Second execution is a no-op.
+        ensure_consulteo_schema(self.connection)
+
+    def test_duplicate_rolls_back_all_moves(self):
+        self.execute("CREATE SCHEMA consulteo")
+        self.execute("CREATE TABLE public.rdvostie (id INT)")
+        self.execute("INSERT INTO public.rdvostie VALUES (1)")
+        self.execute("CREATE TABLE public.app_users (id INT)")
+        self.execute("CREATE TABLE consulteo.app_users (id INT)")
+        with self.assertRaisesRegex(Exception, "Conflit"), self.connection.begin_nested():
+            self.migrate()
+        self.assertEqual(self.scalar("SELECT id FROM public.rdvostie"), 1)
+        self.assertIsNone(self.scalar("SELECT to_regclass('consulteo.rdvostie')"))
+
+    def test_fresh_schema_creates_all_application_relations(self):
+        self.execute("CREATE TABLE public.base (matricule TEXT)")
+        ensure_consulteo_schema(self.connection)
+        Base.metadata.create_all(bind=self.connection)
+
+        @contextmanager
+        def same_connection():
+            yield self.connection
+
+        fake_engine = SimpleNamespace(begin=same_connection)
+        with patch.object(services, "engine", fake_engine), patch.object(sanctions, "engine", fake_engine):
+            sanctions.init_sanctions()
+            services.init_services_rh()
+        for namespace, name, target, _ in RELATIONS:
+            self.assertIsNone(self.scalar(f"SELECT to_regclass('{namespace}.{name}')"))
+            self.assertTrue(self.scalar(f"SELECT to_regclass('consulteo.{target}') IS NOT NULL"))
+        self.assertTrue(self.scalar("SELECT to_regclass('public.base') IS NOT NULL"))

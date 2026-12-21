@@ -15,8 +15,7 @@ DECISIONS = ["Sans sanction", "Sanction 1er degré", "Sanction 2e degré", "Proc
 
 def init_sanctions():
     with engine.begin() as db:
-        db.execute(text("CREATE SCHEMA IF NOT EXISTS sanction_rh"))
-        db.execute(text("""CREATE TABLE IF NOT EXISTS sanction_rh.dossiers (
+        db.execute(text("""CREATE TABLE IF NOT EXISTS consulteo.sanction_dossiers (
             id BIGSERIAL PRIMARY KEY, ref_dossier TEXT UNIQUE,
             demandeur_id BIGINT NOT NULL, demandeur TEXT NOT NULL,
             matricule TEXT NOT NULL, nom_prenoms TEXT NOT NULL, fonction TEXT, service TEXT,
@@ -26,25 +25,25 @@ def init_sanctions():
             date_reception_rh TIMESTAMPTZ, date_retour_rh TIMESTAMPTZ,
             observations_rh TEXT, date_cloture TIMESTAMPTZ, updated_at TIMESTAMPTZ NOT NULL DEFAULT now()
         )"""))
-        db.execute(text("""CREATE TABLE IF NOT EXISTS sanction_rh.demex (
-            dossier_id BIGINT PRIMARY KEY REFERENCES sanction_rh.dossiers(id),
+        db.execute(text("""CREATE TABLE IF NOT EXISTS consulteo.sanction_demex (
+            dossier_id BIGINT PRIMARY KEY REFERENCES consulteo.sanction_dossiers(id),
             date_reelle_demex TIMESTAMPTZ, echeance_remise_demex TIMESTAMPTZ,
             date_reception_reponse_demex TIMESTAMPTZ, echeance_reponse_demex TIMESTAMPTZ,
             analyse_reponse TEXT
         )"""))
-        db.execute(text("""CREATE TABLE IF NOT EXISTS sanction_rh.decisions (
-            dossier_id BIGINT PRIMARY KEY REFERENCES sanction_rh.dossiers(id),
+        db.execute(text("""CREATE TABLE IF NOT EXISTS consulteo.sanction_decisions (
+            dossier_id BIGINT PRIMARY KEY REFERENCES consulteo.sanction_dossiers(id),
             decision TEXT, type_sanction TEXT, date_notification_degre TIMESTAMPTZ,
             date_convocation_epl TIMESTAMPTZ, echeance_epl TIMESTAMPTZ, date_reelle_epl TIMESTAMPTZ,
             echeance_notification TIMESTAMPTZ, date_notification_finale TIMESTAMPTZ
         )"""))
-        db.execute(text("""CREATE TABLE IF NOT EXISTS sanction_rh.historique (
-            id BIGSERIAL PRIMARY KEY, dossier_id BIGINT NOT NULL REFERENCES sanction_rh.dossiers(id),
+        db.execute(text("""CREATE TABLE IF NOT EXISTS consulteo.sanction_historique (
+            id BIGSERIAL PRIMARY KEY, dossier_id BIGINT NOT NULL REFERENCES consulteo.sanction_dossiers(id),
             utilisateur_id BIGINT NOT NULL, utilisateur TEXT NOT NULL,
             ancien_statut TEXT, nouveau_statut TEXT NOT NULL, commentaire TEXT,
             date_action TIMESTAMPTZ NOT NULL DEFAULT now()
         )"""))
-        db.execute(text("""CREATE OR REPLACE VIEW sanction_rh.v_suivi_dossiers AS
+        db.execute(text("""CREATE OR REPLACE VIEW consulteo.v_suivi_dossiers AS
             SELECT d.id,d.ref_dossier,d.demandeur_id,d.demandeur,d.matricule,d.nom_prenoms,d.fonction,d.service,
             d.date_faits,d.description_faits,d.date_demande,d.statut_actuel,d.date_reception_rh,d.date_retour_rh,
             d.observations_rh,d.date_cloture,d.updated_at, m.date_reelle_demex,m.echeance_remise_demex,m.date_reception_reponse_demex,
@@ -52,27 +51,27 @@ def init_sanctions():
             s.date_convocation_epl,s.echeance_epl,s.date_reelle_epl,s.echeance_notification,s.date_notification_finale,
             NULL::text AS prochaine_action,NULL::timestamptz AS echeance_prochaine_action,
             NULL::integer AS jours_retard,NULL::text AS alerte_delai
-            FROM sanction_rh.dossiers d LEFT JOIN sanction_rh.demex m ON m.dossier_id=d.id
-            LEFT JOIN sanction_rh.decisions s ON s.dossier_id=d.id"""))
+            FROM consulteo.sanction_dossiers d LEFT JOIN consulteo.sanction_demex m ON m.dossier_id=d.id
+            LEFT JOIN consulteo.sanction_decisions s ON s.dossier_id=d.id"""))
 
-        db.execute(text("INSERT INTO app_roles(code,label) VALUES ('hro_sanction','HRO – Suivi des sanctions') ON CONFLICT (code) DO NOTHING"))
-        db.execute(text("ALTER TABLE sanction_rh.dossiers ADD COLUMN IF NOT EXISTS procedure_code TEXT"))
-        db.execute(text("ALTER TABLE sanction_rh.decisions ADD COLUMN IF NOT EXISTS faute_qualifiee BOOLEAN, ADD COLUMN IF NOT EXISTS date_debut_mise_a_pied DATE, ADD COLUMN IF NOT EXISTS date_fin_mise_a_pied DATE, ADD COLUMN IF NOT EXISTS resultat_epl TEXT"))
-        db.execute(text("ALTER TABLE sanction_rh.dossiers ADD COLUMN IF NOT EXISTS type_faits TEXT, ADD COLUMN IF NOT EXISTS autre_type_faits TEXT, ADD COLUMN IF NOT EXISTS recidive BOOLEAN NOT NULL DEFAULT false"))
-        db.execute(text("CREATE TABLE IF NOT EXISTS sanction_rh.jours_feries (jour DATE PRIMARY KEY, libelle TEXT NOT NULL)"))
-        db.execute(text("""CREATE TABLE IF NOT EXISTS sanction_rh.suivi_etapes (
-            dossier_id BIGINT REFERENCES sanction_rh.dossiers(id), ordre INTEGER, libelle TEXT NOT NULL,
+        db.execute(text("INSERT INTO consulteo.app_roles(code,label) VALUES ('hro_sanction','HRO – Suivi des sanctions') ON CONFLICT (code) DO NOTHING"))
+        db.execute(text("ALTER TABLE consulteo.sanction_dossiers ADD COLUMN IF NOT EXISTS procedure_code TEXT"))
+        db.execute(text("ALTER TABLE consulteo.sanction_decisions ADD COLUMN IF NOT EXISTS faute_qualifiee BOOLEAN, ADD COLUMN IF NOT EXISTS date_debut_mise_a_pied DATE, ADD COLUMN IF NOT EXISTS date_fin_mise_a_pied DATE, ADD COLUMN IF NOT EXISTS resultat_epl TEXT"))
+        db.execute(text("ALTER TABLE consulteo.sanction_dossiers ADD COLUMN IF NOT EXISTS type_faits TEXT, ADD COLUMN IF NOT EXISTS autre_type_faits TEXT, ADD COLUMN IF NOT EXISTS recidive BOOLEAN NOT NULL DEFAULT false"))
+        db.execute(text("CREATE TABLE IF NOT EXISTS consulteo.sanction_jours_feries (jour DATE PRIMARY KEY, libelle TEXT NOT NULL)"))
+        db.execute(text("""CREATE TABLE IF NOT EXISTS consulteo.sanction_suivi_etapes (
+            dossier_id BIGINT REFERENCES consulteo.sanction_dossiers(id), ordre INTEGER, libelle TEXT NOT NULL,
             ancre INTEGER NOT NULL, delai INTEGER NOT NULL, unite TEXT NOT NULL,
             echeance TIMESTAMPTZ, date_reelle TIMESTAMPTZ, commentaire TEXT, utilisateur TEXT,
             PRIMARY KEY(dossier_id,ordre))"""))
-        db.execute(text("""CREATE OR REPLACE VIEW sanction_rh.v_kpi_sanctions AS
+        db.execute(text("""CREATE OR REPLACE VIEW consulteo.v_kpi_sanctions AS
             SELECT e.*, d.procedure_code, d.ref_dossier,
             CASE WHEN e.echeance IS NULL THEN 'À démarrer'
             WHEN e.date_reelle IS NOT NULL THEN CASE WHEN e.date_reelle <= e.echeance THEN 'Respecté' ELSE 'Non respecté' END
             WHEN now()>e.echeance THEN 'En retard'
-            WHEN EXISTS(SELECT 1 FROM sanction_rh.suivi_etapes p WHERE p.dossier_id=e.dossier_id AND p.ordre<e.ordre AND p.date_reelle IS NULL) THEN 'À démarrer'
+            WHEN EXISTS(SELECT 1 FROM consulteo.sanction_suivi_etapes p WHERE p.dossier_id=e.dossier_id AND p.ordre<e.ordre AND p.date_reelle IS NULL) THEN 'À démarrer'
             ELSE 'En cours' END AS kpi
-            FROM sanction_rh.suivi_etapes e JOIN sanction_rh.dossiers d ON d.id=e.dossier_id"""))
+            FROM consulteo.sanction_suivi_etapes e JOIN consulteo.sanction_dossiers d ON d.id=e.dossier_id"""))
 
 def lookup(db, matricule):
     # Read JSON keys to tolerate existing column naming conventions without dynamic SQL.
@@ -112,7 +111,7 @@ class Retour(BaseModel):
     analyse: str | None = Field(default=None,max_length=20000)
 
 def history(db, dossier, user, old, new, comment=None):
-    db.execute(text("""INSERT INTO sanction_rh.historique(dossier_id,utilisateur_id,utilisateur,ancien_statut,nouveau_statut,commentaire)
+    db.execute(text("""INSERT INTO consulteo.sanction_historique(dossier_id,utilisateur_id,utilisateur,ancien_statut,nouveau_statut,commentaire)
         VALUES (:id,:uid,:u,:old,:new,:comment)"""),dict(id=dossier,uid=int(user["user_id"]),u=user["username"],old=old,new=new,comment=comment))
 
 @router.get("/collaborateur/{matricule}")
@@ -123,7 +122,7 @@ def collaborator(matricule: str, user=Depends(access), db: Session=Depends(get_d
 def dossiers(user=Depends(access), db: Session=Depends(get_db)):
     cols = "*" if user["role"]=="hro_sanction" else "id,ref_dossier,date_demande,demandeur,matricule,nom_prenoms,fonction,service,description_faits,date_faits,statut_actuel,date_retour_rh,date_cloture,updated_at"
     where = "" if user["role"]=="hro_sanction" else " WHERE demandeur_id=:uid"
-    return [dict(r) for r in db.execute(text("SELECT "+cols+", (SELECT d.type_faits FROM sanction_rh.dossiers d WHERE d.id=v.id) AS type_faits, (SELECT d.autre_type_faits FROM sanction_rh.dossiers d WHERE d.id=v.id) AS autre_type_faits, (SELECT d.recidive FROM sanction_rh.dossiers d WHERE d.id=v.id) AS recidive FROM sanction_rh.v_suivi_dossiers v"+where+" ORDER BY id DESC"),{"uid":int(user["user_id"])}).mappings()]
+    return [dict(r) for r in db.execute(text("SELECT "+cols+", (SELECT d.type_faits FROM consulteo.sanction_dossiers d WHERE d.id=v.id) AS type_faits, (SELECT d.autre_type_faits FROM consulteo.sanction_dossiers d WHERE d.id=v.id) AS autre_type_faits, (SELECT d.recidive FROM consulteo.sanction_dossiers d WHERE d.id=v.id) AS recidive FROM consulteo.v_suivi_dossiers v"+where+" ORDER BY id DESC"),{"uid":int(user["user_id"])}).mappings()]
 
 @router.post("/dossiers",status_code=201)
 def create(payload: Creation,user=Depends(access),db: Session=Depends(get_db)):
@@ -136,27 +135,27 @@ def create(payload: Creation,user=Depends(access),db: Session=Depends(get_db)):
     b=lookup(db,payload.matricule)
     if not payload.description_faits.strip():
         raise HTTPException(422,"Description obligatoire.")
-    row=db.execute(text("""INSERT INTO sanction_rh.dossiers(demandeur_id,demandeur,matricule,nom_prenoms,fonction,service,date_faits,description_faits,type_faits,autre_type_faits,recidive)
+    row=db.execute(text("""INSERT INTO consulteo.sanction_dossiers(demandeur_id,demandeur,matricule,nom_prenoms,fonction,service,date_faits,description_faits,type_faits,autre_type_faits,recidive)
         VALUES (:uid,:u,:matricule,:nom_prenoms,:fonction,:service,:faits,:description,:type_faits,:autre,:recidive) RETURNING id"""),
         dict(**b,uid=int(user["user_id"]),u=user["username"],faits=payload.date_faits,description=payload.description_faits.strip(),type_faits=payload.type_faits,autre=(payload.autre_type_faits or "").strip() if payload.type_faits=="Autres" else None,recidive=payload.recidive)).scalar_one()
-    ref=db.execute(text("""UPDATE sanction_rh.dossiers SET ref_dossier='SAN-'||to_char(date_demande AT TIME ZONE 'Indian/Antananarivo','YYYY')||'-'||lpad(id::text,greatest(4,length(id::text)),'0') WHERE id=:id RETURNING ref_dossier"""),{"id":row}).scalar_one()
+    ref=db.execute(text("""UPDATE consulteo.sanction_dossiers SET ref_dossier='SAN-'||to_char(date_demande AT TIME ZONE 'Indian/Antananarivo','YYYY')||'-'||lpad(id::text,greatest(4,length(id::text)),'0') WHERE id=:id RETURNING ref_dossier"""),{"id":row}).scalar_one()
     history(db,row,user,None,STEPS[0])
     db.commit()
     return {"id":row,"ref_dossier":ref}
 
 @router.get("/dossiers/{id}/historique")
 def timeline(id:int,user=Depends(access),db:Session=Depends(get_db)):
-    owner=db.execute(text("SELECT demandeur_id FROM sanction_rh.dossiers WHERE id=:id"),{"id":id}).scalar_one_or_none()
+    owner=db.execute(text("SELECT demandeur_id FROM consulteo.sanction_dossiers WHERE id=:id"),{"id":id}).scalar_one_or_none()
     if owner is None or (user["role"]!="hro_sanction" and owner!=int(user["user_id"])):
         raise HTTPException(404,"Dossier introuvable.")
     cols="*" if user["role"]=="hro_sanction" else "id,nouveau_statut,date_action"
-    return [dict(r) for r in db.execute(text("SELECT "+cols+" FROM sanction_rh.historique WHERE dossier_id=:id ORDER BY id"),{"id":id}).mappings()]
+    return [dict(r) for r in db.execute(text("SELECT "+cols+" FROM consulteo.sanction_historique WHERE dossier_id=:id ORDER BY id"),{"id":id}).mappings()]
 
 @router.put("/dossiers/{id}/retour")
 def update(id:int,payload:Retour,user=Depends(rh),db:Session=Depends(get_db)):
-    old=db.execute(text("SELECT statut_actuel FROM sanction_rh.dossiers WHERE id=:id FOR UPDATE"),{"id":id}).scalar_one_or_none()
+    old=db.execute(text("SELECT statut_actuel FROM consulteo.sanction_dossiers WHERE id=:id FOR UPDATE"),{"id":id}).scalar_one_or_none()
     if old is None: raise HTTPException(404,"Dossier introuvable.")
-    if db.execute(text("SELECT procedure_code FROM sanction_rh.dossiers WHERE id=:id"),{"id":id}).scalar_one():
+    if db.execute(text("SELECT procedure_code FROM consulteo.sanction_dossiers WHERE id=:id"),{"id":id}).scalar_one():
         raise HTTPException(409,"Utilisez le suivi des étapes de la procédure.")
     if old==STEPS[-1]: raise HTTPException(409,"Dossier clôturé.")
     if payload.statut not in STEPS[1:] or (payload.decision and payload.decision not in DECISIONS):
@@ -164,15 +163,15 @@ def update(id:int,payload:Retour,user=Depends(rh),db:Session=Depends(get_db)):
     if payload.type_sanction is not None and payload.type_sanction not in SANCTION_TYPES:
         raise HTTPException(422,"Type de sanction invalide.")
     p={"id":id,"s":payload.statut,"obs":payload.observations}
-    db.execute(text("""UPDATE sanction_rh.dossiers SET statut_actuel=:s,date_retour_rh=now(),updated_at=now(),
+    db.execute(text("""UPDATE consulteo.sanction_dossiers SET statut_actuel=:s,date_retour_rh=now(),updated_at=now(),
         observations_rh=:obs,date_reception_rh=CASE WHEN :s='Réception de la demande' THEN coalesce(date_reception_rh,now()) ELSE date_reception_rh END,
         date_cloture=CASE WHEN :s='Dossier clôturé' THEN now() ELSE date_cloture END WHERE id=:id"""),p)
-    db.execute(text("INSERT INTO sanction_rh.demex(dossier_id) VALUES (:id) ON CONFLICT DO NOTHING"),p)
-    db.execute(text("""UPDATE sanction_rh.demex SET date_reelle_demex=CASE WHEN :s='DEMEX remise' THEN coalesce(date_reelle_demex,now()) ELSE date_reelle_demex END,
+    db.execute(text("INSERT INTO consulteo.sanction_demex(dossier_id) VALUES (:id) ON CONFLICT DO NOTHING"),p)
+    db.execute(text("""UPDATE consulteo.sanction_demex SET date_reelle_demex=CASE WHEN :s='DEMEX remise' THEN coalesce(date_reelle_demex,now()) ELSE date_reelle_demex END,
         date_reception_reponse_demex=CASE WHEN :s='Réception de réponse DEMEX' THEN coalesce(date_reception_reponse_demex,now()) ELSE date_reception_reponse_demex END,
         analyse_reponse=coalesce(:analyse,analyse_reponse) WHERE dossier_id=:id"""),dict(**p,analyse=payload.analyse))
-    db.execute(text("INSERT INTO sanction_rh.decisions(dossier_id) VALUES (:id) ON CONFLICT DO NOTHING"),p)
-    db.execute(text("""UPDATE sanction_rh.decisions SET decision=coalesce(:decision,decision),type_sanction=coalesce(:type,type_sanction),
+    db.execute(text("INSERT INTO consulteo.sanction_decisions(dossier_id) VALUES (:id) ON CONFLICT DO NOTHING"),p)
+    db.execute(text("""UPDATE consulteo.sanction_decisions SET decision=coalesce(:decision,decision),type_sanction=coalesce(:type,type_sanction),
         date_convocation_epl=CASE WHEN :s='Convocation EPL' THEN coalesce(date_convocation_epl,now()) ELSE date_convocation_epl END,
         date_reelle_epl=CASE WHEN :s='EPL réalisé' THEN coalesce(date_reelle_epl,now()) ELSE date_reelle_epl END,
         date_notification_degre=CASE WHEN :s='Notification de la sanction' AND coalesce(:decision,decision) IN ('Sanction 1er degré','Sanction 2e degré') THEN coalesce(date_notification_degre,now()) ELSE date_notification_degre END,
@@ -197,7 +196,7 @@ def deadline(anchor, n, unit, holidays):
     return datetime.combine(day,time.max,TZ)
 
 def holidays_for(db):
-    return set(db.execute(text("SELECT jour FROM sanction_rh.jours_feries")).scalars())
+    return set(db.execute(text("SELECT jour FROM consulteo.sanction_jours_feries")).scalars())
 
 class ProcedureChoice(BaseModel):
     code: str
@@ -210,56 +209,56 @@ class Holiday(BaseModel):
 
 @router.get("/jours-feries")
 def holidays(user=Depends(rh),db:Session=Depends(get_db)):
-    return [dict(r) for r in db.execute(text("SELECT * FROM sanction_rh.jours_feries ORDER BY jour")).mappings()]
+    return [dict(r) for r in db.execute(text("SELECT * FROM consulteo.sanction_jours_feries ORDER BY jour")).mappings()]
 
 @router.post("/jours-feries")
 def add_holiday(payload:Holiday,user=Depends(rh),db:Session=Depends(get_db)):
-    db.execute(text("INSERT INTO sanction_rh.jours_feries VALUES (:jour,:libelle) ON CONFLICT(jour) DO UPDATE SET libelle=excluded.libelle"),payload.model_dump())
+    db.execute(text("INSERT INTO consulteo.sanction_jours_feries VALUES (:jour,:libelle) ON CONFLICT(jour) DO UPDATE SET libelle=excluded.libelle"),payload.model_dump())
     db.commit()
     return {"ok":True}
 
 @router.get("/kpi")
 def kpi(user=Depends(rh),db:Session=Depends(get_db)):
-    return [dict(r) for r in db.execute(text("SELECT procedure_code,libelle,kpi,count(*) AS nombre FROM sanction_rh.v_kpi_sanctions GROUP BY 1,2,3 ORDER BY 1,2,3")).mappings()]
+    return [dict(r) for r in db.execute(text("SELECT procedure_code,libelle,kpi,count(*) AS nombre FROM consulteo.v_kpi_sanctions GROUP BY 1,2,3 ORDER BY 1,2,3")).mappings()]
 
 @router.get("/dossiers/{id}/etapes")
 def get_steps(id:int,user=Depends(access),db:Session=Depends(get_db)):
-    d=db.execute(text("SELECT demandeur_id,procedure_code FROM sanction_rh.dossiers WHERE id=:id"),{"id":id}).mappings().first()
+    d=db.execute(text("SELECT demandeur_id,procedure_code FROM consulteo.sanction_dossiers WHERE id=:id"),{"id":id}).mappings().first()
     if not d or (user["role"]!="hro_sanction" and d["demandeur_id"]!=int(user["user_id"])): raise HTTPException(404,"Dossier introuvable.")
     cols="*" if user["role"]=="hro_sanction" else "ordre,libelle,echeance,date_reelle,kpi"
-    return {"procedure":d["procedure_code"],"etapes":[dict(r) for r in db.execute(text("SELECT "+cols+" FROM sanction_rh.v_kpi_sanctions WHERE dossier_id=:id ORDER BY ordre"),{"id":id}).mappings()]}
+    return {"procedure":d["procedure_code"],"etapes":[dict(r) for r in db.execute(text("SELECT "+cols+" FROM consulteo.v_kpi_sanctions WHERE dossier_id=:id ORDER BY ordre"),{"id":id}).mappings()]}
 
 @router.post("/dossiers/{id}/procedure")
 def choose(id:int,payload:ProcedureChoice,user=Depends(rh),db:Session=Depends(get_db)):
-    d=db.execute(text("SELECT * FROM sanction_rh.dossiers WHERE id=:id FOR UPDATE"),{"id":id}).mappings().first()
+    d=db.execute(text("SELECT * FROM consulteo.sanction_dossiers WHERE id=:id FOR UPDATE"),{"id":id}).mappings().first()
     if not d: raise HTTPException(404,"Dossier introuvable.")
     if d["procedure_code"] or d["date_cloture"] or d["statut_actuel"]!="Demande créée": raise HTTPException(409,"Dossier déjà engagé : historique conservé.")
     if payload.code not in PROCEDURES: raise HTTPException(422,"Procédure invalide.")
     holidays=holidays_for(db)
     for i,(label,anchor,n,unit) in enumerate(PROCEDURES[payload.code],1):
-        db.execute(text("""INSERT INTO sanction_rh.suivi_etapes(dossier_id,ordre,libelle,ancre,delai,unite,echeance)
+        db.execute(text("""INSERT INTO consulteo.sanction_suivi_etapes(dossier_id,ordre,libelle,ancre,delai,unite,echeance)
             VALUES (:id,:i,:label,:anchor,:n,:unit,:due)"""),dict(id=id,i=i,label=label,anchor=anchor,n=n,unit=unit,due=deadline(d["date_demande"],n,unit,holidays) if anchor==0 else None))
-    db.execute(text("UPDATE sanction_rh.dossiers SET procedure_code=:code,updated_at=now() WHERE id=:id"),dict(id=id,code=payload.code))
+    db.execute(text("UPDATE consulteo.sanction_dossiers SET procedure_code=:code,updated_at=now() WHERE id=:id"),dict(id=id,code=payload.code))
     history(db,id,user,d["statut_actuel"],d["statut_actuel"],"Procédure : "+payload.code)
     db.commit()
     return {"ok":True}
 
 @router.post("/dossiers/{id}/etapes/{ordre}")
 def complete(id:int,ordre:int,payload:StepCompletion,user=Depends(rh),db:Session=Depends(get_db)):
-    d=db.execute(text("SELECT * FROM sanction_rh.dossiers WHERE id=:id FOR UPDATE"),{"id":id}).mappings().first()
+    d=db.execute(text("SELECT * FROM consulteo.sanction_dossiers WHERE id=:id FOR UPDATE"),{"id":id}).mappings().first()
     if not d or not d["procedure_code"] or d["date_cloture"]: raise HTTPException(409,"Dossier indisponible.")
-    e=db.execute(text("SELECT * FROM sanction_rh.suivi_etapes WHERE dossier_id=:id AND date_reelle IS NULL ORDER BY ordre LIMIT 1"),{"id":id}).mappings().first()
+    e=db.execute(text("SELECT * FROM consulteo.sanction_suivi_etapes WHERE dossier_id=:id AND date_reelle IS NULL ORDER BY ordre LIMIT 1"),{"id":id}).mappings().first()
     if not e or e["ordre"]!=ordre: raise HTTPException(409,"Respectez l’ordre des étapes.")
     if payload.type_sanction and payload.type_sanction not in SANCTION_TYPES: raise HTTPException(422,"Type invalide.")
     now=datetime.now(TZ)
-    db.execute(text("UPDATE sanction_rh.suivi_etapes SET date_reelle=:now,commentaire=:obs,utilisateur=:u WHERE dossier_id=:id AND ordre=:ordre"),dict(id=id,ordre=ordre,now=now,obs=payload.commentaire,u=user["username"]))
-    for p in db.execute(text("SELECT * FROM sanction_rh.suivi_etapes WHERE dossier_id=:id AND ancre=:ordre"),dict(id=id,ordre=ordre)).mappings():
-        db.execute(text("UPDATE sanction_rh.suivi_etapes SET echeance=:due WHERE dossier_id=:id AND ordre=:i"),dict(id=id,i=p["ordre"],due=deadline(now,p["delai"],p["unite"],holidays_for(db))))
+    db.execute(text("UPDATE consulteo.sanction_suivi_etapes SET date_reelle=:now,commentaire=:obs,utilisateur=:u WHERE dossier_id=:id AND ordre=:ordre"),dict(id=id,ordre=ordre,now=now,obs=payload.commentaire,u=user["username"]))
+    for p in db.execute(text("SELECT * FROM consulteo.sanction_suivi_etapes WHERE dossier_id=:id AND ancre=:ordre"),dict(id=id,ordre=ordre)).mappings():
+        db.execute(text("UPDATE consulteo.sanction_suivi_etapes SET echeance=:due WHERE dossier_id=:id AND ordre=:i"),dict(id=id,i=p["ordre"],due=deadline(now,p["delai"],p["unite"],holidays_for(db))))
     if payload.type_sanction:
-        db.execute(text("INSERT INTO sanction_rh.decisions(dossier_id,type_sanction) VALUES (:id,:type) ON CONFLICT(dossier_id) DO UPDATE SET type_sanction=excluded.type_sanction"),dict(id=id,type=payload.type_sanction))
+        db.execute(text("INSERT INTO consulteo.sanction_decisions(dossier_id,type_sanction) VALUES (:id,:type) ON CONFLICT(dossier_id) DO UPDATE SET type_sanction=excluded.type_sanction"),dict(id=id,type=payload.type_sanction))
     closed=ordre==len(PROCEDURES[d["procedure_code"]])
     status="Dossier clôturé" if closed else e["libelle"]
-    db.execute(text("UPDATE sanction_rh.dossiers SET statut_actuel=:s,date_retour_rh=:now,updated_at=:now,date_cloture=CASE WHEN :closed THEN :now ELSE date_cloture END WHERE id=:id"),dict(id=id,s=status,now=now,closed=closed))
+    db.execute(text("UPDATE consulteo.sanction_dossiers SET statut_actuel=:s,date_retour_rh=:now,updated_at=:now,date_cloture=CASE WHEN :closed THEN :now ELSE date_cloture END WHERE id=:id"),dict(id=id,s=status,now=now,closed=closed))
     history(db,id,user,d["statut_actuel"],status,payload.commentaire)
     db.commit()
     return {"ok":True}
@@ -283,10 +282,10 @@ class SuiviForm(BaseModel):
     cloturer: bool = False
 
 def suivi_form(db,id):
-    d=db.execute(text("SELECT * FROM sanction_rh.v_suivi_dossiers WHERE id=:id"),{"id":id}).mappings().first()
+    d=db.execute(text("SELECT * FROM consulteo.v_suivi_dossiers WHERE id=:id"),{"id":id}).mappings().first()
     if not d: raise HTTPException(404,"Dossier introuvable.")
     d=dict(d)
-    extra=db.execute(text("SELECT faute_qualifiee,date_debut_mise_a_pied,date_fin_mise_a_pied,resultat_epl FROM sanction_rh.decisions WHERE dossier_id=:id"),{"id":id}).mappings().first()
+    extra=db.execute(text("SELECT faute_qualifiee,date_debut_mise_a_pied,date_fin_mise_a_pied,resultat_epl FROM consulteo.sanction_decisions WHERE dossier_id=:id"),{"id":id}).mappings().first()
     d.update(dict(extra) if extra else {})
     d["reception_demande"]=bool(d["date_reception_rh"])
     h=holidays_for(db)
@@ -314,14 +313,14 @@ def suivi_form(db,id):
 
 @router.get("/dossiers/{id}/suivi")
 def read_suivi(id:int,user=Depends(access),db:Session=Depends(get_db)):
-    owner=db.execute(text("SELECT demandeur_id FROM sanction_rh.dossiers WHERE id=:id"),{"id":id}).scalar_one_or_none()
+    owner=db.execute(text("SELECT demandeur_id FROM consulteo.sanction_dossiers WHERE id=:id"),{"id":id}).scalar_one_or_none()
     if owner is None or (user["role"]!="hro_sanction" and owner!=int(user["user_id"])):
         raise HTTPException(404,"Dossier introuvable.")
     return suivi_form(db,id)
 
 @router.put("/dossiers/{id}/suivi")
 def save_suivi(id:int,payload:SuiviForm,user=Depends(rh),db:Session=Depends(get_db)):
-    d=db.execute(text("SELECT * FROM sanction_rh.dossiers WHERE id=:id FOR UPDATE"),{"id":id}).mappings().first()
+    d=db.execute(text("SELECT * FROM consulteo.sanction_dossiers WHERE id=:id FOR UPDATE"),{"id":id}).mappings().first()
     if not d or d["date_cloture"]: raise HTTPException(409,"Dossier indisponible ou clôturé.")
     p=payload.model_dump()
     previous=suivi_form(db,id)
@@ -362,14 +361,14 @@ def save_suivi(id:int,payload:SuiviForm,user=Depends(rh),db:Session=Depends(get_
         p["cloturer"]=True
     if p["cloturer"] and not (p["decision"]=="Sans sanction" or p["decision"] in ("Sanction 1er degré","Sanction 2e degré") and p["date_notification_degre"] and p["type_sanction"] or p["decision"]=="Procédure EPL" and p["date_notification_finale"] and p["type_sanction"]): raise HTTPException(422,"Complétez la décision et la notification applicable avant clôture.")
     p["id"]=id
-    db.execute(text("""INSERT INTO sanction_rh.demex(dossier_id,date_reelle_demex,date_reception_reponse_demex,analyse_reponse) VALUES (:id,:date_reelle_demex,:date_reception_reponse_demex,:analyse_reponse) ON CONFLICT(dossier_id) DO UPDATE SET date_reelle_demex=excluded.date_reelle_demex,date_reception_reponse_demex=excluded.date_reception_reponse_demex,analyse_reponse=excluded.analyse_reponse"""),p)
-    db.execute(text("""INSERT INTO sanction_rh.decisions(dossier_id,decision,type_sanction,date_notification_degre,date_convocation_epl,date_reelle_epl,date_notification_finale) VALUES (:id,:decision,:type_sanction,:date_notification_degre,:date_convocation_epl,:date_reelle_epl,:date_notification_finale) ON CONFLICT(dossier_id) DO UPDATE SET decision=excluded.decision,type_sanction=excluded.type_sanction,date_notification_degre=excluded.date_notification_degre,date_convocation_epl=excluded.date_convocation_epl,date_reelle_epl=excluded.date_reelle_epl,date_notification_finale=excluded.date_notification_finale"""),p)
-    db.execute(text("UPDATE sanction_rh.decisions SET faute_qualifiee=:faute_qualifiee,date_debut_mise_a_pied=:date_debut_mise_a_pied,date_fin_mise_a_pied=:date_fin_mise_a_pied,resultat_epl=:resultat_epl WHERE dossier_id=:id"),p)
+    db.execute(text("""INSERT INTO consulteo.sanction_demex(dossier_id,date_reelle_demex,date_reception_reponse_demex,analyse_reponse) VALUES (:id,:date_reelle_demex,:date_reception_reponse_demex,:analyse_reponse) ON CONFLICT(dossier_id) DO UPDATE SET date_reelle_demex=excluded.date_reelle_demex,date_reception_reponse_demex=excluded.date_reception_reponse_demex,analyse_reponse=excluded.analyse_reponse"""),p)
+    db.execute(text("""INSERT INTO consulteo.sanction_decisions(dossier_id,decision,type_sanction,date_notification_degre,date_convocation_epl,date_reelle_epl,date_notification_finale) VALUES (:id,:decision,:type_sanction,:date_notification_degre,:date_convocation_epl,:date_reelle_epl,:date_notification_finale) ON CONFLICT(dossier_id) DO UPDATE SET decision=excluded.decision,type_sanction=excluded.type_sanction,date_notification_degre=excluded.date_notification_degre,date_convocation_epl=excluded.date_convocation_epl,date_reelle_epl=excluded.date_reelle_epl,date_notification_finale=excluded.date_notification_finale"""),p)
+    db.execute(text("UPDATE consulteo.sanction_decisions SET faute_qualifiee=:faute_qualifiee,date_debut_mise_a_pied=:date_debut_mise_a_pied,date_fin_mise_a_pied=:date_fin_mise_a_pied,resultat_epl=:resultat_epl WHERE dossier_id=:id"),p)
     status="Dossier clôturé" if p["cloturer"] else "Notification de la sanction" if p["date_notification_finale"] or p["date_notification_degre"] else "EPL réalisé" if p["date_reelle_epl"] else "Convocation EPL" if p["date_convocation_epl"] else "En attente de décision" if p["analyse_reponse"] else "Réception de réponse DEMEX" if p["date_reception_reponse_demex"] else "En attente de réponse DEMEX" if p["date_reelle_demex"] else "Réception de la demande" if p["reception_demande"] or d["date_reception_rh"] else "Demande créée"
-    db.execute(text("UPDATE sanction_rh.dossiers SET date_reception_rh=CASE WHEN :reception_demande THEN COALESCE(date_reception_rh,now()) ELSE date_reception_rh END,statut_actuel=:s,observations_rh=:observations_rh,date_retour_rh=now(),updated_at=now(),date_cloture=CASE WHEN :cloturer THEN now() ELSE date_cloture END WHERE id=:id"),dict(**p,s=status))
+    db.execute(text("UPDATE consulteo.sanction_dossiers SET date_reception_rh=CASE WHEN :reception_demande THEN COALESCE(date_reception_rh,now()) ELSE date_reception_rh END,statut_actuel=:s,observations_rh=:observations_rh,date_retour_rh=now(),updated_at=now(),date_cloture=CASE WHEN :cloturer THEN now() ELSE date_cloture END WHERE id=:id"),dict(**p,s=status))
     history(db,id,user,d["statut_actuel"],status,p["observations_rh"])
     result=suivi_form(db,id)
-    db.execute(text("UPDATE sanction_rh.demex SET echeance_remise_demex=:a,echeance_reponse_demex=:b WHERE dossier_id=:id"),dict(id=id,a=result["echeance_remise_demex"],b=result["echeance_reponse_demex"]))
-    db.execute(text("UPDATE sanction_rh.decisions SET echeance_epl=:a,echeance_notification=:b WHERE dossier_id=:id"),dict(id=id,a=result["echeance_epl"],b=result["echeance_notification"]))
+    db.execute(text("UPDATE consulteo.sanction_demex SET echeance_remise_demex=:a,echeance_reponse_demex=:b WHERE dossier_id=:id"),dict(id=id,a=result["echeance_remise_demex"],b=result["echeance_reponse_demex"]))
+    db.execute(text("UPDATE consulteo.sanction_decisions SET echeance_epl=:a,echeance_notification=:b WHERE dossier_id=:id"),dict(id=id,a=result["echeance_epl"],b=result["echeance_notification"]))
     db.commit()
     return result

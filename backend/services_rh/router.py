@@ -30,15 +30,15 @@ COLS = """id, demandeur_id, matricule, nom_prenoms, fonction, type_dossier,
 def init_services_rh():
     with engine.begin() as db:
         db.execute(text("""
-            INSERT INTO app_roles(code,label) VALUES
+            INSERT INTO consulteo.app_roles(code,label) VALUES
                 ('qvct','QVCT – Fiches de paie'),
                 ('hrbp','HRBP – MVola')
             ON CONFLICT (code) DO NOTHING
         """))
         db.execute(text("""
-            CREATE TABLE IF NOT EXISTS public.rh_service_requests (
+            CREATE TABLE IF NOT EXISTS consulteo.rh_service_requests (
                 id BIGSERIAL PRIMARY KEY,
-                demandeur_id BIGINT NOT NULL REFERENCES app_users(user_id),
+                demandeur_id BIGINT NOT NULL REFERENCES consulteo.app_users(user_id),
                 matricule VARCHAR(50) NOT NULL,
                 nom_prenoms TEXT NOT NULL,
                 fonction TEXT NOT NULL DEFAULT '',
@@ -48,7 +48,7 @@ def init_services_rh():
                     CHECK (statut IN ('en_attente','en_cours','pret','recupere','refuse')),
                 commentaire TEXT NOT NULL DEFAULT '',
                 document_pdf BYTEA,
-                treated_by BIGINT REFERENCES app_users(user_id),
+                treated_by BIGINT REFERENCES consulteo.app_users(user_id),
                 created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
                 updated_at TIMESTAMPTZ NOT NULL DEFAULT now(),
                 ready_at TIMESTAMPTZ,
@@ -56,20 +56,20 @@ def init_services_rh():
             )
         """))
         db.execute(text("""
-            ALTER TABLE public.rh_service_requests
+            ALTER TABLE consulteo.rh_service_requests
             ADD COLUMN IF NOT EXISTS saisie_manuelle BOOLEAN NOT NULL DEFAULT FALSE
         """))
         db.execute(text("""
             CREATE INDEX IF NOT EXISTS ix_rh_service_requests_matricule
-            ON public.rh_service_requests (matricule, id DESC)
+            ON consulteo.rh_service_requests (matricule, id DESC)
         """))
         db.execute(text("""
             CREATE INDEX IF NOT EXISTS ix_rh_service_requests_owner
-            ON public.rh_service_requests (demandeur_id, matricule, id DESC)
+            ON consulteo.rh_service_requests (demandeur_id, matricule, id DESC)
         """))
         db.execute(text("""
             CREATE INDEX IF NOT EXISTS ix_rh_service_requests_type
-            ON public.rh_service_requests (type_dossier, id DESC)
+            ON consulteo.rh_service_requests (type_dossier, id DESC)
         """))
 
 
@@ -99,7 +99,7 @@ def verified_matricule(db, user):
     if not matricule:
         return ""
     count = db.execute(text("""
-        SELECT count(*) FROM app_users
+        SELECT count(*) FROM consulteo.app_users
         WHERE is_active IS TRUE AND upper(trim(employee_number))=:matricule
     """), {"matricule": matricule}).scalar_one()
     return matricule if count == 1 else ""
@@ -136,7 +136,7 @@ def own_request(db, user, request_id, lock=False):
     if not matricule:
         raise HTTPException(404, "Demande introuvable.")
     row = db.execute(text(
-        "SELECT " + COLS + " FROM public.rh_service_requests WHERE id=:id "
+        "SELECT " + COLS + " FROM consulteo.rh_service_requests WHERE id=:id "
         "AND matricule=:matricule" + (" FOR UPDATE" if lock else "")
     ), {"id": request_id, "matricule": matricule}).mappings().first()
     if row is None:
@@ -146,7 +146,7 @@ def own_request(db, user, request_id, lock=False):
 
 def staff_request(db, user, request_id, lock=False):
     row = db.execute(text(
-        "SELECT " + COLS + " FROM public.rh_service_requests WHERE id=:id "
+        "SELECT " + COLS + " FROM consulteo.rh_service_requests WHERE id=:id "
         "AND type_dossier=:kind" + (" FOR UPDATE" if lock else "")
     ), {"id": request_id, "kind": assigned_type(user)}).mappings().first()
     if row is None:
@@ -193,7 +193,7 @@ def create(payload: Creation, request: Request, user=Depends(current_user), db: 
     ids = []
     for kind in dict.fromkeys(payload.types):
         ids.append(db.execute(text("""
-            INSERT INTO public.rh_service_requests
+            INSERT INTO consulteo.rh_service_requests
                 (demandeur_id, matricule, nom_prenoms, fonction, type_dossier, precisions, saisie_manuelle)
             VALUES (:uid,:matricule,:nom_prenoms,:fonction,:kind,:precisions,:manual)
             RETURNING id
@@ -209,7 +209,7 @@ def my_requests(response: Response, user=Depends(current_user), db: Session = De
     response.headers["Cache-Control"] = "no-store"
     owner = owner_filter(db, user)
     rows = db.execute(text(
-        "SELECT " + COLS + " FROM public.rh_service_requests WHERE "
+        "SELECT " + COLS + " FROM consulteo.rh_service_requests WHERE "
         "(matricule=:matricule AND :matricule<>'') OR "
         "(:matricule='' AND demandeur_id=:uid AND saisie_manuelle IS TRUE) ORDER BY id DESC"
     ), owner).mappings()
@@ -230,7 +230,7 @@ def my_requests(response: Response, user=Depends(current_user), db: Session = De
 def queue(response: Response, user=Depends(current_user), db: Session = Depends(get_db)):
     response.headers["Cache-Control"] = "no-store"
     rows = db.execute(text(
-        "SELECT " + COLS + " FROM public.rh_service_requests WHERE type_dossier=:kind ORDER BY id DESC"
+        "SELECT " + COLS + " FROM consulteo.rh_service_requests WHERE type_dossier=:kind ORDER BY id DESC"
     ), {"kind": assigned_type(user)}).mappings()
     return [dict(row) for row in rows]
 
@@ -248,7 +248,7 @@ def treat(request_id: int, payload: Treatment, request: Request,
     if payload.statut == "refuse" and not payload.commentaire.strip():
         raise HTTPException(422, "Indiquez le motif du refus.")
     db.execute(text("""
-        UPDATE public.rh_service_requests SET statut=:status, commentaire=:comment,
+        UPDATE consulteo.rh_service_requests SET statut=:status, commentaire=:comment,
             treated_by=:uid, updated_at=now(),
             ready_at=CASE WHEN :status='pret' THEN now() ELSE ready_at END
         WHERE id=:id
@@ -288,7 +288,7 @@ async def publish_pdf(request_id: int, request: Request, user=Depends(current_us
     row = staff_request(db, user, request_id, lock=True)
     check_treatment(row)
     db.execute(text("""
-        UPDATE public.rh_service_requests SET statut='pret', document_pdf=:pdf, commentaire=:comment,
+        UPDATE consulteo.rh_service_requests SET statut='pret', document_pdf=:pdf, commentaire=:comment,
             treated_by=:uid, ready_at=now(), updated_at=now()
         WHERE id=:id
     """), {"id": request_id, "pdf": content, "comment": comment.strip(), "uid": int(user["user_id"])})
@@ -303,7 +303,7 @@ def download(request_id: int, user=Depends(current_user), db: Session = Depends(
     # collaborator may only retrieve a document belonging to their account.
     if user["role"] in ROLE_TYPE:
         row = db.execute(text(
-            "SELECT " + COLS + " FROM public.rh_service_requests WHERE id=:id AND "
+            "SELECT " + COLS + " FROM consulteo.rh_service_requests WHERE id=:id AND "
             "(type_dossier=:kind OR (matricule=:matricule AND :matricule<>''))"
         ), {"id": request_id, "kind": assigned_type(user), **owner_filter(db, user)}).mappings().first()
         if row is None:
@@ -313,7 +313,7 @@ def download(request_id: int, user=Depends(current_user), db: Session = Depends(
     if row["statut"] not in ("pret", "recupere") or not row["document_disponible"]:
         raise HTTPException(404, "Aucun document disponible.")
     content = db.execute(text(
-        "SELECT document_pdf FROM public.rh_service_requests WHERE id=:id"
+        "SELECT document_pdf FROM consulteo.rh_service_requests WHERE id=:id"
     ), {"id": request_id}).scalar_one()
     return Response(content=bytes(content), media_type="application/pdf", headers={
         "Content-Disposition": f'attachment; filename="RH-{request_id}.pdf"',
@@ -328,7 +328,7 @@ def collect(request_id: int, request: Request, user=Depends(current_user), db: S
     if row["statut"] != "pret":
         raise HTTPException(409, "Cette demande n'est pas prête à être récupérée.")
     db.execute(text("""
-        UPDATE public.rh_service_requests SET statut='recupere', collected_at=now(), updated_at=now()
+        UPDATE consulteo.rh_service_requests SET statut='recupere', collected_at=now(), updated_at=now()
         WHERE id=:id
     """), {"id": request_id})
     db.commit()

@@ -20,6 +20,7 @@ from cantine import models as cantine_models
 from cantine.router import router as cantine_router
 from consultation.router import router as consultation_router
 from database import SessionLocal, engine
+from schema_migration import ensure_consulteo_schema
 from models import AppRole, AppUser, AuditLog
 from system.router import router as system_router
 from services_rh.router import router as services_rh_router, init_services_rh
@@ -94,48 +95,49 @@ def _audit_summary(method: str, path_parts: list[str], actual_path: str) -> str:
     return detail[:255]
 
 
-models.Base.metadata.create_all(bind=engine)
-cantine_models.Base.metadata.create_all(bind=engine)
 with engine.begin() as connection:
-    connection.execute(text("ALTER TABLE app_users ADD COLUMN IF NOT EXISTS allowed_modules JSONB"))
-    connection.execute(text("ALTER TABLE rh_absences ALTER COLUMN date_fin_prevue DROP NOT NULL"))
+    ensure_consulteo_schema(connection)
+    # All ORM models share the same schema-qualified metadata.
+    models.Base.metadata.create_all(bind=connection)
+    connection.execute(text("ALTER TABLE consulteo.app_users ADD COLUMN IF NOT EXISTS allowed_modules JSONB"))
+    connection.execute(text("ALTER TABLE consulteo.rh_absences ALTER COLUMN date_fin_prevue DROP NOT NULL"))
     connection.execute(text(
-        "ALTER TABLE rh_information ADD COLUMN IF NOT EXISTS urgent BOOLEAN NOT NULL DEFAULT FALSE"
+        "ALTER TABLE consulteo.rh_information ADD COLUMN IF NOT EXISTS urgent BOOLEAN NOT NULL DEFAULT FALSE"
     ))
     connection.execute(text(
-        "ALTER TABLE cantine ADD COLUMN IF NOT EXISTS attribution_source_matricule VARCHAR(50)"
+        "ALTER TABLE consulteo.cantine ADD COLUMN IF NOT EXISTS attribution_source_matricule VARCHAR(50)"
     ))
     connection.execute(text(
-        "ALTER TABLE cantine ADD COLUMN IF NOT EXISTS commentaire TEXT"
+        "ALTER TABLE consulteo.cantine ADD COLUMN IF NOT EXISTS commentaire TEXT"
     ))
     connection.execute(text(
-        "ALTER TABLE cantine ADD COLUMN IF NOT EXISTS requested_by_username VARCHAR(80)"
+        "ALTER TABLE consulteo.cantine ADD COLUMN IF NOT EXISTS requested_by_username VARCHAR(80)"
     ))
     connection.execute(text(
-        "ALTER TABLE cantine ADD COLUMN IF NOT EXISTS copied_at TIMESTAMP"
+        "ALTER TABLE consulteo.cantine ADD COLUMN IF NOT EXISTS copied_at TIMESTAMP"
     ))
     connection.execute(text(
-        "ALTER TABLE cantine_addition_snapshots ADD COLUMN IF NOT EXISTS commentaire TEXT"
+        "ALTER TABLE consulteo.cantine_addition_snapshots ADD COLUMN IF NOT EXISTS commentaire TEXT"
     ))
     connection.execute(text(
-        "ALTER TABLE cantine_addition_snapshots ADD COLUMN IF NOT EXISTS requested_by_username VARCHAR(80)"
+        "ALTER TABLE consulteo.cantine_addition_snapshots ADD COLUMN IF NOT EXISTS requested_by_username VARCHAR(80)"
     ))
     connection.execute(text(
-        "ALTER TABLE cantine_addition_snapshots ADD COLUMN IF NOT EXISTS copied_at TIMESTAMP"
+        "ALTER TABLE consulteo.cantine_addition_snapshots ADD COLUMN IF NOT EXISTS copied_at TIMESTAMP"
     ))
     connection.execute(text(
-        "ALTER TABLE cantine_mail_actions ADD COLUMN IF NOT EXISTS commentaire TEXT"
+        "ALTER TABLE consulteo.cantine_mail_actions ADD COLUMN IF NOT EXISTS commentaire TEXT"
     ))
     connection.execute(text(
-        "ALTER TABLE cantine_mail_actions ADD COLUMN IF NOT EXISTS copied_at TIMESTAMP"
+        "ALTER TABLE consulteo.cantine_mail_actions ADD COLUMN IF NOT EXISTS copied_at TIMESTAMP"
     ))
     connection.execute(text(
-        "ALTER TABLE cantine_mail_actions ADD COLUMN IF NOT EXISTS source_matricule VARCHAR(50)"
+        "ALTER TABLE consulteo.cantine_mail_actions ADD COLUMN IF NOT EXISTS source_matricule VARCHAR(50)"
     ))
     connection.execute(text(
-        "UPDATE cantine_mail_actions AS mail_action "
+        "UPDATE consulteo.cantine_mail_actions AS mail_action "
         "SET source_matricule = cantine.attribution_source_matricule "
-        "FROM cantine "
+        "FROM consulteo.cantine "
         "WHERE mail_action.action_type = 'attribution' "
         "AND mail_action.source_matricule IS NULL "
         "AND cantine.matricule = mail_action.matricule "
@@ -143,71 +145,71 @@ with engine.begin() as connection:
         "AND cantine.attribution_source_matricule IS NOT NULL"
     ))
     connection.execute(text(
-        "ALTER TABLE ostie_presence ADD COLUMN IF NOT EXISTS manual_comment TEXT"
+        "ALTER TABLE consulteo.ostie_presence ADD COLUMN IF NOT EXISTS manual_comment TEXT"
     ))
     connection.execute(text(
-        "ALTER TABLE rdvostie ADD COLUMN IF NOT EXISTS urgent BOOLEAN NOT NULL DEFAULT FALSE"
+        "ALTER TABLE consulteo.rdvostie ADD COLUMN IF NOT EXISTS urgent BOOLEAN NOT NULL DEFAULT FALSE"
     ))
     connection.execute(text(
-        "ALTER TABLE rdvostie ADD COLUMN IF NOT EXISTS retour BOOLEAN NOT NULL DEFAULT FALSE"
+        "ALTER TABLE consulteo.rdvostie ADD COLUMN IF NOT EXISTS retour BOOLEAN NOT NULL DEFAULT FALSE"
     ))
     connection.execute(text(
-        "ALTER TABLE rdvostie ADD COLUMN IF NOT EXISTS aller_ostie BOOLEAN NOT NULL DEFAULT FALSE"
+        "ALTER TABLE consulteo.rdvostie ADD COLUMN IF NOT EXISTS aller_ostie BOOLEAN NOT NULL DEFAULT FALSE"
     ))
     connection.execute(text(
-        "ALTER TABLE rdvostie ADD COLUMN IF NOT EXISTS date_retour TIMESTAMP"
+        "ALTER TABLE consulteo.rdvostie ADD COLUMN IF NOT EXISTS date_retour TIMESTAMP"
     ))
     connection.execute(text(
-        "ALTER TABLE rdvostie ADD COLUMN IF NOT EXISTS retour_ostie TIME"
+        "ALTER TABLE consulteo.rdvostie ADD COLUMN IF NOT EXISTS retour_ostie TIME"
     ))
     connection.execute(text(
-        "ALTER TABLE rdvostie ADD COLUMN IF NOT EXISTS lieu_consultation VARCHAR(255)"
+        "ALTER TABLE consulteo.rdvostie ADD COLUMN IF NOT EXISTS lieu_consultation VARCHAR(255)"
     ))
     connection.execute(text(
-        "ALTER TABLE rdvostie ADD COLUMN IF NOT EXISTS resultat TEXT"
+        "ALTER TABLE consulteo.rdvostie ADD COLUMN IF NOT EXISTS resultat TEXT"
     ))
     connection.execute(text(
-        "ALTER TABLE rdvostie ADD COLUMN IF NOT EXISTS nombre_jour_absence NUMERIC"
+        "ALTER TABLE consulteo.rdvostie ADD COLUMN IF NOT EXISTS nombre_jour_absence NUMERIC"
     ))
-    connection.execute(text("ALTER TABLE rdvostie ALTER COLUMN nombre_jour_absence TYPE NUMERIC USING nombre_jour_absence::numeric"))
+    connection.execute(text("ALTER TABLE consulteo.rdvostie ALTER COLUMN nombre_jour_absence TYPE NUMERIC USING nombre_jour_absence::numeric"))
     connection.execute(text(
-        "ALTER TABLE rdvostie ADD COLUMN IF NOT EXISTS type_consultation TEXT"
-    ))
-    connection.execute(text(
-        "ALTER TABLE rdvostie ADD COLUMN IF NOT EXISTS planning_jour_j_debut VARCHAR(5) NOT NULL DEFAULT '08:00'"
+        "ALTER TABLE consulteo.rdvostie ADD COLUMN IF NOT EXISTS type_consultation TEXT"
     ))
     connection.execute(text(
-        "ALTER TABLE rdvostie ADD COLUMN IF NOT EXISTS planning_jour_j_fin VARCHAR(5) NOT NULL DEFAULT '14:00'"
+        "ALTER TABLE consulteo.rdvostie ADD COLUMN IF NOT EXISTS planning_jour_j_debut VARCHAR(5) NOT NULL DEFAULT '08:00'"
     ))
     connection.execute(text(
-        "ALTER TABLE rdvostie ADD COLUMN IF NOT EXISTS planning_jour_j1_debut VARCHAR(5) NOT NULL DEFAULT '13:00'"
+        "ALTER TABLE consulteo.rdvostie ADD COLUMN IF NOT EXISTS planning_jour_j_fin VARCHAR(5) NOT NULL DEFAULT '14:00'"
     ))
     connection.execute(text(
-        "ALTER TABLE rdvostie ADD COLUMN IF NOT EXISTS planning_jour_j1_fin VARCHAR(5) NOT NULL DEFAULT '18:00'"
+        "ALTER TABLE consulteo.rdvostie ADD COLUMN IF NOT EXISTS planning_jour_j1_debut VARCHAR(5) NOT NULL DEFAULT '13:00'"
     ))
     connection.execute(text(
-        "UPDATE rdvostie SET lieu_consultation = 'antenne' WHERE lieu_consultation IS NULL"
+        "ALTER TABLE consulteo.rdvostie ADD COLUMN IF NOT EXISTS planning_jour_j1_fin VARCHAR(5) NOT NULL DEFAULT '18:00'"
     ))
     connection.execute(text(
-        "UPDATE rdvostie SET retour = (date_retour IS NOT NULL) WHERE retour IS NULL"
+        "UPDATE consulteo.rdvostie SET lieu_consultation = 'antenne' WHERE lieu_consultation IS NULL"
     ))
     connection.execute(text(
-        "UPDATE rdvostie SET aller_ostie = FALSE WHERE aller_ostie IS NULL"
+        "UPDATE consulteo.rdvostie SET retour = (date_retour IS NOT NULL) WHERE retour IS NULL"
     ))
     connection.execute(text(
-        "UPDATE rdvostie SET aller_ostie = TRUE WHERE retour = TRUE AND aller_ostie = FALSE"
+        "UPDATE consulteo.rdvostie SET aller_ostie = FALSE WHERE aller_ostie IS NULL"
     ))
     connection.execute(text(
-        "ALTER TABLE rdvostie ALTER COLUMN retour SET DEFAULT FALSE"
+        "UPDATE consulteo.rdvostie SET aller_ostie = TRUE WHERE retour = TRUE AND aller_ostie = FALSE"
     ))
     connection.execute(text(
-        "ALTER TABLE rdvostie ALTER COLUMN retour SET NOT NULL"
+        "ALTER TABLE consulteo.rdvostie ALTER COLUMN retour SET DEFAULT FALSE"
     ))
     connection.execute(text(
-        "ALTER TABLE rdvostie ALTER COLUMN aller_ostie SET DEFAULT FALSE"
+        "ALTER TABLE consulteo.rdvostie ALTER COLUMN retour SET NOT NULL"
     ))
     connection.execute(text(
-        "ALTER TABLE rdvostie ALTER COLUMN aller_ostie SET NOT NULL"
+        "ALTER TABLE consulteo.rdvostie ALTER COLUMN aller_ostie SET DEFAULT FALSE"
+    ))
+    connection.execute(text(
+        "ALTER TABLE consulteo.rdvostie ALTER COLUMN aller_ostie SET NOT NULL"
     ))
 
 app = FastAPI(
@@ -373,7 +375,7 @@ def auto_validate_due_appointments():
     from consultation.models import RdvOstie
     from sqlalchemy import func
     with SessionLocal.begin() as db:
-        db.execute(text("LOCK TABLE rdvostie IN SHARE ROW EXCLUSIVE MODE"))
+        db.execute(text("LOCK TABLE consulteo.rdvostie IN SHARE ROW EXCLUSIVE MODE"))
         now = local_now()
         rows = db.query(RdvOstie).filter(RdvOstie.validation_rh.is_(False), func.coalesce(RdvOstie.validation_date, RdvOstie.rdv_manager) <= now, func.coalesce(RdvOstie.validation_date, RdvOstie.rdv_manager) >= now.replace(hour=0, minute=0, second=0, microsecond=0)).all()
         for rdv in rows:

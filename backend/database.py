@@ -1,9 +1,10 @@
 import os
 from pathlib import Path
-from sqlalchemy import create_engine
+from sqlalchemy import MetaData, create_engine
 from sqlalchemy.engine import make_url
 from sqlalchemy.orm import sessionmaker, DeclarativeBase
 from dotenv import load_dotenv
+from schema_migration import SCHEMA
 
 # Charge le .env situé dans le même dossier que database.py
 load_dotenv(Path(__file__).with_name(".env"))
@@ -37,7 +38,7 @@ SessionLocal = sessionmaker(autocommit=False, autoflush=False, bind=engine)
 
 
 class Base(DeclarativeBase):
-    pass
+    metadata = MetaData(schema=SCHEMA)
 
 
 def get_db():

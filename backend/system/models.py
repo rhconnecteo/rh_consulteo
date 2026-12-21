@@ -41,7 +41,7 @@ class AppUser(Base):
     first_name = Column(String(100), nullable=True)
     last_name = Column(String(100), nullable=True)
     email = Column(String(255), nullable=True)
-    role_id = Column(SmallInteger, ForeignKey("app_roles.role_id"), nullable=False)
+    role_id = Column(SmallInteger, ForeignKey("consulteo.app_roles.role_id"), nullable=False)
     allowed_modules = Column(JSONB(none_as_null=True), nullable=True)
     is_active = Column(Boolean, nullable=False, default=True)
     failed_login_attempts = Column(Integer, nullable=False, default=0)
@@ -57,7 +57,7 @@ class AuditLog(Base):
 
     audit_id = Column(BigInteger, primary_key=True)
     occurred_at = Column(DateTime(timezone=True), nullable=False, server_default=text("CURRENT_TIMESTAMP"))
-    actor_user_id = Column(BigInteger, ForeignKey("app_users.user_id", ondelete="SET NULL"), nullable=True)
+    actor_user_id = Column(BigInteger, ForeignKey("consulteo.app_users.user_id", ondelete="SET NULL"), nullable=True)
     actor_username = Column(String(80), nullable=True)
     action = Column(String(60), nullable=False)
     module = Column(String(40), nullable=False)
