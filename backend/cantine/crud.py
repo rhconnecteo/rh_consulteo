@@ -2,7 +2,7 @@ import re
 from datetime import date, datetime, timedelta, timezone
 from typing import Optional
 
-from sqlalchemy import and_, func, or_
+from sqlalchemy import func
 from sqlalchemy.orm import Session
 
 from cantine.models import (
@@ -460,30 +460,17 @@ def assign_meal(
     )
     if not known_collaborator:
         raise ValueError("Le matricule sélectionné n'existe pas dans les collaborateurs Cantine.")
-    existing_assignment = (
-        db.query(Cantine)
-        .filter(
-            func.upper(func.trim(Cantine.matricule)) == normalized_matricule,
-            Cantine.date == available_meal.date,
-            or_(
-                and_(
-                    Cantine.attribution.isnot(None),
-                    func.upper(func.trim(Cantine.attribution)).notin_(NON_MEAL_VALUES),
-                ),
-                and_(
-                    Cantine.choix.isnot(None),
-                    func.upper(func.trim(Cantine.choix)).notin_(NON_MEAL_VALUES),
-                ),
-            ),
-        )
-        .with_for_update()
-        .first()
-    )
-    if existing_assignment:
-        raise ValueError("Ce collaborateur a déjà un choix ou un repas attribué à cette date.")
+    # A choice alone is not a meal entitlement when the planning is incomplete.
+    # Lock the recipient once and use the same eligibility rule as the day card.
     recipient = get_entry(db, data.matricule, available_meal.date)
     if recipient and recipient.rajout and not recipient.validation:
         raise ValueError("Un rajout attend déjà la validation RH pour ce collaborateur.")
+    if recipient and (
+        _has_meal(recipient.attribution)
+        or (_has_time_planning(recipient.planning) and _has_meal(recipient.choix))
+        or (recipient.rajout and recipient.validation)
+    ):
+        raise ValueError("Ce collaborateur a déjà un repas ou un rajout validé à cette date.")
 
     if recipient:
         recipient.nom_prenom = data.nom_prenom
