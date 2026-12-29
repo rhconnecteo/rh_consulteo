@@ -20,8 +20,8 @@ def validate_appointment_slot(value: datetime, location: str = "autres", reason:
         raise ValueError("Les rendez-vous doivent être fixés entre 00 h 00 et 23 h 00.")
     if location == "antenne" and 11 * 60 + 45 <= minute_of_day < 13 * 60 + 30:
         raise ValueError("Aucun rendez-vous n'est autorisé entre 11 h 45 et 13 h 30.")
-    if location == "antenne" and reason.split(" : Planning J :", 1)[0].strip().casefold() == "consultation simple" and minute_of_day <= 9 * 60:
-        raise ValueError("Une consultation simple à l’antenne doit commencer après 09 h 00.")
+    if location == "antenne" and reason.split(" : Planning J :", 1)[0].strip().casefold() == "consultation simple" and minute_of_day < 9 * 60:
+        raise ValueError("Une consultation simple à l’antenne doit commencer à partir de 09 h 00.")
     return local_value
 
 class RdvBase(BaseModel):
