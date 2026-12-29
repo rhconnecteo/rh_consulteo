@@ -1,8 +1,7 @@
 import { createPortal } from "react-dom";
 import SpiderCursor from "./SpiderCursor.jsx";
 import ServiceSlogans from "./ServiceSlogans.jsx";
-import { useRef } from "react";
-import { useEffect, useState } from "react";
+import { memo, useEffect, useRef, useState } from "react";
 import { CONSULTEO_LOGO_BASE64 } from "../../assets/consulteoLogo.js";
 
 import CantineBanner from "./CantineBanner.jsx";
@@ -409,120 +408,15 @@ const CSS = `
 `;
 
 /* ---------- Page de connexion ---------- */
-export default function LoginPage({ onLogin, error }) {
-  const christmas = new Intl.DateTimeFormat("en-US", {month:"numeric", timeZone:"Indian/Antananarivo"}).format(new Date()) === "12";
-  const [registerOpen, setRegisterOpen] = useState(false);
-  const [registration, setRegistration] = useState({username:"",employee_number:"",first_name:"",last_name:"",password:"",confirm:""});
-  const [registrationMessage,setRegistrationMessage] = useState("");
-  const [registerBusy,setRegisterBusy] = useState(false);
-  const register = async e => {
-    e.preventDefault();
-    if(registration.password!==registration.confirm){setRegistrationMessage("Les mots de passe ne correspondent pas.");return;}
-    setRegisterBusy(true);
-    try {
-      const { username, employee_number, first_name, last_name, password } = registration;
-      const payload = { username, employee_number, first_name, last_name, password };
-      const response=await fetch("/auth/register",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(payload)});
-      const data=await response.json();
-      if(!response.ok)throw new Error(typeof data.detail==="string"?data.detail:"Vérifiez les champs saisis.");
-      setRegistrationMessage(data.message);
-      setRegistration({username:"",employee_number:"",first_name:"",last_name:"",password:"",confirm:""});
-      setRegisterOpen(false);
-    }catch(error){setRegistrationMessage(error.message)}finally{setRegisterBusy(false)}
-  };
-  const [credentials, setCredentials] = useState({ username: "", password: "" });
-  const [showPassword, setShowPassword] = useState(false);
-  const [capsOn, setCapsOn] = useState(false);
-  const [message, setMessage] = useState("");
-  const [busy, setBusy] = useState(false);
-  const [service, setService] = useState("sante");
-  const [cantineChoiceLink, setCantineChoiceLink] = useState("");
-  const [cantineLinkError, setCantineLinkError] = useState("");
-  const [rhInformation, setRhInformation] = useState({ text: "", link: "", urgent: false });
-  const [rhInformationError, setRhInformationError] = useState("");
-
-  const toolSections = Object.values(SERVICES).flatMap((s) => s.guides)
-    .filter((g) => g.rules.length > 0 || g.faqs?.length > 0);
-
-  useEffect(() => {
-    let active = true;
-    const controller = new AbortController();
-    const loadCantineChoiceLink = async () => {
-      try {
-        const response = await fetch(`${window.location.origin}/cantine/lien-choix`, {signal: AbortSignal.any([controller.signal, AbortSignal.timeout(12000)])});
-        const data = await response.json().catch(() => null);
-        if (!response.ok) {
-          throw new Error(data?.detail || `Impossible de charger le lien Cantine (HTTP ${response.status}).`);
-        }
-        if (!data || !(data.link === null || typeof data.link === "string")) {
-          throw new Error("Réponse inattendue pour le lien de choix de la cantine.");
-        }
-        if (active) {
-          setCantineChoiceLink(data.link || "");
-          setCantineLinkError("");
-        }
-      } catch (loadError) {
-        if (active) setCantineLinkError(loadError.message || "Impossible de charger le lien de choix de la cantine.");
-      }
-    };
-    void loadCantineChoiceLink();
-    return () => { active = false; controller.abort(); };
-  }, []);
-
-  useEffect(() => {
-    let active = true;
-    const controller = new AbortController();
-    const loadRhInformation = async () => {
-      try {
-        const response = await fetch(`${window.location.origin}/information-rh`, {signal: controller.signal});
-        const data = await response.json().catch(() => null);
-        if (!response.ok) {
-          throw new Error(data?.detail || `Impossible de charger l’information RH (HTTP ${response.status}).`);
-        }
-        if (!data || !(data.text === null || typeof data.text === "string")
-          || !(data.link === null || typeof data.link === "string")
-          || typeof data.urgent !== "boolean") {
-          throw new Error("Réponse inattendue pour l’information RH.");
-        }
-        if (active) {
-          setRhInformation({
-            text: data.text || "",
-            link: data.link || "",
-            urgent: data.urgent,
-          });
-          setRhInformationError("");
-        }
-      } catch (loadError) {
-        if (active) setRhInformationError(loadError.message || "Impossible de charger l’information RH.");
-      }
-    };
-    void loadRhInformation();
-    return () => { active = false; controller.abort(); };
-  }, []);
-
-  const submit = async (event) => {
-    event.preventDefault();
-    setMessage("");
-    setBusy(true);
-    try {
-      await onLogin(credentials);
-    } catch (e) {
-      setMessage(e.message || "Connexion impossible.");
-    } finally {
-      setBusy(false);
-    }
-  };
-  const checkCaps = (e) => setCapsOn(!!e.getModifierState?.("CapsLock"));
-
+const TOOL_SECTIONS = Object.values(SERVICES).flatMap((s) => s.guides)
+  .filter((g) => g.rules.length > 0 || g.faqs?.length > 0);
+const MemoCurtainFaq = memo(CurtainFaq);
+const LoginCursor = memo(function LoginCursor({ christmas }) {
+  return christmas ? <SnowmanCursor /> : <SpiderCursor />;
+});
+const LoginWelcome = memo(function LoginWelcome({ christmas, service, setService, rhInformation, rhInformationError, cantineChoiceLink, cantineLinkError }) {
   return (
-    <main className={`lg-root${christmas ? " lg-christmas" : ""}${registerOpen ? " lg-register-open" : ""}`}>
-      {christmas && <><style>{CHRISTMAS_CSS}</style><div className="lg-xmas-global-snow" aria-hidden="true">{Array.from({length:18},(_,i)=><span className="lg-xmas-flake" key={i} style={{left:(i*47%100)+"%",animationDelay:-(i%19)+"s",animationDuration:(12+i%11)+"s",fontSize:(10+i%14)+"px"}}><ChristmasFlake/></span>)}</div></>}
-      <style>{CSS}{SHINE_CSS}{christmas ? CHRISTMAS_FIT_CSS : ""}{LOGIN_LAYOUT_CSS}</style>
-
-      {christmas ? <SnowmanCursor/> : <SpiderCursor/>}
-      
-
-      {/* Côté gauche : accueil et services */}
+    
       <aside className="lg-left">
         <div className="lg-brand-row">
           <img className="lg-brand-logo" src={CONSULTEO_LOGO_BASE64} alt="Consulteo" />
@@ -578,20 +472,152 @@ export default function LoginPage({ onLogin, error }) {
 
         
       </aside>
-
-      {/* Côté droit : connexion */}
-      <section className="lg-right">
+  );
+});
+const LoginDecor = memo(function LoginDecor({ christmas }) {
+  return (
+    <>
         {christmas && <div className="lg-xmas-decor" aria-hidden="true">
           <div className="lg-xmas-garland">{Array.from({length:12},(_,i)=><i key={i} style={{"--i":i}} />)}</div>
-          {Array.from({length:12},(_,i)=><span className="lg-xmas-flake" key={i} style={{left:((i*37)%100)+"%",animationDelay:-(i%13)+"s",animationDuration:(8+i%9)+"s",fontSize:(9+i%13)+"px"}}>{i%3===0?<ChristmasFlake/>:<svg viewBox="0 0 12 12" width="100%" height="100%"><circle cx="6" cy="6" r="2.4" fill="currentColor"/></svg>}</span>)}
+          {Array.from({length:6},(_,i)=><span className="lg-xmas-flake" key={i} style={{left:((i*37)%100)+"%",animationDelay:-(i%13)+"s",animationDuration:(8+i%9)+"s",fontSize:(9+i%13)+"px"}}>{i%3===0?<ChristmasFlake/>:<svg viewBox="0 0 12 12" width="100%" height="100%"><circle cx="6" cy="6" r="2.4" fill="currentColor"/></svg>}</span>)}
           
         </div>}
         <div className="lg-blob lg-blob-1" aria-hidden="true" />
         <div className="lg-blob lg-blob-2" aria-hidden="true" />
         <div className="lg-blob lg-blob-3" aria-hidden="true" />
+
+    </>
+  );
+});
+const LoginSnow = memo(function LoginSnow({ christmas }) {
+  return christmas ? (
+    <><style>{CHRISTMAS_CSS}</style><div className="lg-xmas-global-snow" aria-hidden="true">{Array.from({length:10},(_,i)=><span className="lg-xmas-flake" key={i} style={{left:(i*47%100)+"%",animationDelay:-(i%19)+"s",animationDuration:(12+i%11)+"s",fontSize:(10+i%14)+"px"}}><ChristmasFlake/></span>)}</div></>
+  ) : null;
+});
+
+export default function LoginPage({ onLogin, error }) {
+  const [christmas] = useState(() => new Intl.DateTimeFormat("en-US", {month:"numeric", timeZone:"Indian/Antananarivo"}).format(new Date()) === "12");
+  const [registerOpen, setRegisterOpen] = useState(false);
+  const [registration, setRegistration] = useState({username:"",employee_number:"",first_name:"",last_name:"",password:"",confirm:""});
+  const [registrationMessage,setRegistrationMessage] = useState("");
+  const [registerBusy,setRegisterBusy] = useState(false);
+  const register = async e => {
+    e.preventDefault();
+    if(registration.password!==registration.confirm){setRegistrationMessage("Les mots de passe ne correspondent pas.");return;}
+    setRegisterBusy(true);
+    try {
+      const { username, employee_number, first_name, last_name, password } = registration;
+      const payload = { username, employee_number, first_name, last_name, password };
+      const response=await fetch("/auth/register",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(payload)});
+      const data=await response.json();
+      if(!response.ok)throw new Error(typeof data.detail==="string"?data.detail:"Vérifiez les champs saisis.");
+      setRegistrationMessage(data.message);
+      setRegistration({username:"",employee_number:"",first_name:"",last_name:"",password:"",confirm:""});
+      setRegisterOpen(false);
+    }catch(error){setRegistrationMessage(error.message)}finally{setRegisterBusy(false)}
+  };
+  const [credentials, setCredentials] = useState({ username: "", password: "" });
+  const [showPassword, setShowPassword] = useState(false);
+  const [capsOn, setCapsOn] = useState(false);
+  const [message, setMessage] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [service, setService] = useState("sante");
+  const [cantineChoiceLink, setCantineChoiceLink] = useState("");
+  const [cantineLinkError, setCantineLinkError] = useState("");
+  const [rhInformation, setRhInformation] = useState({ text: "", link: "", urgent: false });
+  const [rhInformationError, setRhInformationError] = useState("");
+
+  const submitting = useRef(false);
+
+  useEffect(() => {
+    let active = true;
+    const controller = new AbortController();
+    const loadCantineChoiceLink = async () => {
+      try {
+        const response = await fetch(`${window.location.origin}/cantine/lien-choix`, {signal: AbortSignal.any([controller.signal, AbortSignal.timeout(12000)])});
+        const data = await response.json().catch(() => null);
+        if (!response.ok) {
+          throw new Error(data?.detail || `Impossible de charger le lien Cantine (HTTP ${response.status}).`);
+        }
+        if (!data || !(data.link === null || typeof data.link === "string")) {
+          throw new Error("Réponse inattendue pour le lien de choix de la cantine.");
+        }
+        if (active) {
+          setCantineChoiceLink(data.link || "");
+          setCantineLinkError("");
+        }
+      } catch (loadError) {
+        if (active) setCantineLinkError(loadError.message || "Impossible de charger le lien de choix de la cantine.");
+      }
+    };
+    void loadCantineChoiceLink();
+    return () => { active = false; controller.abort(); };
+  }, []);
+
+  useEffect(() => {
+    let active = true;
+    const controller = new AbortController();
+    const loadRhInformation = async () => {
+      try {
+        const response = await fetch(`${window.location.origin}/information-rh`, {signal: AbortSignal.any([controller.signal, AbortSignal.timeout(12000)])});
+        const data = await response.json().catch(() => null);
+        if (!response.ok) {
+          throw new Error(data?.detail || `Impossible de charger l’information RH (HTTP ${response.status}).`);
+        }
+        if (!data || !(data.text === null || typeof data.text === "string")
+          || !(data.link === null || typeof data.link === "string")
+          || typeof data.urgent !== "boolean") {
+          throw new Error("Réponse inattendue pour l’information RH.");
+        }
+        if (active) {
+          setRhInformation({
+            text: data.text || "",
+            link: data.link || "",
+            urgent: data.urgent,
+          });
+          setRhInformationError("");
+        }
+      } catch (loadError) {
+        if (active) setRhInformationError(loadError.message || "Impossible de charger l’information RH.");
+      }
+    };
+    void loadRhInformation();
+    return () => { active = false; controller.abort(); };
+  }, []);
+
+  const submit = async (event) => {
+    event.preventDefault();
+    if (submitting.current) return;
+    submitting.current = true;
+    setMessage("");
+    setBusy(true);
+    try {
+      await onLogin(credentials);
+    } catch (e) {
+      setMessage(e.message || "Connexion impossible.");
+    } finally {
+      submitting.current = false;
+      setBusy(false);
+    }
+  };
+  const checkCaps = (e) => setCapsOn(!!e.getModifierState?.("CapsLock"));
+
+  return (
+    <main className={`lg-root${christmas ? " lg-christmas" : ""}${registerOpen ? " lg-register-open" : ""}`}>
+      <LoginSnow christmas={christmas} />
+      <style>{CSS}{SHINE_CSS}{christmas ? CHRISTMAS_FIT_CSS : ""}{LOGIN_LAYOUT_CSS}</style>
+
+      {!busy && !registerBusy && <LoginCursor christmas={christmas} />}
+      
+
+      <LoginWelcome christmas={christmas} service={service} setService={setService} rhInformation={rhInformation} rhInformationError={rhInformationError} cantineChoiceLink={cantineChoiceLink} cantineLinkError={cantineLinkError} />
+
+      {/* Côté droit : connexion */}
+      <section className="lg-right">
+        <LoginDecor christmas={christmas} />
         {/* Cordons rouges : informations des services ou règlement intérieur */}
-        <CurtainFaq
-          sections={toolSections}
+        <MemoCurtainFaq
+          sections={TOOL_SECTIONS}
           selectedService={service}
         />
 
@@ -600,7 +626,7 @@ export default function LoginPage({ onLogin, error }) {
 
         <div className="lg-card">
 
-          {!registerOpen && <form className="lg-form" onSubmit={submit}>
+          {!registerOpen && <form className="lg-form" onSubmit={submit} aria-busy={busy}>
             <div>
               <h1 className="lg-title">Connexion</h1>
               {/* <p className="lg-sub">Après connexion, vous choisissez votre service : Consulteo ou cantine.</p> */}
@@ -656,7 +682,7 @@ export default function LoginPage({ onLogin, error }) {
               <div className="lg-error" role="alert"><AlertIcon /><span>{message || error}</span></div>
             )}
 
-            <button className="lg-btn" disabled={busy}>
+            <button className="lg-btn" type="submit" disabled={busy}>
               {busy ? <><span className="lg-spinner" /> Connexion…</> : <>Se connecter <ArrowIcon /></>}
             </button>
 
@@ -668,7 +694,7 @@ export default function LoginPage({ onLogin, error }) {
             </p>
           </form>}
           {registerOpen && <form className="lg-form" onSubmit={register} style={{display:"grid",gap:8}}>{[["employee_number","Matricule"],["first_name","Prénom"],["last_name","Nom"],["username","Identifiant"],["password","Mot de passe"],["confirm","Confirmer le mot de passe"]].map(([key,label])=><label key={key}>{label}<input style={{width:"100%",boxSizing:"border-box",padding:8,borderRadius:8,border:"1px solid #b5ceca"}} required minLength={["password","confirm"].includes(key)?12:key==="username"?2:1} maxLength={["password","confirm"].includes(key)?256:key==="employee_number"?50:key==="username"?80:100} type={["password","confirm"].includes(key)?"password":"text"} value={registration[key]} onChange={e=>setRegistration({...registration,[key]:e.target.value})}/></label>)}<button type="submit" disabled={registerBusy}>Envoyer la demande</button></form>}
-          <button type="button" style={{background:"transparent",border:0,color:"#08766f",fontWeight:700,cursor:"pointer",padding:8}} onClick={()=>{setRegisterOpen(!registerOpen);setRegistrationMessage("");setRegistration({...registration,password:"",confirm:""})}}>{registerOpen?"Retour à la connexion":"Créer un compte"}</button>{registrationMessage && <p role="status" style={{color:"#164e48",fontSize:12}}>{registrationMessage}</p>}
+          <button type="button" style={{background:"transparent",border:0,color:"#08766f",fontWeight:700,cursor:"pointer",padding:8}} disabled={busy || registerBusy} onClick={()=>{setRegisterOpen(!registerOpen);setRegistrationMessage("");setRegistration({...registration,password:"",confirm:""})}}>{registerOpen?"Retour à la connexion":"Créer un compte"}</button>{registrationMessage && <p role="status" style={{color:"#164e48",fontSize:12}}>{registrationMessage}</p>}
         </div>
       </section>
     </main>
@@ -785,10 +811,21 @@ function SnowmanCursor(){
     const armPose=[{reach:0},{reach:0}];
     let x=50,y=70,tx=x,ty=y,raf=0,last=0,until=0,seen=false,over=false,phase=0,travel=0,slot=0,side=1,heading=0,blend=0;
     const footprints=Array(4).fill(null);
+    const armPaths=arms.map(arm=>arm.querySelectorAll("path"));
+    let lastActivity=0;
     const blocked=()=>over;
-    const move=e=>{seen=true;tx=e.clientX;ty=e.clientY;over=Array.from(document.querySelectorAll(".lg-right .lg-card input:not([type=checkbox])")).some(input=>{const b=input.getBoundingClientRect();return e.clientX>=b.left&&e.clientX<=b.right&&e.clientY>=b.top&&e.clientY<=b.bottom;});};
-    const click=e=>{if(!blocked()&&Math.hypot(e.clientX-x,e.clientY-y)<45)until=performance.now()+2800;};
+    const schedule=()=>{if(!raf&&!document.hidden&&seen&&!blocked()){last=0;raf=requestAnimationFrame(frame);}};
+    const stop=()=>{cancelAnimationFrame(raf);raf=0;last=0;root.style.visibility="hidden";};
+    const move=e=>{
+      seen=true;tx=e.clientX;ty=e.clientY;
+      over=e.target instanceof Element && Boolean(e.target.closest(".lg-card, .cf-overlay"));
+      lastActivity=performance.now();
+      if(blocked())stop();else schedule();
+    };
+    const click=e=>{if(!blocked()&&Math.hypot(e.clientX-x,e.clientY-y)<45){until=performance.now()+2800;lastActivity=performance.now();schedule();}};
     const frame=t=>{
+      raf=0;
+      if(document.hidden||blocked()||t-lastActivity>4000){stop();return;}
       const dt=Math.min(40,t-last||16);last=t;
       const dx=tx-x,dy=ty-y,d=Math.hypot(dx,dy),ox=x,oy=y;
       if(d>55){const step=Math.min(d-55,dt*.24);x+=dx/d*step;y+=dy/d*step;}
@@ -805,11 +842,11 @@ function SnowmanCursor(){
       const swing=Math.sin(phase)*blend, bob=Math.abs(Math.sin(phase))*3*blend;
       rig.setAttribute("transform","translate(0 "+(-bob)+") rotate("+(swing*3)+" 55 78)");
       legs.forEach((leg,i)=>{const q=i? -swing:swing;leg.setAttribute("transform","translate("+(q*3)+" "+(-Math.max(0,q)*7)+") rotate("+(q*23)+" "+(i?65:45)+" 104)");});
-      const matrix=rig.getScreenCTM();
-      arms.forEach((arm,i)=>{
+      const matrix=rig.getScreenCTM()?.inverse();
+      arms.forEach((_,i)=>{
         const sign=i?1:-1, sx=i?79:31, sy=73;
         if(!matrix)return;
-        const target=new DOMPoint(tx,ty).matrixTransform(matrix.inverse());
+        const target=new DOMPoint(tx,ty).matrixTransform(matrix);
         const vx=target.x-sx,vy=target.y-sy,dist=Math.hypot(vx,vy);
         const active=visible&&(Math.abs(dx)<22||Math.sign(dx)===sign);
         const weight=active?Math.max(0,Math.min(1,(155-dist)/65)):0;
@@ -825,7 +862,7 @@ function SnowmanCursor(){
         const ey=(sy+hy)/2+sign*ux*7*w+8*(1-w);
         const angle=Math.atan2(hy-ey,hx-ex);
         const grip=w*Math.max(0,Math.min(1,(75-dist)/30))*(.65+.35*Math.sin(t/180));
-        const paths=arm.querySelectorAll("path");
+        const paths=armPaths[i];
         const limb="M"+sx+" "+sy+" Q"+ex+" "+ey+" "+hx+" "+hy;
         paths[0].setAttribute("d",limb);
         paths[2].setAttribute("d",limb);
@@ -845,9 +882,9 @@ function SnowmanCursor(){
       marks.forEach((mark,i)=>{const p=footprints[i];mark.style.opacity=p?String(Math.max(0,1-(t-p.born)/3200)*.65):"0";if(p)mark.style.transform="translate("+p.x+"px,"+p.y+"px) translate(-50%,-50%) rotate("+p.a+"deg)";});
       raf=requestAnimationFrame(frame);
     };
-    const visibility=()=>{cancelAnimationFrame(raf);last=0;if(!document.hidden)raf=requestAnimationFrame(frame);};
+    const visibility=()=>{if(document.hidden)stop();else if(performance.now()-lastActivity<4000)schedule();};
     document.addEventListener("visibilitychange",visibility);
-    window.addEventListener("pointermove",move,{passive:true});window.addEventListener("click",click);visibility();
+    window.addEventListener("pointermove",move,{passive:true});window.addEventListener("click",click);
     return()=>{cancelAnimationFrame(raf);document.removeEventListener("visibilitychange",visibility);window.removeEventListener("pointermove",move);window.removeEventListener("click",click);};
   },[]);
   return createPortal(<div ref={ref} aria-hidden="true" style={{position:"fixed",inset:0,zIndex:9999,pointerEvents:"none",visibility:"hidden"}}>
@@ -989,4 +1026,18 @@ const LOGIN_LAYOUT_CSS = `
 @media(min-width:901px) and (max-height:600px){
   #root .lg-root:not(.lg-register-open) .lg-right{overflow-y:auto!important;scrollbar-width:none}
 }
+
+/* Keep the form responsive: decorative effects use short, finite animations. */
+#root .lg-root .lg-brand-row,#root .lg-root .lg-intro,#root .lg-root .lg-services{animation:lg-rise .24s ease both}
+#root .lg-root .lg-card::before{animation:none}
+#root .lg-root .rh-card.is-live,#root .lg-root .rh-card.is-urgent.is-live{animation:none;outline-color:#FBC95A}
+#root .lg-root .rh-sparkle-field i{animation-iteration-count:2}
+#root .lg-root .rh-live>svg:first-child,#root .lg-root .rh-priority>svg:first-child{animation-iteration-count:4}
+#root .lg-root .rh-sparkle,#root .lg-root .cb-cta::after{animation-iteration-count:3}
+#root .lg-root .lg-xmas-glass::after{animation:none}
+#root .lg-root .lg-card .lg-btn:active:not(:disabled){transform:translateY(1px)}
+@media(prefers-reduced-motion:reduce){
+ #root .lg-root .lg-brand-row,#root .lg-root .lg-intro,#root .lg-root .lg-services{animation:none}
+}
 `;
+
