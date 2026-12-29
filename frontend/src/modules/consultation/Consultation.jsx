@@ -169,6 +169,7 @@ export default function Consultation({ token, role, username, onLogout }) {
   const [selected, setSelected] = useState(dayKey(today));
   const [dayView, setDayView] = useState(false);
   const [view, setView] = useState("calendar"); // calendar | dashboard
+  const [summaryOpen, setSummaryOpen] = useState(false); // bandeau supérieur replié par défaut
   const [dashboardFrom, setDashboardFrom] = useState("");
   const [dashboardTo, setDashboardTo] = useState("");
   const [dashboardList, setDashboardList] = useState("all");
@@ -696,7 +697,7 @@ export default function Consultation({ token, role, username, onLogout }) {
     <div className="rdv-page" style={{ ...S.page, height: "100%" }}>
       <style>{CONSULTATION_STYLES}</style>
 
-      <header style={S.header}>
+      <header className="rdv-main-header" style={S.header}>
         <div>
           <h1 style={{ ...S.h1, display: "flex", alignItems: "center", gap: 10, flexWrap: "wrap" }}>
             <span className="rdv-page-title">Consultation</span>
@@ -707,7 +708,7 @@ export default function Consultation({ token, role, username, onLogout }) {
           </h1>
           <p style={S.sub}>Connecté : {username} · {isSupport ? "Consultation, création, suivi et gestion comme Production" : isProduction ? "Consultation, création ; gestion le week-end, annulation/suppression à tout moment" : "Consultation, création et gestion RH"}</p>
         </div>
-        <div className="rdv-header-buttons" style={S.headerBtns}>
+        <div className="rdv-header-buttons">
           <div className="rdv-segmented module-wide-tabs">
             <Seg value={view} onChange={setView} options={[["calendar", "Planning J-1 à J+2"], ["dashboard", "Dashboard"]]} />
           </div>
@@ -717,10 +718,22 @@ export default function Consultation({ token, role, username, onLogout }) {
         </div>
       </header>
 
-      <RhInformationAccess />
+      <button
+        type="button"
+        className="rdv-summary-toggle"
+        aria-expanded={summaryOpen}
+        aria-controls="rdv-summary-content"
+        onClick={() => setSummaryOpen((open) => !open)}
+      >
+        <span className="rdv-summary-toggle-label">Informations et suivi</span>
+        <span className="rdv-summary-toggle-preview">Informations RH · Rendez-vous · Présence à Ostie</span>
+        <span className="rdv-summary-toggle-chevron" aria-hidden="true">{summaryOpen ? "−" : "+"}</span>
+      </button>
       {toast && <div className="rdv-toast" style={S.toast} role="status" aria-live="polite">{toast}</div>}
       {error && <div style={S.error} role="alert">{error} <button style={S.link} onClick={() => setError("")}>Fermer</button></div>}
 
+      <div id="rdv-summary-content" className="rdv-summary-content" hidden={!summaryOpen}>
+      <RhInformationAccess />
       {/* Résumé du jour sélectionné */}
       {view !== "dashboard" && <div className="rdv-kpi-row" style={S.kpiRow}>
         <span style={S.statsCaption}>
@@ -827,6 +840,7 @@ export default function Consultation({ token, role, username, onLogout }) {
           </>
         )}
       </section>
+      </div>
 
       {view === "calendar" ? (
         <div className="rdv-layout" style={S.layout}>
