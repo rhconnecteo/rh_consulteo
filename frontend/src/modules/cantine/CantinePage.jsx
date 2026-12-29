@@ -74,6 +74,18 @@ function hasMealChoice(value) {
   return Boolean(choice) && !NON_MEAL_CHOICES.has(choice);
 }
 
+// A choice without an actual work schedule is not a complete order.
+function assignmentBlockReason(entry) {
+  if (entry?.rajout && entry.validation === false) {
+    return "Un rajout attend déjà la validation RH pour ce collaborateur.";
+  }
+  if (entry?.rajout || hasMealChoice(entry?.attribution)
+      || (hasTimePlanning(entry?.planning) && hasMealChoice(entry?.choix))) {
+    return "Ce collaborateur a déjà un repas ou un rajout enregistré à cette date.";
+  }
+  return "";
+}
+
 function weekdayName(dateValue) {
   const date = new Date(`${dateValue}T00:00:00`);
   return DAY_LABELS[(date.getDay() + 6) % 7];
@@ -570,13 +582,7 @@ export default function CantinePage({ token, role, onLogout }) {
           String(entry.matricule || "").trim().toUpperCase() === matricule
           && entry.date === assignment?.date
         ));
-        const alreadyHasMeal = Boolean(
-          hasMealChoice(existingEntry?.attribution)
-          || hasMealChoice(existingEntry?.choix)
-        );
-        const pendingAddition = Boolean(existingEntry?.rajout && existingEntry.validation === false);
-        return !alreadyHasMeal
-          && !pendingAddition
+        return !assignmentBlockReason(existingEntry)
           && `${person.matricule} - ${person.nom_prenom || ""}`.toLocaleLowerCase().includes(query);
       })
       .slice(0, 6);
@@ -592,13 +598,7 @@ export default function CantinePage({ token, role, onLogout }) {
       String(entry.matricule || "").trim().toUpperCase() === matricule
       && entry.date === assignment.date
     ));
-    if (hasMealChoice(existingEntry?.attribution) || hasMealChoice(existingEntry?.choix)) {
-      return "Ce collaborateur a déjà une commande à cette date.";
-    }
-    if (existingEntry?.rajout && existingEntry.validation === false) {
-      return "Un rajout attend déjà la validation RH pour ce collaborateur.";
-    }
-    return "";
+    return assignmentBlockReason(existingEntry);
   }, [assignment, assignmentForm.matricule, entries]);
 
   const selectCollaborator = (value) => {
@@ -794,7 +794,7 @@ export default function CantinePage({ token, role, onLogout }) {
 
   const assignMeal = (event) => {
     event.preventDefault();
-    if (!assignment || !assignmentForm.matricule || !assignmentForm.nom_prenom.trim()) return;
+    if (!assignment || !assignmentForm.matricule || !assignmentForm.nom_prenom.trim() || assignmentRecipientBlocked) return;
     const matricule = assignmentForm.matricule.trim().toUpperCase();
     void perform(async () => {
       await request(
@@ -1461,7 +1461,7 @@ export default function CantinePage({ token, role, onLogout }) {
                 )}
                 {assignmentSearch.trim() && assignmentSuggestions.length === 0 && (
                   <p className="cantine-collaborator-empty" role="status">
-                    Aucun collaborateur correspondant dans la base Cantine.
+                    Aucun collaborateur éligible correspondant à cette recherche.
                   </p>
                 )}
               </>
