@@ -49,7 +49,8 @@ export default function SpiderCursor() {
     let w = 0;
     let h = 0;
     let raf = 0;
-    let paused = document.hidden;
+    let lastActivity = performance.now();
+    let suppressed = false;
 
     const resize = () => {
       const dpr = Math.min(window.devicePixelRatio || 1, 2);
@@ -71,8 +72,9 @@ export default function SpiderCursor() {
     const updateSuppression = () => {
       const focusedInput = document.activeElement instanceof Element
         && document.activeElement.closest(".lg-field");
-      const suppressed = pointerOverInput || focusedInput;
+      suppressed = Boolean(pointerOverInput || focusedInput);
       canvas.style.visibility = suppressed ? "hidden" : "visible";
+      if (suppressed) { cancelAnimationFrame(raf); raf = 0; }
       return suppressed;
     };
 
@@ -103,14 +105,19 @@ export default function SpiderCursor() {
       leg.y = p.y;
     });
 
+    const schedule = () => {
+      if (!raf && !document.hidden && !suppressed) raf = requestAnimationFrame(frame);
+    };
     const onMove = (e) => {
       mouse.x = e.clientX;
       mouse.y = e.clientY;
       pointerOverInput = e.target instanceof Element && Boolean(e.target.closest(".lg-field"));
-      updateSuppression();
+      lastActivity = performance.now();
+      if (!updateSuppression()) schedule();
     };
     const onFocusChange = () => {
-      updateSuppression();
+      lastActivity = performance.now();
+      if (!updateSuppression()) schedule();
     };
     const onClick = (e) => {
       if (updateSuppression()) return;
@@ -123,19 +130,23 @@ export default function SpiderCursor() {
       const ly = (-dx * sin + dy * cos) / scale;
       const ex = (lx + 12) / 19;
       const ey = ly / 15;
-      if (ex * ex + ey * ey <= 1) mood.angryUntil = performance.now() + ANGRY_TIME;
+      if (ex * ex + ey * ey <= 1) {
+        lastActivity = performance.now();
+        mood.angryUntil = lastActivity + ANGRY_TIME;
+        schedule();
+      }
     };
     window.addEventListener("pointermove", onMove, { passive: true });
     window.addEventListener("click", onClick);
-    window.addEventListener("resize", resize);
+    const onResize = () => { resize(); lastActivity = performance.now(); schedule(); };
+    window.addEventListener("resize", onResize);
     const onVisibility = () => {
-      paused = document.hidden;
-      if (!paused && !raf) raf = requestAnimationFrame(frame);
+      if (document.hidden) { cancelAnimationFrame(raf); raf = 0; }
+      else { lastActivity = performance.now(); schedule(); }
     };
     document.addEventListener("visibilitychange", onVisibility);
     document.addEventListener("focusin", onFocusChange);
     document.addEventListener("focusout", onFocusChange);
-    updateSuppression();
 
     const drawLeg = (leg, g) => {
       const hipAngle = body.heading + leg.rest * 0.55;
@@ -267,10 +278,8 @@ export default function SpiderCursor() {
     };
 
     const frame = (time = 0) => {
-      if (document.hidden) {
-        raf = 0;
-        return;
-      }
+      raf = 0;
+      if (document.hidden || suppressed) return;
       // Humeur : un clic sur son dos la fait grandir et se fâcher un moment
       let g = geometry(mood.k);
       const angry = time < mood.angryUntil;
@@ -329,15 +338,15 @@ export default function SpiderCursor() {
       legs.forEach((leg) => drawLeg(leg, g));
       drawBody(g, time);
       drawBubble(g);
-      if (!paused) raf = requestAnimationFrame(frame);
+      if (time - lastActivity < 5000 || body.speed > .1 || legs.some(leg => leg.t < 1) || time < mood.angryUntil || mood.rage > .01) schedule();
     };
-    raf = requestAnimationFrame(frame);
+    if (!updateSuppression()) schedule();
 
     return () => {
       cancelAnimationFrame(raf);
       window.removeEventListener("pointermove", onMove);
       window.removeEventListener("click", onClick);
-      window.removeEventListener("resize", resize);
+      window.removeEventListener("resize", onResize);
       document.removeEventListener("visibilitychange", onVisibility);
       document.removeEventListener("focusin", onFocusChange);
       document.removeEventListener("focusout", onFocusChange);
