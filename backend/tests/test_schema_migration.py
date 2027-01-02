@@ -518,6 +518,51 @@ class PostgreSQLMigrationTests(unittest.TestCase):
         self.assertEqual(profile["matricule"],"CN1")
         self.assertEqual(profile["management"],"Collabo")
 
+    def test_base_import_allows_unreferenced_removal_but_preserves_foreign_keys(self):
+        from sqlalchemy.orm import Session
+        from system.router import _process_base_excel
+        from test_base_import import workbook_bytes
+        from fastapi import HTTPException
+        self.execute("CREATE SCHEMA consulteo")
+        Base.metadata.create_all(bind=self.connection)
+        self.execute("CREATE TABLE public.base (id uuid PRIMARY KEY, matricule text UNIQUE, direction text UNIQUE)")
+        self.execute("""INSERT INTO public.base VALUES
+            ('00000000-0000-0000-0000-000000000001','CN1','ancienne direction'),
+            ('00000000-0000-0000-0000-000000000002','CN2','autre direction')""")
+        self.execute("""CREATE TABLE public.foreign_history
+            (employee_id uuid REFERENCES public.base(id) ON DELETE CASCADE)""")
+        self.execute("INSERT INTO public.foreign_history VALUES ('00000000-0000-0000-0000-000000000001')")
+        self.execute("INSERT INTO consulteo.app_roles(code,label) VALUES ('rh','RH')")
+        rh_id=self.scalar("""INSERT INTO consulteo.app_users(username,password_hash,role_id,is_active,failed_login_attempts)
+            SELECT 'rh_test','test',role_id,TRUE,0 FROM consulteo.app_roles WHERE code='rh' RETURNING user_id""")
+        session=Session(bind=self.connection,join_transaction_mode="create_savepoint")
+        self.addCleanup(session.close)
+        actor={"user_id":rh_id,"username":"rh_test","role":"rh"}
+        raw=workbook_bytes([{"matricule":"CN1","nom_prenoms":"Agent conservé","fonction":"CSA","niveau":"CSA","management":"Collabo"}])
+        # A change of a referenced legacy key must not trigger ON UPDATE CASCADE.
+        self.execute("CREATE TABLE public.direction_history (direction text REFERENCES public.base(direction) ON UPDATE CASCADE)")
+        self.execute("INSERT INTO public.direction_history VALUES ('ancienne direction')")
+        preview=_process_base_excel(session,raw,"BASE",1,actor)
+        with self.assertRaises(HTTPException) as update_error:
+            _process_base_excel(session,raw,"BASE",1,actor,preview["fingerprint"])
+        self.assertIn("direction_history",update_error.exception.detail)
+        self.assertEqual(self.scalar("SELECT direction FROM public.direction_history"),"ancienne direction")
+        self.execute("DELETE FROM public.direction_history")
+        result=_process_base_excel(session,raw,"BASE",1,actor,preview["fingerprint"])
+        self.assertTrue(result["importe"])
+        self.assertEqual(self.scalar("SELECT count(*) FROM public.base"),1)
+        self.assertEqual(self.scalar("SELECT count(*) FROM public.foreign_history"),1)
+        # The existence of a foreign key did not prevent CN2's removal. CN1, however,
+        # has an actual dependent record, and its removal must roll back.
+        raw=workbook_bytes([{"matricule":"CN3","nom_prenoms":"Nouvel agent","fonction":"CSA","niveau":"CSA","management":"Collabo"}])
+        preview=_process_base_excel(session,raw,"BASE",1,actor)
+        with self.assertRaises(HTTPException) as error:
+            _process_base_excel(session,raw,"BASE",1,actor,preview["fingerprint"])
+        self.assertIn("foreign_history",error.exception.detail)
+        self.assertEqual(self.scalar("SELECT matricule FROM public.base"),"CN1")
+        self.assertEqual(self.scalar("SELECT count(*) FROM public.foreign_history"),1)
+        self.assertEqual(self.scalar("SELECT count(*) FROM consulteo.audit_logs WHERE module='base'"),1)
+
     def test_sidebar_notifications_are_limited_to_local_today_week_and_new_sanctions(self):
         from datetime import datetime
         from system.notifications import sidebar_counts
