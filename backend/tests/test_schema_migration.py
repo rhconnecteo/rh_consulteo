@@ -439,6 +439,42 @@ class PostgreSQLMigrationTests(unittest.TestCase):
         self.assertEqual(self.scalar("SELECT r.code FROM consulteo.app_users u JOIN consulteo.app_roles r USING(role_id) WHERE u.username='CN123'"),"collaborateur")
         self.assertEqual(self.scalar("SELECT password_hash FROM consulteo.app_users WHERE username='CN123'"),"test")
 
+    def test_user_archive_preserves_history_and_blocks_reactivation(self):
+        from sqlalchemy.orm import Session
+        from fastapi import HTTPException
+        from system.router import delete_user, restore_user, list_users, update_user
+        from system.schemas import UserUpdate
+        self.execute("CREATE SCHEMA consulteo")
+        Base.metadata.create_all(bind=self.connection)
+        self.execute("INSERT INTO consulteo.app_roles(code,label) VALUES ('rh','RH'),('collaborateur','Collaborateur')")
+        rh_id=self.scalar("""INSERT INTO consulteo.app_users(username,password_hash,role_id,is_active,failed_login_attempts)
+            SELECT 'rh_test','test',role_id,TRUE,0 FROM consulteo.app_roles WHERE code='rh' RETURNING user_id""")
+        user_id=self.scalar("""INSERT INTO consulteo.app_users(username,password_hash,employee_number,role_id,is_active,failed_login_attempts)
+            SELECT 'CN123','test','CN123',role_id,TRUE,0 FROM consulteo.app_roles WHERE code='collaborateur' RETURNING user_id""")
+        self.execute("CREATE TABLE consulteo.user_archive_history (user_id bigint REFERENCES consulteo.app_users(user_id))")
+        self.execute(f"INSERT INTO consulteo.user_archive_history VALUES ({user_id})")
+        session=Session(bind=self.connection,join_transaction_mode="create_savepoint")
+        self.addCleanup(session.close)
+        actor={"user_id":rh_id,"username":"rh_test","role":"rh"}
+        request=SimpleNamespace(client=None,headers={})
+        with self.assertRaises(HTTPException):
+            delete_user(rh_id,request,actor,session)
+        delete_user(user_id,request,actor,session)
+        self.assertNotIn(user_id,[u["user_id"] for u in list_users(actor,session)])
+        archived=list_users(actor,session,True)
+        self.assertEqual([u["user_id"] for u in archived],[user_id])
+        self.assertFalse(archived[0]["is_active"])
+        self.assertIsNotNone(archived[0]["deleted_at"])
+        self.assertEqual(self.scalar("SELECT count(*) FROM consulteo.user_archive_history"),1)
+        self.assertEqual(self.scalar("SELECT count(*) FROM consulteo.audit_logs WHERE action='delete'"),1)
+        with self.assertRaises(HTTPException):
+            update_user(user_id,UserUpdate(is_active=True),request,actor,session)
+        restore_user(user_id,request,actor,session)
+        restored=next(u for u in list_users(actor,session) if u["user_id"]==user_id)
+        self.assertFalse(restored["is_active"])
+        self.assertIsNone(restored["deleted_at"])
+        self.assertEqual(list_users(actor,session,True),[])
+
     def test_base_import_replaces_rows_and_preserves_uuid(self):
         from sqlalchemy.orm import Session
         from system.router import _process_base_excel

@@ -49,7 +49,7 @@ def sidebar_counts(db, user):
         # and exclude accounts already activated, even if subsequently disabled.
         counts["administration"] = count("""
             SELECT count(*) FROM consulteo.app_users u
-            WHERE u.is_active IS FALSE AND u.last_login_at IS NULL
+            WHERE u.deleted_at IS NULL AND u.is_active IS FALSE AND u.last_login_at IS NULL
               AND EXISTS (SELECT 1 FROM consulteo.audit_logs a
                   WHERE a.module='users' AND a.action='create' AND a.entity_type='app_user'
                     AND a.entity_id=u.user_id::text

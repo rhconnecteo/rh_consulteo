@@ -81,7 +81,7 @@ def authenticate(db: Session, username: str, password: str, fonction: str | None
     user = db.query(AppUser).filter(AppUser.username == username).with_for_update().first()
     if user is None and fonction is not None:
         user = db.query(AppUser).filter(AppUser.username == normalize(username)).with_for_update().first()
-    if user is None or not user.is_active:
+    if user is None or not user.is_active or getattr(user, "deleted_at", None) is not None:
         return None
 
     now = datetime.now(timezone.utc)
@@ -163,7 +163,7 @@ def current_user(
         raise HTTPException(401, "Session invalide ou expirée.", headers={"WWW-Authenticate": "Bearer"})
 
     user = db.query(AppUser).filter(AppUser.user_id == user_id).first()
-    if user is None or not user.is_active:
+    if user is None or not user.is_active or getattr(user, "deleted_at", None) is not None:
         raise HTTPException(401, "Ce compte est désactivé ou introuvable.", headers={"WWW-Authenticate": "Bearer"})
     password_version = user.password_changed_at.isoformat() if user.password_changed_at else None
     if decoded.get("password_version") != password_version:

@@ -110,6 +110,7 @@ def _user_out(user: AppUser, role: AppRole, directory_levels=None) -> dict:
         "is_active": user.is_active,
         "directory_managed": bool(getattr(user,"directory_managed",False)),
         "must_change_password": bool(getattr(user,"must_change_password",False)),
+        "deleted_at": getattr(user, "deleted_at", None),
         "last_login_at": user.last_login_at,
         "created_at": user.created_at,
     }
@@ -202,7 +203,7 @@ def provision_directory(payload: schemas.DirectoryProvision,response: Response,r
     role=db.query(AppRole).filter(AppRole.code==code).first()
     if role is None:raise HTTPException(409,"Rôle indisponible.")
     if db.query(AppUser).filter((func.upper(func.trim(AppUser.employee_number))==m)|(func.upper(func.trim(AppUser.username))==m)).first():
-        raise HTTPException(409,"Un compte existe déjà pour ce matricule. Aucun compte existant n’a été remplacé.")
+        raise HTTPException(409,"Un compte existe déjà pour ce matricule. S’il est supprimé, restaurez-le dans Comptes supprimés.")
     temporary=secrets.token_urlsafe(18)
     account=AppUser(username=m,employee_number=m,first_name=str(identity.get("nom_prenoms") or "")[:100] or None,password_hash=hash_password(temporary),
                     role_id=role.role_id,is_active=True,directory_managed=True,must_change_password=True)
@@ -297,10 +298,12 @@ def module_catalog(_: dict = Depends(require_role("rh", module="administration")
 def list_users(
     _: dict = Depends(require_role("rh", module="administration")),
     db: Session = Depends(get_db),
+    archived: bool = False,
 ):
     rows = (
         db.query(AppUser, AppRole)
         .join(AppRole, AppRole.role_id == AppUser.role_id)
+        .filter(AppUser.deleted_at.is_not(None) if archived else AppUser.deleted_at.is_(None))
         .order_by(AppUser.created_at.desc(), AppUser.user_id.desc())
         .all()
     )
@@ -318,7 +321,7 @@ def list_users(
 def sync_directory_role(user_id: int, request: Request,
                         actor: dict=Depends(require_role("rh",module="administration")),db: Session=Depends(get_db)):
     user=db.query(AppUser).filter(AppUser.user_id==user_id).with_for_update().first()
-    if user is None or not user.directory_managed:
+    if user is None or user.deleted_at is not None or not user.directory_managed:
         raise HTTPException(404,"Compte individuel introuvable.")
     identity=directory_lookup(db,user.employee_number)
     code=role_from_level(identity["niveau"])
@@ -389,7 +392,7 @@ def update_user(
     db: Session = Depends(get_db),
 ):
     user = db.query(AppUser).filter(AppUser.user_id == user_id).with_for_update().first()
-    if user is None:
+    if user is None or getattr(user, "deleted_at", None) is not None:
         raise HTTPException(404, "Utilisateur introuvable.")
 
     updates = payload.model_dump(exclude_unset=True)
@@ -454,6 +457,50 @@ def update_user(
         db.rollback()
         raise HTTPException(409, "Le nom d'utilisateur ou le matricule est déjà utilisé.") from error
     return _user_out(user, role)
+
+
+@router.delete("/admin/users/{user_id}")
+def delete_user(user_id: int, request: Request,
+                actor: dict = Depends(require_role("rh", module="administration")),
+                db: Session = Depends(get_db)):
+    if int(actor["user_id"]) == user_id:
+        raise HTTPException(409, "Vous ne pouvez pas supprimer votre propre compte.")
+    user = db.query(AppUser).filter(AppUser.user_id == user_id).with_for_update().first()
+    if user is None or user.deleted_at is not None:
+        raise HTTPException(404, "Utilisateur introuvable.")
+    now = datetime.now(timezone.utc)
+    before = {"is_active": user.is_active, "deleted_at": None}
+    user.is_active = False
+    user.deleted_at = now
+    user.updated_at = now
+    user.password_changed_at = now
+    db.add(AuditLog(actor_user_id=int(actor["user_id"]), actor_username=actor["username"],
+        action="delete", module="users", entity_type="app_user", entity_id=str(user_id),
+        summary=f"Suppression (archivage) du compte {user.username}", before_data=before,
+        after_data={"is_active": False, "deleted_at": now.isoformat()}, source_ip=_client_ip(request)))
+    db.commit()
+    return {"ok": True}
+
+
+@router.post("/admin/users/{user_id}/restore")
+def restore_user(user_id: int, request: Request,
+                 actor: dict = Depends(require_role("rh", module="administration")),
+                 db: Session = Depends(get_db)):
+    user = db.query(AppUser).filter(AppUser.user_id == user_id).with_for_update().first()
+    if user is None or user.deleted_at is None:
+        raise HTTPException(404, "Compte supprimé introuvable.")
+    before = {"is_active": False, "deleted_at": user.deleted_at.isoformat()}
+    now = datetime.now(timezone.utc)
+    user.deleted_at = None
+    user.is_active = False
+    user.updated_at = now
+    user.password_changed_at = now
+    db.add(AuditLog(actor_user_id=int(actor["user_id"]), actor_username=actor["username"],
+        action="update", module="users", entity_type="app_user", entity_id=str(user_id),
+        summary=f"Restauration du compte {user.username}", before_data=before,
+        after_data={"is_active": False, "deleted_at": None}, source_ip=_client_ip(request)))
+    db.commit()
+    return {"ok": True}
 
 
 @router.get("/admin/audit-logs", response_model=list[schemas.AuditLogOut])

@@ -44,6 +44,7 @@ class AppUser(Base):
     role_id = Column(SmallInteger, ForeignKey("consulteo.app_roles.role_id"), nullable=False)
     allowed_modules = Column(JSONB(none_as_null=True), nullable=True)
     is_active = Column(Boolean, nullable=False, default=True)
+    deleted_at = Column(DateTime(timezone=True), nullable=True)
     directory_managed = Column(Boolean, nullable=False, default=False, server_default=false())
     must_change_password = Column(Boolean, nullable=False, default=False, server_default=false())
     failed_login_attempts = Column(Integer, nullable=False, default=0)
