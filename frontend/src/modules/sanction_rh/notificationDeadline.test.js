@@ -35,3 +35,27 @@ test("an already validated EPL displays the server deadline", () => {
 test("old backend without holiday calendar does not fabricate an EPL deadline", () => {
   assert.equal(notificationDeadline({}, { decision: "Procédure EPL", date_reelle_epl: "2026-12-18T15:30" }), null);
 });
+
+import { stagePayload, noSanction } from "./workflowStages.js";
+test("saving an HRO stage retains saved fields and ignores unrelated draft edits", () => {
+  const saved = { reception_demande:true, date_reelle_demex:"2026-12-18T09:00:00+03:00", observations_rh:"Note", faute_qualifiee:null };
+  const payload = stagePayload(saved, "response", {date_reception_reponse_demex:"2026-12-19T09:00:00+03:00", decision:"Sanction 1er degré", observations_rh:"Unsaved"});
+  assert.equal(payload.date_reelle_demex, saved.date_reelle_demex);
+  assert.equal(payload.date_reception_reponse_demex,"2026-12-19T09:00:00+03:00");
+  assert.equal(payload.observations_rh,"Note");
+  assert.equal(payload.decision,null);
+  assert.equal(payload.cloturer,false);
+});
+test("no sanction is terminal, while qualifying a fault is not", () => {
+  assert.equal(noSanction({faute_qualifiee:false}),true);
+  assert.equal(noSanction({decision:"Sans sanction"}),true);
+  assert.equal(noSanction({faute_qualifiee:true}),false);
+  assert.equal(noSanction({faute_qualifiee:null}),false);
+});
+test("EPL result is preserved across notification and closure saves", () => {
+  const saved={decision:"Procédure EPL",resultat_epl:"Mise à pied",date_debut_mise_a_pied:"2026-12-20",date_fin_mise_a_pied:"2026-12-21"};
+  const payload=stagePayload(saved,"notification",{date_notification_finale:"2026-12-19T12:00:00+03:00"});
+  assert.equal(payload.type_sanction,"Mise à pied");
+  assert.equal(payload.date_debut_mise_a_pied,saved.date_debut_mise_a_pied);
+  assert.equal(stagePayload({...saved,...payload},"closure",{cloturer:true}).cloturer,true);
+});
