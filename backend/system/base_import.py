@@ -403,5 +403,7 @@ def apply_replacement(db,records,fields,columns,ids,summary,actor):
     db.execute(text(f"INSERT INTO public.base ({quoted}) SELECT {quoted} FROM base_import_stage s WHERE NOT EXISTS (SELECT 1 FROM public.base b WHERE b.id=s.id)"))
     count=db.execute(text("SELECT count(*) FROM public.base")).scalar_one()
     if count!=len(records): fail("Contrôle du nombre de lignes échoué. Aucune modification conservée.",409)
+    # Release staging explicitly, also when the caller owns a surrounding transaction.
+    db.execute(text("DROP TABLE pg_temp.base_import_stage"))
     db.add(AuditLog(actor_user_id=int(actor["user_id"]),actor_username=actor["username"],action="update",module="base",entity_type="employee_directory",summary="Remplacement Excel de public.base",after_data={k:summary[k] for k in ("avant","apres","ajouts","conserves","retraits","colonnes_importees")}))
     db.commit()
