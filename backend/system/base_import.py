@@ -311,14 +311,75 @@ def summarize(raw,records,fields,sheet,header_row,db):
             "colonnes_ajoutees":sorted(ALL_FIELDS-set(columns)),
             "colonnes_hors_excel":absent}, columns, ids
 
+def _identifier(value):
+    # Catalog identifiers must be quoted, including names supplied by other applications.
+    return '"' + value.replace('"', '""') + '"'
+
+
+def ensure_references_preserved(db):
+    """Allow unreferenced removals, but never cascade or null out another table's data."""
+    constraints=list(db.execute(text("""
+        SELECT c.oid, c.conname, ns.nspname AS schema_name, child.relname AS table_name,
+               array_agg(pa.attname::text ORDER BY k.ord) AS parent_columns,
+               array_agg(ca.attname::text ORDER BY k.ord) AS child_columns,
+               array_agg(opns.nspname::text ORDER BY k.ord) AS operator_schemas,
+               array_agg(op.oprname::text ORDER BY k.ord) AS operators
+        FROM pg_constraint c
+        JOIN pg_class child ON child.oid=c.conrelid
+        JOIN pg_namespace ns ON ns.oid=child.relnamespace
+        CROSS JOIN LATERAL unnest(c.confkey,c.conkey,c.conpfeqop)
+            WITH ORDINALITY AS k(parent_attnum,child_attnum,operator_oid,ord)
+        JOIN pg_attribute pa ON pa.attrelid=c.confrelid AND pa.attnum=k.parent_attnum
+        JOIN pg_attribute ca ON ca.attrelid=c.conrelid AND ca.attnum=k.child_attnum
+        JOIN pg_operator op ON op.oid=k.operator_oid
+        JOIN pg_namespace opns ON opns.oid=op.oprnamespace
+        WHERE c.contype='f' AND c.confrelid='public.base'::regclass
+        GROUP BY c.oid,c.conname,ns.nspname,child.relname
+        ORDER BY ns.nspname,child.relname,c.conname
+    """)).mappings())
+    if not constraints:
+        return
+    # Block concurrent modifications in referencing tables during the check and import.
+    # The caller already holds a write-conflicting lock on public.base. A lock timeout
+    # rolls back everything instead of risking a partially applied import.
+    db.execute(text("SET LOCAL row_security = off"))
+    connection=db.connection()
+    locked=set()
+    for fk in constraints:
+        table=f'{_identifier(fk["schema_name"])}.{_identifier(fk["table_name"])}'
+        if table not in locked:
+            connection.exec_driver_sql(f"LOCK TABLE {table} IN SHARE ROW EXCLUSIVE MODE")
+            locked.add(table)
+    blockers=[]
+    for fk in constraints:
+        table=f'{_identifier(fk["schema_name"])}.{_identifier(fk["table_name"])}'
+        if any(op != "=" for op in fk["operators"]):
+            fail(f"Référence PostgreSQL spécifique à vérifier : {table} ({fk['conname']}). Import annulé.",409)
+        matches=" AND ".join(
+            f'b.{_identifier(parent)} OPERATOR({_identifier(schema)}.=) r.{_identifier(child)}'
+            for parent,child,schema in zip(fk["parent_columns"],fk["child_columns"],fk["operator_schemas"],strict=True)
+        )
+        changed=" OR ".join(
+            f'b.{_identifier(parent)} IS DISTINCT FROM s.{_identifier(parent)}'
+            for parent in fk["parent_columns"]
+        )
+        count=connection.exec_driver_sql(f"""
+            SELECT count(DISTINCT b.id)
+            FROM public.base b
+            LEFT JOIN base_import_stage s ON s.id=b.id
+            JOIN {table} r ON {matches}
+            WHERE s.id IS NULL OR ({changed})
+        """).scalar_one()
+        if count:
+            blockers.append(f"{table} ({fk['conname']}) : {count} collaborateur(s)")
+    if blockers:
+        fail("Import annulé : des collaborateurs à retirer ou des clés à modifier sont encore référencés. "
+             "Aucune donnée n’a été supprimée. Tables concernées : " + " ; ".join(blockers),409)
+
+
 def apply_replacement(db,records,fields,columns,ids,summary,actor):
     from system.models import AuditLog
     # All DDL and DML live in the same transaction as the lock and audit.
-    # Protect other tables: removing referenced rows may cascade or fail.
-    if summary["retraits"] and db.execute(text("""
-        SELECT EXISTS(SELECT 1 FROM pg_constraint WHERE contype='f' AND confrelid='public.base'::regclass)
-    """)).scalar_one():
-        fail("Des tables référencent public.base. Les retraits sont bloqués pour éviter des effets de cascade.",409)
     for field in sorted(ALL_FIELDS-set(columns)):
         kind="date" if field in DATE_FIELDS else "text"
         db.execute(text(f'ALTER TABLE public.base ADD COLUMN IF NOT EXISTS "{field}" {kind}'))
@@ -334,6 +395,7 @@ def apply_replacement(db,records,fields,columns,ids,summary,actor):
             batch.append({"id":uuid.UUID(ids[record["matricule"]]) if record["matricule"] in ids else uuid.uuid4(),
                           **{f:record.get(f) for f in all_fields}})
         db.execute(stmt,batch)
+    ensure_references_preserved(db)
     # Keep UUIDs of employees still present; clear every old value absent from Excel.
     db.execute(text("DELETE FROM public.base b WHERE NOT EXISTS (SELECT 1 FROM base_import_stage s WHERE s.id=b.id)"))
     assignments=", ".join(f'"{f}"=s."{f}"' for f in all_fields)
@@ -341,5 +403,7 @@ def apply_replacement(db,records,fields,columns,ids,summary,actor):
     db.execute(text(f"INSERT INTO public.base ({quoted}) SELECT {quoted} FROM base_import_stage s WHERE NOT EXISTS (SELECT 1 FROM public.base b WHERE b.id=s.id)"))
     count=db.execute(text("SELECT count(*) FROM public.base")).scalar_one()
     if count!=len(records): fail("Contrôle du nombre de lignes échoué. Aucune modification conservée.",409)
+    # Release staging explicitly, also when the caller owns a surrounding transaction.
+    db.execute(text("DROP TABLE pg_temp.base_import_stage"))
     db.add(AuditLog(actor_user_id=int(actor["user_id"]),actor_username=actor["username"],action="update",module="base",entity_type="employee_directory",summary="Remplacement Excel de public.base",after_data={k:summary[k] for k in ("avant","apres","ajouts","conserves","retraits","colonnes_importees")}))
     db.commit()
