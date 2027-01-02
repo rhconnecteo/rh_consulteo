@@ -184,6 +184,40 @@ class PostgreSQLMigrationTests(unittest.TestCase):
         self.assertTrue(self.scalar("SELECT to_regclass('public.base') IS NOT NULL"))
 
 
+    def test_already_notified_cases_are_closed_once_without_touching_incomplete_cases(self):
+        ensure_consulteo_schema(self.connection)
+        Base.metadata.create_all(bind=self.connection)
+
+        @contextmanager
+        def same_connection():
+            yield self.connection
+
+        fake_engine = SimpleNamespace(begin=same_connection)
+        with patch.object(sanctions, "engine", fake_engine):
+            sanctions.init_sanctions()
+        self.execute("""INSERT INTO consulteo.sanction_dossiers
+            (id,demandeur_id,demandeur,matricule,nom_prenoms,description_faits,statut_actuel,date_reception_rh)
+            SELECT i,1,'Manager','TEST','Test','Faits','Notification de la sanction',now()-interval '5 days'
+            FROM generate_series(1,3) i""")
+        self.execute("""INSERT INTO consulteo.sanction_demex
+            (dossier_id,date_reelle_demex,date_reception_reponse_demex,analyse_reponse)
+            SELECT id,now()-interval '4 days',now()-interval '3 days','Faute qualifiée'
+            FROM consulteo.sanction_dossiers""")
+        self.execute("""INSERT INTO consulteo.sanction_decisions
+            (dossier_id,decision,type_sanction,faute_qualifiee,date_convocation_epl,date_reelle_epl,resultat_epl,date_notification_finale)
+            SELECT id,'Procédure EPL',CASE WHEN id=2 THEN 'Mise à pied' ELSE 'Licenciement avec préavis' END,
+                true,now()-interval '2 days',now()-interval '1 day',
+                CASE WHEN id=2 THEN 'Mise à pied' ELSE 'Licenciement avec préavis' END,
+                CASE WHEN id=3 THEN NULL ELSE now() END
+            FROM consulteo.sanction_dossiers""")
+        with patch.object(sanctions, "engine", fake_engine):
+            sanctions.init_sanctions()
+            sanctions.init_sanctions()
+        self.assertEqual(self.scalar("SELECT count(*) FROM consulteo.sanction_dossiers WHERE date_cloture IS NOT NULL"),1)
+        self.assertEqual(self.scalar("SELECT statut_actuel FROM consulteo.sanction_dossiers WHERE id=1"),"Dossier clôturé")
+        self.assertEqual(self.scalar("SELECT count(*) FROM consulteo.sanction_historique WHERE utilisateur='Système'"),1)
+        self.assertEqual(self.scalar("SELECT count(*) FROM consulteo.sanction_dossiers WHERE id IN (2,3) AND date_cloture IS NULL"),2)
+
     def test_service_comment_thread_permissions_and_legacy_preservation(self):
         from fastapi import HTTPException, Response
         from sqlalchemy.orm import Session
