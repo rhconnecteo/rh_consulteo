@@ -5,6 +5,8 @@ from typing import Optional
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Request, Response
 from fastapi.openapi.docs import get_swagger_ui_html
+from starlette.concurrency import run_in_threadpool
+from system.base_import import MAX_FILE_BYTES, parse_workbook, summarize, apply_replacement
 from sqlalchemy import text, func
 from sqlalchemy.exc import IntegrityError, SQLAlchemyError
 from sqlalchemy.orm import Session
@@ -228,6 +230,62 @@ def my_team(response: Response,user: dict=Depends(require_module("mon-equipe")),
     if not user.get("directory_managed"):raise HTTPException(403,"Compte individuel requis.")
     identity=directory_lookup(db,user["matricule"])
     return {"client":identity.get("client"),"collaborateurs":team_members(db,identity)}
+
+
+
+async def _read_base_excel(request: Request):
+    data=bytearray()
+    async for chunk in request.stream():
+        if len(data)+len(chunk)>MAX_FILE_BYTES:
+            raise HTTPException(413,"Fichier Excel limité à 16 Mo.")
+        data.extend(chunk)
+    return bytes(data)
+
+
+def _process_base_excel(db,raw,sheet,header_row,actor,expected=None):
+    try:
+        records,fields,selected,sheets,warnings=parse_workbook(raw,sheet,header_row)
+        if expected is not None:
+            db.execute(text("SET LOCAL lock_timeout = '10s'"))
+            db.execute(text("LOCK TABLE public.base IN SHARE ROW EXCLUSIVE MODE"))
+        summary,columns,ids=summarize(raw,records,fields,selected,header_row,db)
+        summary.update({"onglet":selected,"onglets":sheets,"avertissements":warnings})
+        if expected is not None:
+            if not secrets.compare_digest(expected,summary["fingerprint"]):
+                raise HTTPException(409,"Le fichier ou la Base a changé depuis l'aperçu. Analysez à nouveau.")
+            apply_replacement(db,records,fields,columns,ids,summary,actor)
+            summary["importe"]=True
+        return summary
+    except HTTPException:
+        db.rollback()
+        raise
+    except SQLAlchemyError:
+        db.rollback()
+        raise HTTPException(409,"Import impossible : contrainte, verrou ou structure PostgreSQL incompatible. Aucun remplacement n'a été conservé.")
+
+
+@router.post("/admin/base-import/preview")
+async def preview_base_import(request: Request,response: Response,sheet: Optional[str]=Query(None,max_length=100),
+                              header_row: int=Query(1,ge=1,le=50),
+                              actor: dict=Depends(require_role("rh",module="administration")),
+                              db: Session=Depends(get_db)):
+    response.headers["Cache-Control"]="no-store"
+    raw=await _read_base_excel(request)
+    return await run_in_threadpool(_process_base_excel,db,raw,sheet,header_row,actor)
+
+
+@router.post("/admin/base-import/apply")
+async def replace_base_import(request: Request,response: Response,sheet: str=Query(...,max_length=100),
+                              header_row: int=Query(1,ge=1,le=50),
+                              expected: str=Query(...,min_length=64,max_length=64),
+                              confirmation: str=Query(...,max_length=20),
+                              actor: dict=Depends(require_role("rh",module="administration")),
+                              db: Session=Depends(get_db)):
+    response.headers["Cache-Control"]="no-store"
+    if confirmation!="REMPLACER":
+        raise HTTPException(422,"Saisissez REMPLACER pour confirmer l'opération.")
+    raw=await _read_base_excel(request)
+    return await run_in_threadpool(_process_base_excel,db,raw,sheet,header_row,actor,expected)
 
 
 @router.get("/admin/modules")
