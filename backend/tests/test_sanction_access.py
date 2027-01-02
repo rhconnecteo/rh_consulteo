@@ -1,4 +1,5 @@
 """Read-only RH visibility without broadening manager or mutation rights."""
+from datetime import datetime, timezone
 import os
 import unittest
 from unittest.mock import MagicMock, patch
@@ -19,6 +20,27 @@ def user(role, uid=10):
 
 
 class SanctionAccessTests(unittest.TestCase):
+    def test_unqualified_fault_closes_without_decision_or_notification(self):
+        db = MagicMock()
+        db.execute.return_value.mappings.return_value.first.return_value = {
+            "date_cloture": None, "date_reception_rh": True, "statut_actuel": "Analyse de la réponse"
+        }
+        actual = datetime(2026, 1, 1, tzinfo=timezone.utc)
+        payload = sanctions.SuiviForm(reception_demande=True, date_reelle_demex=actual,
+            date_reception_reponse_demex=actual, analyse_reponse="Aucune faute",
+            faute_qualifiee=False)
+        with patch.object(sanctions, "suivi_form", side_effect=[{},
+                {"echeance_remise_demex": None, "echeance_reponse_demex": None,
+                 "echeance_epl": None, "echeance_notification": None}]), patch.object(sanctions,"history"):
+            sanctions.save_suivi(21, payload, user("hro_sanction"), db)
+        update = next(c.args[1] for c in db.execute.call_args_list if "UPDATE consulteo.sanction_dossiers SET" in str(c.args[0]))
+        self.assertEqual(update["s"], "Dossier clôturé")
+        self.assertTrue(update["cloturer"])
+        self.assertEqual(update["decision"], "Sans sanction")
+        for key in ("type_sanction", "date_notification_degre", "date_notification_finale", "date_convocation_epl"):
+            self.assertIsNone(update[key])
+        db.commit.assert_called_once()
+
     def test_rh_list_includes_dossiers_from_other_requesters(self):
         db = MagicMock()
         db.execute.return_value.mappings.return_value = [{"id": 21}, {"id": 22}]

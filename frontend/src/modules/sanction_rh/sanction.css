@@ -362,3 +362,7 @@
   .san-metric-icon svg {width:17px;height:17px;}
 }
 @media(prefers-reduced-motion:reduce) {.sanction-page button {transition:none;transform:none!important;}}
+
+.san-stage-card .san-form-actions {margin-top:4px;justify-content:flex-end;}
+.san-stage-saved {display:inline-flex;align-items:center;gap:6px;font-size:12px;font-weight:700;color:#1b6b3f;}
+.san-stage-card .san-primary:disabled {opacity:.55;cursor:not-allowed;transform:none;}
