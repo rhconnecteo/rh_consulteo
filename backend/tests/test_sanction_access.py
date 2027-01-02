@@ -41,6 +41,61 @@ class SanctionAccessTests(unittest.TestCase):
             self.assertIsNone(update[key])
         db.commit.assert_called_once()
 
+    def test_notification_closes_direct_and_epl_without_manual_flag(self):
+        actual = datetime(2026, 1, 1, tzinfo=timezone.utc)
+        common = dict(reception_demande=True, date_reelle_demex=actual,
+                      date_reception_reponse_demex=actual, analyse_reponse="Faute qualifiée",
+                      faute_qualifiee=True)
+        for decision, fields in (
+            ("Sanction 1er degré", dict(type_sanction="Blâme", date_notification_degre=actual)),
+            ("Sanction 2e degré", dict(type_sanction="Mise à pied", date_notification_degre=actual,
+                 date_debut_mise_a_pied=actual.date(), date_fin_mise_a_pied=actual.date())),
+            ("Procédure EPL", dict(resultat_epl="Licenciement avec préavis", date_convocation_epl=actual,
+                 date_reelle_epl=actual, date_notification_finale=actual)),
+            ("Procédure EPL", dict(resultat_epl="Mise à pied", date_convocation_epl=actual,
+                 date_reelle_epl=actual, date_notification_finale=actual,
+                 date_debut_mise_a_pied=actual.date(), date_fin_mise_a_pied=actual.date())),
+        ):
+            with self.subTest(decision=decision, fields=fields):
+                db = MagicMock()
+                db.execute.return_value.mappings.return_value.first.return_value = {
+                    "date_cloture": None, "date_reception_rh": True, "statut_actuel": "EPL réalisé"
+                }
+                payload = sanctions.SuiviForm(**common, decision=decision, **fields)
+                self.assertFalse(payload.cloturer)
+                with patch.object(sanctions, "suivi_form", side_effect=[{},
+                        {"echeance_remise_demex": None, "echeance_reponse_demex": None,
+                         "echeance_epl": None, "echeance_notification": None}]), patch.object(sanctions,"history"):
+                    sanctions.save_suivi(21, payload, user("hro_sanction"), db)
+                update = next(c.args[1] for c in db.execute.call_args_list if "UPDATE consulteo.sanction_dossiers SET" in str(c.args[0]))
+                self.assertTrue(update["cloturer"])
+                self.assertEqual(update["s"], "Dossier clôturé")
+                db.commit.assert_called_once()
+
+    def test_epl_without_notification_remains_open_and_suspension_requires_period(self):
+        actual = datetime(2026, 1, 1, tzinfo=timezone.utc)
+        common = dict(reception_demande=True, date_reelle_demex=actual,
+                      date_reception_reponse_demex=actual, analyse_reponse="Faute qualifiée",
+                      faute_qualifiee=True, decision="Procédure EPL", date_convocation_epl=actual,
+                      date_reelle_epl=actual, resultat_epl="Mise à pied")
+        db = MagicMock()
+        db.execute.return_value.mappings.return_value.first.return_value = {
+            "date_cloture": None, "date_reception_rh": True, "statut_actuel": "EPL réalisé"
+        }
+        with patch.object(sanctions, "suivi_form", side_effect=[{},
+                {"echeance_remise_demex": None, "echeance_reponse_demex": None,
+                 "echeance_epl": None, "echeance_notification": None}]), patch.object(sanctions,"history"):
+            sanctions.save_suivi(21, sanctions.SuiviForm(**common), user("hro_sanction"), db)
+        update = next(c.args[1] for c in db.execute.call_args_list if "UPDATE consulteo.sanction_dossiers SET" in str(c.args[0]))
+        self.assertFalse(update["cloturer"])
+        db.reset_mock()
+        with patch.object(sanctions, "suivi_form", return_value={}):
+            with self.assertRaises(HTTPException) as error:
+                sanctions.save_suivi(21, sanctions.SuiviForm(**common, date_notification_finale=actual),
+                                     user("hro_sanction"), db)
+        self.assertEqual(error.exception.status_code,422)
+        db.commit.assert_not_called()
+
     def test_rh_list_includes_dossiers_from_other_requesters(self):
         db = MagicMock()
         db.execute.return_value.mappings.return_value = [{"id": 21}, {"id": 22}]
