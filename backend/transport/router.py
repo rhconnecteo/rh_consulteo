@@ -1,4 +1,7 @@
 """Transport catalogue and regular employee assignments in the Consulteo schema."""
+import json
+from pathlib import Path
+
 from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel, Field, field_validator
 from sqlalchemy import text
@@ -162,6 +165,9 @@ def init_transport(connection):
             nom VARCHAR(255) NOT NULL CHECK (length(trim(nom)) > 0),
             UNIQUE(car_id, position)
         )""",
+        """ALTER TABLE consulteo.transport_cars ADD COLUMN IF NOT EXISTS trace JSONB NOT NULL DEFAULT '[]'::jsonb""",
+        """ALTER TABLE consulteo.transport_trajets ADD COLUMN IF NOT EXISTS latitude DOUBLE PRECISION""",
+        """ALTER TABLE consulteo.transport_trajets ADD COLUMN IF NOT EXISTS longitude DOUBLE PRECISION""",
         """CREATE TABLE IF NOT EXISTS consulteo.transport_affectations (
             matricule VARCHAR(50) PRIMARY KEY,
             nom_prenoms TEXT NOT NULL,
@@ -194,6 +200,37 @@ def init_transport(connection):
                 """), [{"car_id": car_id, "position": idx, "nom": name}
                        for idx, name in enumerate(stops, 1)])
 
+    # Preserve the imported road geometry separately from named stops. Import once:
+    # existing assignments, stop IDs, order and manually maintained cars are untouched.
+    geometry_inserted = connection.execute(text("""
+        INSERT INTO consulteo.transport_initialisation(version) VALUES ('mymaps-kml-v1')
+        ON CONFLICT DO NOTHING RETURNING version
+    """)).scalar_one_or_none()
+    if geometry_inserted:
+        geometry = json.loads(Path(__file__).with_name("route_geometry.json").read_text(encoding="utf-8"))
+        for code, points in geometry.items():
+            connection.execute(text("""
+                UPDATE consulteo.transport_cars SET trace=CAST(:trace AS jsonb)
+                WHERE code=:code AND trace='[]'::jsonb
+            """), {"code": code, "trace": json.dumps(points)})
+    # NOT VALID retains pre-migration stops without coordinates, but PostgreSQL
+    # enforces the constraint on every subsequent insert/update.
+    connection.execute(text("""
+        DO $$ BEGIN
+            IF NOT EXISTS (
+                SELECT 1 FROM pg_constraint
+                WHERE conrelid='consulteo.transport_trajets'::regclass
+                  AND conname='transport_trajets_coordinates_required'
+            ) THEN
+                ALTER TABLE consulteo.transport_trajets
+                ADD CONSTRAINT transport_trajets_coordinates_required CHECK (
+                    latitude IS NOT NULL AND longitude IS NOT NULL
+                    AND latitude BETWEEN -90 AND 90 AND longitude BETWEEN -180 AND 180
+                ) NOT VALID;
+            END IF;
+        END $$;
+    """))
+
 
 class CarInput(BaseModel):
     code: str = Field(min_length=1, max_length=80)
@@ -215,6 +252,8 @@ class CarInput(BaseModel):
 
 
 class TrajetInput(BaseModel):
+    latitude: float = Field(ge=-90, le=90, allow_inf_nan=False)
+    longitude: float = Field(ge=-180, le=180, allow_inf_nan=False)
     nom: str = Field(min_length=1, max_length=255)
     position: int | None = Field(default=None, ge=1, le=10000)
 
@@ -262,10 +301,10 @@ def write(db, statement, params, message, missing=None):
 @router.get("/catalogue")
 def catalogue(_=Depends(access), db: Session = Depends(get_db)):
     cars = [dict(r) for r in db.execute(text("""
-        SELECT id, code, immatriculation, capacite FROM consulteo.transport_cars ORDER BY code
+        SELECT id, code, immatriculation, capacite, trace FROM consulteo.transport_cars ORDER BY code
     """)).mappings()]
     stops = [dict(r) for r in db.execute(text("""
-        SELECT id, car_id, position, nom FROM consulteo.transport_trajets ORDER BY car_id, position
+        SELECT id, car_id, position, nom, latitude, longitude FROM consulteo.transport_trajets ORDER BY car_id, position
     """)).mappings()]
     grouped = {}
     for stop in stops:
@@ -305,16 +344,17 @@ def create_trajet(car_id: int, payload: TrajetInput, _=Depends(manage), db: Sess
     if position is None:
         position = db.execute(text("""SELECT coalesce(max(position),0)+1
             FROM consulteo.transport_trajets WHERE car_id=:id"""), {"id": car_id}).scalar_one()
-    return write(db, """INSERT INTO consulteo.transport_trajets(car_id,nom,position)
-        VALUES(:car_id,:nom,:position) RETURNING id,car_id,nom,position""",
-        {"car_id": car_id, "nom": payload.nom, "position": position},
+    return write(db, """INSERT INTO consulteo.transport_trajets(car_id,nom,position,latitude,longitude)
+        VALUES(:car_id,:nom,:position,:latitude,:longitude) RETURNING id,car_id,nom,position,latitude,longitude""",
+        {**payload.model_dump(), "car_id": car_id, "position": position},
         "Cette position est déjà utilisée dans ce car.")
 
 
 @router.put("/trajets/{trajet_id}")
 def update_trajet(trajet_id: int, payload: TrajetInput, _=Depends(manage), db: Session = Depends(get_db)):
     return write(db, """UPDATE consulteo.transport_trajets SET nom=:nom,
-        position=coalesce(:position,position) WHERE id=:id RETURNING id,car_id,nom,position""",
+        position=coalesce(:position,position), latitude=:latitude, longitude=:longitude
+        WHERE id=:id RETURNING id,car_id,nom,position,latitude,longitude""",
         {**payload.model_dump(), "id": trajet_id}, "Cette position est déjà utilisée dans ce car.",
         "Trajet introuvable.")
 
@@ -368,3 +408,4 @@ def save_assignment(payload: AffectationInput, _=Depends(manage), db: Session = 
 def delete_assignment(matricule: str, _=Depends(manage), db: Session = Depends(get_db)):
     return write(db, "DELETE FROM consulteo.transport_affectations WHERE matricule=:m RETURNING matricule",
                  {"m": matricule.strip().upper()}, "Suppression impossible.", "Affectation introuvable.")
+

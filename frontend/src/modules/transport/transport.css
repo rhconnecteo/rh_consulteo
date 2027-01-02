@@ -77,3 +77,18 @@
 .tr-page .tr-car-view button{width:100%;display:flex;justify-content:space-between;color:var(--tr-teal);background:#edf7f4}
 @media(max-width:900px){.tr-map-workspace,.tr-map-shell.is-expanded .tr-map-workspace{grid-template-columns:1fr}.tr-map-shell.is-expanded .tr-map-workspace{display:block;overflow:auto}.tr-map-shell.is-expanded .tr-map-content{height:clamp(350px,55dvh,650px);flex:initial}.tr-map-sidebar,.tr-map-shell.is-expanded .tr-map-sidebar{max-height:none;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));margin-top:10px}.tr-map-stop-list{max-height:280px}.tr-map-car-selector,.tr-map-shell.is-expanded .tr-map-car-selector{max-height:230px}}
 @media(max-width:570px){.tr-map-shell{padding:10px}.tr-map-shell.is-expanded{inset:4px}.tr-map-controls{width:100%;justify-content:space-between;gap:6px}.tr-page .tr-view-switch button,.tr-page .tr-expand-btn{font-size:11px;padding:7px}.tr-map-content{height:420px}.tr-map-sidebar,.tr-map-shell.is-expanded .tr-map-sidebar{grid-template-columns:1fr}.tr-map-stop-list{max-height:300px}.tr-map-heading .tr-car-symbol{width:38px;height:38px}.tr-map-bottom{padding:8px}}
+
+
+.tr-leaflet-map{height:100%;width:100%;isolation:isolate;background:#e7efe9;z-index:0}
+.tr-leaflet-map.is-picker{cursor:crosshair}
+.tr-map-all{position:absolute;top:12px;right:12px;z-index:500;box-shadow:0 2px 8px #15363c30}
+.tr-page .tr-map-all[aria-pressed=true]{background:var(--tr-teal);color:#fff}
+.tr-map-marker{display:grid;place-items:center}
+.tr-map-marker span{display:grid;place-items:center;width:28px;height:28px;border-radius:50%;border:2px solid white;color:white;font-weight:700;font-size:12px;box-shadow:0 2px 5px #15363c66}
+.tr-coordinate-fields{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.tr-coordinate-picker{height:280px;border-radius:12px;overflow:hidden;border:1px solid var(--tr-line)}
+.tr-stop-coordinates{display:block;font-size:11px!important;color:var(--tr-muted)}
+.tr-coordinate-warning{background:#fff6dd;border-radius:8px;padding:7px;font-size:11px!important;color:#805a10!important}
+.tr-map-stop-list li{display:flex;align-items:center;gap:5px}
+.tr-page .tr-map-stop-list button.tr-edit-coordinate{width:auto;flex-shrink:0;color:var(--tr-teal);font-size:10px;min-height:28px;padding:4px}
+.tr-map-shell .leaflet-control-attribution a,.tr-coordinate-picker .leaflet-control-attribution a{color:#075f59}
