@@ -415,6 +415,56 @@ class PostgreSQLMigrationTests(unittest.TestCase):
             with self.assertRaises(HTTPException):
                 require_team_target(self.connection,user,m)
 
+    def test_directory_bulk_creation_skips_existing_archived_and_invalid(self):
+        from sqlalchemy.orm import Session
+        from fastapi import Response
+        from auth import verify_password
+        from system.router import preview_directory_bulk, provision_directory_bulk
+        from system.schemas import DirectoryBulkProvision
+        from system.directory import IDENTITY_FIELDS
+        self.execute("CREATE SCHEMA consulteo")
+        Base.metadata.create_all(bind=self.connection)
+        self.execute("CREATE TABLE public.base ("+",".join(f"{field} text" for field in IDENTITY_FIELDS)+")")
+        self.execute("""INSERT INTO public.base(matricule,nom_prenoms,fonction,niveau) VALUES
+            ('CN1','Agent','CSA','CSA'),('CN2','Manager','Superviseur','MANAGER'),
+            ('CN3','Support','RH','SUPPORT COMETE'),('CN4','Existant','CSA','CSA'),
+            ('CN5','Archive','CSA','CSA'),('CN6','Fonction manquante',NULL,'CSA'),
+            ('CN7','Niveau manquant','CSA',NULL),('CN8','Doublon A','CSA','CSA'),
+            ('CN8','Doublon B','CSA','CSA')""")
+        self.execute("INSERT INTO consulteo.app_roles(code,label) VALUES ('rh','RH'),('production','Manager'),('collaborateur','Collaborateur'),('support','Support')")
+        rh_id=self.scalar("""INSERT INTO consulteo.app_users(username,password_hash,role_id,is_active,failed_login_attempts)
+            SELECT 'rh_test','test',role_id,TRUE,0 FROM consulteo.app_roles WHERE code='rh' RETURNING user_id""")
+        self.execute("""INSERT INTO consulteo.app_users(username,password_hash,employee_number,role_id,is_active,failed_login_attempts,deleted_at)
+            SELECT 'ancien','oldhash','cn4',role_id,FALSE,0,NULL FROM consulteo.app_roles WHERE code='collaborateur'""")
+        self.execute("""INSERT INTO consulteo.app_users(username,password_hash,employee_number,role_id,is_active,failed_login_attempts,deleted_at)
+            SELECT 'CN5','archivehash','CN5',role_id,FALSE,0,now() FROM consulteo.app_roles WHERE code='collaborateur'""")
+        session=Session(bind=self.connection,join_transaction_mode="create_savepoint")
+        self.addCleanup(session.close)
+        actor={"user_id":rh_id,"username":"rh_test","role":"rh"}
+        request=SimpleNamespace(client=None,headers={})
+        response=Response()
+        preview=preview_directory_bulk(response,actor,session)
+        self.assertEqual(response.headers["Cache-Control"],"no-store")
+        self.assertEqual(preview["matricules"],["CN1","CN2","CN3"])
+        self.assertEqual((preview["total"],preview["a_creer"],preview["existants"],preview["archives"],preview["invalides"]),(9,3,1,1,4))
+        batch=DirectoryBulkProvision(matricules=["CN1","CN2","CN3","CN4","CN5","CN6","CN7","CN8","CN1"])
+        result=provision_directory_bulk(batch,response,request,actor,session)
+        self.assertEqual([u["role"] for u in result["created"]],["collaborateur","production","support"])
+        self.assertEqual(result["skipped"],["CN4","CN5","CN6","CN7","CN8"])
+        self.assertEqual(len(set(u["temporary_password"] for u in result["created"])),3)
+        for u in result["created"]:
+            row=self.connection.execute(text("SELECT password_hash,must_change_password,directory_managed,is_active FROM consulteo.app_users WHERE username=:m"),{"m":u["matricule"]}).mappings().one()
+            self.assertTrue(verify_password(u["temporary_password"],row["password_hash"]))
+            self.assertTrue(row["must_change_password"] and row["directory_managed"] and row["is_active"])
+            self.assertNotEqual(row["password_hash"],u["temporary_password"])
+        self.assertEqual(self.scalar("SELECT password_hash FROM consulteo.app_users WHERE username='ancien'"),"oldhash")
+        self.assertEqual(self.scalar("SELECT password_hash FROM consulteo.app_users WHERE username='CN5'"),"archivehash")
+        self.assertEqual(self.scalar("SELECT count(*) FROM consulteo.audit_logs WHERE action='create'"),3)
+        again=provision_directory_bulk(batch,Response(),request,actor,session)
+        self.assertEqual(again["created"],[])
+        self.assertEqual(len(again["skipped"]),8)
+        self.assertEqual(preview_directory_bulk(Response(),actor,session)["a_creer"],0)
+
     def test_directory_role_sync_repairs_existing_csa(self):
         from sqlalchemy.orm import Session
         from system.router import list_users, sync_directory_role

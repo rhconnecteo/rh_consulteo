@@ -153,5 +153,16 @@ class RhInformationOut(BaseModel):
 class DirectoryProvision(BaseModel):
     matricule: str = Field(min_length=1,max_length=50)
 
+class DirectoryBulkProvision(BaseModel):
+    matricules: list[str] = Field(min_length=1, max_length=20)
+
+    @field_validator("matricules")
+    @classmethod
+    def validate_matricules(cls, values: list[str]) -> list[str]:
+        if any(not value.strip() or len(value)>50 for value in values):
+            raise ValueError("Matricules invalides.")
+        return values
+
+
 class ChangePassword(BaseModel):
     password: str = Field(min_length=12,max_length=256)

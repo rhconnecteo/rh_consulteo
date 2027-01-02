@@ -59,7 +59,12 @@ export default function AdminPage({ token, currentUsername, onLogout }) {
   const [individualMat,setIndividualMat]=useState("");
   const [temporary,setTemporary]=useState(null);
   const [provisioning,setProvisioning]=useState(false);
-  const provision=async(event)=>{event.preventDefault();if(provisioning)return;setProvisioning(true);setError("");setTemporary(null);try{const data=await requestJson("/admin/directory-accounts",token,{method:"POST",body:JSON.stringify({matricule:individualMat})});setTemporary(data);setIndividualMat("");await loadUsers();}catch(e){handleError(e)}finally{setProvisioning(false)}};
+  const [bulkPreview,setBulkPreview]=useState(null);
+  const [bulkBusy,setBulkBusy]=useState("");
+  const [bulkCredentials,setBulkCredentials]=useState([]);
+  const [bulkProgress,setBulkProgress]=useState(null);
+  const [bulkDownloaded,setBulkDownloaded]=useState(false);
+  const provision=async(event)=>{event.preventDefault();if(provisioning||bulkBusy||busy)return;setProvisioning(true);setError("");setTemporary(null);try{const data=await requestJson("/admin/directory-accounts",token,{method:"POST",body:JSON.stringify({matricule:individualMat})});setTemporary(data);setIndividualMat("");await loadUsers();}catch(e){handleError(e)}finally{setProvisioning(false)}};
   const [logs, setLogs] = useState([]);
   const [drafts, setDrafts] = useState({});
   const [newUser, setNewUser] = useState(emptyUser);
@@ -139,6 +144,66 @@ export default function AdminPage({ token, currentUsername, onLogout }) {
     const data = await requestJson("/admin/users?archived=true", token);
     if (!Array.isArray(data)) throw new Error("Impossible de charger les comptes supprimés.");
     setArchivedUsers(data);
+  };
+
+  const analyzeBulkAccounts = async () => {
+    if (bulkBusy || busy || provisioning) return;
+    setBulkBusy("preview"); setError(""); setNotice(""); setBulkPreview(null);
+    try {
+      const data=await requestJson("/admin/directory-accounts/bulk-preview",token,{cache:"no-store"});
+      setBulkPreview(data);
+    } catch(e){handleError(e)}
+    finally {setBulkBusy("");}
+  };
+
+  const createBulkAccounts = async () => {
+    if (bulkBusy || busy || provisioning || !bulkPreview?.matricules?.length) return;
+    if (!window.confirm(`Créer ${bulkPreview.a_creer} comptes individuels depuis la Base ? Les comptes existants ne seront pas modifiés.`)) return;
+    const candidates=bulkPreview.matricules;
+    let processed=0, created=0, skipped=0;
+    setBulkBusy("create"); setBusy(true); setError(""); setNotice("");
+    setBulkProgress({processed:0,total:candidates.length,created:0,skipped:0});
+    try {
+      for(let i=0;i<candidates.length;i+=20){
+        const batch=candidates.slice(i,i+20);
+        const result=await requestJson("/admin/directory-accounts/bulk",token,{
+          method:"POST",cache:"no-store",body:JSON.stringify({matricules:batch})
+        });
+        if(!Array.isArray(result?.created)||!Array.isArray(result?.skipped)) throw new Error("Réponse de création inattendue.");
+        if(result.created.length){
+          setBulkCredentials(previous=>[...previous,...result.created]);
+          setBulkDownloaded(false);
+        }
+        created+=result.created.length; skipped+=result.skipped.length; processed+=batch.length;
+        setBulkProgress({processed,total:candidates.length,created,skipped});
+      }
+      setNotice(`${created} compte(s) créé(s), ${skipped} ignoré(s). Téléchargez les mots de passe provisoires.`);
+    }catch(e){
+      handleError(e);
+      if(e.status!==401) setError(`Création interrompue après ${processed} / ${candidates.length} matricules traités. Téléchargez les accès déjà reçus puis relancez l’analyse. En cas de réponse perdue, vérifiez les comptes créés et réinitialisez leur mot de passe si nécessaire. ${e.message||""}`);
+    }finally{
+      setBulkPreview(null);
+      try{await loadUsers();await loadLogs(appliedFilters);}catch(e){handleError(e)}
+      setBulkBusy("");setBusy(false);
+    }
+  };
+
+  const downloadBulkCredentials = () => {
+    if (!bulkCredentials.length) return;
+    const cell=(value)=>{
+      let v=String(value??"");
+      if (/^[\s]*[=+\-@]|^[\t\r\n]/.test(v)) v="'"+v;
+      return '"'+v.replaceAll('"','""')+'"';
+    };
+    const rows=[["Matricule","Nom et prénoms","Fonction","Niveau","Rôle","Mot de passe provisoire"],
+      ...bulkCredentials.map(u=>[u.matricule,u.nom_prenoms,u.fonction,u.niveau,u.role,u.temporary_password])];
+    const blob=new Blob(["\uFEFF"+rows.map(row=>row.map(cell).join(";")).join("\r\n")],{type:"text/csv;charset=utf-8"});
+    const url=URL.createObjectURL(blob);
+    const a=document.createElement("a");
+    a.href=url;a.download="Consulteo_comptes_provisoires.csv";
+    document.body.appendChild(a);a.click();a.remove();
+    setTimeout(()=>URL.revokeObjectURL(url),1000);
+    setBulkDownloaded(true);
   };
 
   const toggleArchived = async () => {
@@ -267,8 +332,39 @@ export default function AdminPage({ token, currentUsername, onLogout }) {
 
   return (
     <main className="admin-page">
-      <BaseImport token={token} onLogout={onLogout} onImported={loadUsers}/>
-      <section style={{padding:18,borderRadius:16,background:"#f2faf6",border:"1px solid #cde5d9",display:"grid",gap:12}}><h2>Compte individuel depuis la Base</h2><form onSubmit={provision} style={{display:"flex",gap:10,flexWrap:"wrap",alignItems:"center"}}><label>Matricule <input required value={individualMat} onChange={e=>setIndividualMat(e.target.value)} placeholder="CNXXXXX"/></label><button type="submit" disabled={provisioning}>{provisioning?"Création…":"Créer le compte individuel"}</button></form>{temporary&&<div role="status" style={{padding:12,background:"#fff",borderRadius:10}}><strong>{temporary.nom_prenoms} · {temporary.matricule}</strong><p>Fonction : {temporary.fonction} · Niveau Base : {temporary.niveau || "Non renseigné"} · Rôle : {temporary.role==="production"?"Manager":temporary.role}</p><p>Mot de passe provisoire à remettre en privé : <code style={{fontSize:16,userSelect:"all"}}>{temporary.temporary_password}</code></p><p>Changement obligatoire à la première connexion. Cette valeur ne sera plus affichée après fermeture.</p><button type="button" onClick={()=>setTemporary(null)}>Masquer</button></div>}</section>
+      <BaseImport token={token} onLogout={onLogout} onImported={async()=>{setBulkPreview(null);await loadUsers();}}/>
+      <section style={{padding:18,borderRadius:16,background:"#f2faf6",border:"1px solid #cde5d9",display:"grid",gap:12}}><h2>Compte individuel depuis la Base</h2><form onSubmit={provision} style={{display:"flex",gap:10,flexWrap:"wrap",alignItems:"center"}}><label>Matricule <input required value={individualMat} onChange={e=>setIndividualMat(e.target.value)} placeholder="CNXXXXX"/></label><button type="submit" disabled={provisioning || !!bulkBusy || busy}>{provisioning?"Création…":"Créer le compte individuel"}</button></form>{temporary&&<div role="status" style={{padding:12,background:"#fff",borderRadius:10}}><strong>{temporary.nom_prenoms} · {temporary.matricule}</strong><p>Fonction : {temporary.fonction} · Niveau Base : {temporary.niveau || "Non renseigné"} · Rôle : {temporary.role==="production"?"Manager":temporary.role}</p><p>Mot de passe provisoire à remettre en privé : <code style={{fontSize:16,userSelect:"all"}}>{temporary.temporary_password}</code></p><p>Changement obligatoire à la première connexion. Cette valeur ne sera plus affichée après fermeture.</p><button type="button" onClick={()=>setTemporary(null)}>Masquer</button></div>}</section>
+
+      <section className="admin-panel" style={{borderColor:"#cde5d9"}}>
+        <div className="admin-section-heading">
+          <div className="admin-section-title"><span className="admin-section-icon"><Icon name="management" size={20}/></span><div><h2>Création collective depuis la Base</h2><p>Créer automatiquement les comptes manquants à partir de public.base.</p></div></div>
+          <button type="button" className="admin-primary" disabled={!!bulkBusy || busy || provisioning} onClick={analyzeBulkAccounts} aria-busy={bulkBusy==="preview"}>
+            {bulkBusy==="preview"?<><AdminSpinner/> Analyse en cours…</>:<><Icon name="search" size={18}/> Analyser la Base</>}
+          </button>
+        </div>
+        {bulkPreview&&<div style={{display:"grid",gap:12}}>
+          <div style={{display:"flex",gap:12,flexWrap:"wrap"}}>
+            {[[ "Collaborateurs Base",bulkPreview.total],["Comptes à créer",bulkPreview.a_creer],["Déjà existants",bulkPreview.existants],["Supprimés / archivés",bulkPreview.archives],["Lignes à vérifier",bulkPreview.invalides]].map(([label,value])=><div key={label} style={{flex:"1 1 120px",padding:12,background:"#f2faf6",borderRadius:10}}><small>{label}</small><div style={{fontSize:22,fontWeight:700}}>{value}</div></div>)}
+          </div>
+          <p>Les comptes existants, inactifs et archivés ne seront pas modifiés. Les lignes sans matricule, fonction ou niveau valide, ou avec des matricules en double, sont ignorées.</p>
+          <div><button type="button" className="admin-primary" disabled={!bulkPreview.a_creer || !!bulkBusy || busy || provisioning} onClick={createBulkAccounts} aria-busy={bulkBusy==="create"}>
+            {bulkBusy==="create"?<><AdminSpinner/> Création en cours…</>:`Créer les ${bulkPreview.a_creer} comptes manquants`}
+          </button></div>
+        </div>}
+        {bulkProgress&&<div role="status" style={{marginTop:12,display:"grid",gap:6}}>
+          <strong>{bulkProgress.processed} / {bulkProgress.total} matricules traités</strong>
+          <progress style={{width:"100%"}} value={bulkProgress.processed} max={bulkProgress.total}/>
+          <small>{bulkProgress.created} créé(s) · {bulkProgress.skipped} ignoré(s)</small>
+        </div>}
+        {bulkCredentials.length>0&&<div style={{marginTop:12,padding:14,border:"1px solid #cde5d9",borderRadius:12,background:"#f2faf6",display:"grid",gap:8}}>
+          <strong>{bulkCredentials.length} mot(s) de passe provisoire(s) à distribuer individuellement</strong>
+          <p>Fichier confidentiel RH. Téléchargez-le avant de quitter cette page ; les mots de passe ne sont pas récupérables depuis la base. Le changement à la première connexion est obligatoire.</p>
+          <div style={{display:"flex",gap:10,flexWrap:"wrap"}}>
+            <button className="admin-primary" type="button" onClick={downloadBulkCredentials}><Icon name="documents" size={18}/> Télécharger les accès (CSV)</button>
+            <button className="admin-module-trigger" type="button" disabled={!!bulkBusy} onClick={()=>{if(window.confirm(bulkDownloaded?"Effacer la liste affichée des accès provisoires ?":"Les accès n’ont pas été téléchargés. Effacer quand même la liste ?")){setBulkCredentials([]);setBulkDownloaded(false);}}}>Effacer la liste</button>
+          </div>
+        </div>}
+      </section>
 
       <header className="admin-header">
         <div className="admin-heading-icon"><Icon name="management" size={30}/></div>
