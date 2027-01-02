@@ -53,6 +53,9 @@ async function requestJson(path, token, options = {}) {
 
 export default function AdminPage({ token, currentUsername, onLogout }) {
   const [users, setUsers] = useState([]);
+  const [archivedUsers, setArchivedUsers] = useState([]);
+  const [showArchived, setShowArchived] = useState(false);
+  const [accountAction, setAccountAction] = useState(null);
   const [individualMat,setIndividualMat]=useState("");
   const [temporary,setTemporary]=useState(null);
   const [provisioning,setProvisioning]=useState(false);
@@ -131,6 +134,38 @@ export default function AdminPage({ token, currentUsername, onLogout }) {
       });
     return () => { active = false; };
   }, [handleError, loadLogs, loadUsers, loadCatalog]);
+
+  const loadArchivedUsers = async () => {
+    const data = await requestJson("/admin/users?archived=true", token);
+    if (!Array.isArray(data)) throw new Error("Impossible de charger les comptes supprimés.");
+    setArchivedUsers(data);
+  };
+
+  const toggleArchived = async () => {
+    if (showArchived) { setShowArchived(false); return; }
+    if (busy) return;
+    setBusy(true); setError("");
+    try { await loadArchivedUsers(); setShowArchived(true); }
+    catch (e) { handleError(e); }
+    finally { setBusy(false); }
+  };
+
+  const changeAccountArchive = async (user, restore = false) => {
+    if (busy) return;
+    if (!window.confirm(restore
+      ? `Restaurer le compte ${user.username} ? Il restera inactif jusqu’à sa réactivation par RH.`
+      : `Supprimer le compte ${user.username} ? Son accès sera coupé immédiatement. Les historiques RH seront conservés.`)) return;
+    setBusy(true); setAccountAction(user.user_id); setError(""); setNotice("");
+    try {
+      await requestJson(`/admin/users/${user.user_id}${restore ? "/restore" : ""}`, token, {method: restore ? "POST" : "DELETE"});
+      if (!restore) setExpandedUserId(null);
+      await loadUsers();
+      if (showArchived) await loadArchivedUsers();
+      await loadLogs(appliedFilters);
+      setNotice(restore ? "Compte restauré. Il reste inactif jusqu’à sa réactivation." : "Compte supprimé. Les historiques sont conservés.");
+    } catch (e) { handleError(e); }
+    finally { setAccountAction(null); setBusy(false); }
+  };
 
   const createUser = async (event) => {
     event.preventDefault();
@@ -317,7 +352,13 @@ export default function AdminPage({ token, currentUsername, onLogout }) {
                       <Icon name="documents" size={16}/>{catalog ? `${count} module${count === 1 ? "" : "s"}` : "Chargement…"}
                     </button><small>{draft.allowed_modules == null ? "Selon le rôle" : "Personnalisé"}</small></td>
                     <td><input aria-label={`Nouveau mot de passe pour ${user.username}`} type="password" minLength={12} autoComplete="new-password" disabled={busy} placeholder="12 caractères min." value={draft.new_password || ""} onChange={(event) => changeDraft(user.user_id, "new_password", event.target.value)} /></td>
-                    <td><AdminSaveButton saving={saving} status={saveState} disabled={busy || !catalog} onClick={() => saveUser(user)}/></td>
+                    <td><div style={{display:"grid",gap:6}}>
+                      <AdminSaveButton saving={saving} status={saveState} disabled={busy || !catalog} onClick={() => saveUser(user)}/>
+                      <button type="button" className="admin-module-trigger" style={{color:"#a52838",borderColor:"#edc5ca",background:"#fff1f2"}}
+                        disabled={busy || isSelf} title={isSelf?"Vous ne pouvez pas supprimer votre compte":undefined}
+                        aria-label={`Supprimer le compte ${user.username}`} aria-busy={accountAction===user.user_id} onClick={()=>changeAccountArchive(user)}>
+                        {accountAction===user.user_id?<><AdminSpinner/> Suppression…</>:<><Icon name="close" size={16}/> Supprimer</>}
+                      </button></div></td>
                   </tr>
                   {editingModules && <tr className="admin-module-row"><td colSpan={7}>
                     <div className="admin-module-detail">
@@ -339,6 +380,25 @@ export default function AdminPage({ token, currentUsername, onLogout }) {
             </tbody>
           </table>
         </div>
+      </section>
+
+      <section className="admin-panel">
+        <div className="admin-section-heading">
+          <div className="admin-section-title"><span className="admin-section-icon"><Icon name="management" size={20}/></span><div><h2>Comptes supprimés</h2><p>Restaurer un compte sans réactiver son accès.</p></div></div>
+          <button className="admin-module-trigger" type="button" disabled={busy} aria-expanded={showArchived} onClick={toggleArchived}>
+            {showArchived ? "Masquer" : "Afficher les comptes supprimés"}
+          </button>
+        </div>
+        {showArchived && <div className="admin-table-wrap"><table className="admin-table">
+          <thead><tr><th>Compte</th><th>Matricule</th><th>Supprimé le</th><th>Action</th></tr></thead>
+          <tbody>{archivedUsers.length===0?<tr><td colSpan={4}>Aucun compte supprimé.</td></tr>:archivedUsers.map(user=><tr key={user.user_id}>
+            <td><strong>{user.username}</strong><small>{[user.first_name,user.last_name].filter(Boolean).join(" ")}</small></td>
+            <td>{user.employee_number || "—"}</td><td>{user.deleted_at ? new Date(user.deleted_at).toLocaleString("fr-FR",{timeZone:"Indian/Antananarivo"}) : "—"}</td>
+            <td><button type="button" className="admin-module-trigger" disabled={busy} aria-busy={accountAction===user.user_id} onClick={()=>changeAccountArchive(user,true)}>
+              {accountAction===user.user_id?<><AdminSpinner/> Restauration…</>:"Restaurer"}
+            </button></td>
+          </tr>)}</tbody>
+        </table></div>}
       </section>
 
       <section className="admin-panel admin-history-panel">

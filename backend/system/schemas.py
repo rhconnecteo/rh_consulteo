@@ -97,6 +97,7 @@ class UserOut(BaseModel):
     allowed_modules: Optional[list[ModuleId]]
     effective_modules: list[ModuleId]
     is_active: bool
+    deleted_at: Optional[datetime] = None
     last_login_at: Optional[datetime]
     created_at: datetime
     directory_managed: bool = False

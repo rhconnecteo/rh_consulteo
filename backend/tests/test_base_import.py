@@ -1,7 +1,7 @@
 import io
 import unittest
 from datetime import date
-from openpyxl import Workbook
+from openpyxl import Workbook, load_workbook
 from openpyxl.utils import column_index_from_string
 from fastapi import HTTPException
 from system.base_import import COLUMN_MAP, parse_workbook
@@ -49,3 +49,19 @@ class BaseExcelTests(unittest.TestCase):
     def test_sex3(self):
         rows,_,_,_,_=parse_workbook(workbook_bytes([{**self.agent,"sexe_enfant3":"F"}],optional=True))
         self.assertEqual(rows[0]["sexe_enfant3"],"F")
+
+    def test_ignores_every_column_after_ce(self):
+        wb=load_workbook(io.BytesIO(workbook_bytes([self.agent])))
+        ws=wb["BASE"]
+        ws["CF2"]="donnée sans en-tête"
+        ws["CG1"]="Colonne supplémentaire"
+        ws["CG2"]="=1+1"
+        ws["CF3"]="ligne hors périmètre"
+        ws["ZZ1"]="colonne très éloignée"
+        output=io.BytesIO()
+        wb.save(output)
+        wb.close()
+        rows,fields,_,_,_=parse_workbook(output.getvalue())
+        self.assertEqual(len(rows),1)
+        self.assertEqual(rows[0]["niveau_dialecte"],"Courant")
+        self.assertEqual(len(fields),83)

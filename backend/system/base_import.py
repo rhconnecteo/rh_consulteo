@@ -21,7 +21,7 @@ from system.directory import normalize, role_from_level, normalize_level
 MAX_FILE_BYTES=16*1024*1024
 MAX_UNCOMPRESSED_BYTES=160*1024*1024
 MAX_ROWS=50000
-MAX_COLUMNS=120
+MAX_COLUMNS=column_index_from_string("CE")
 # Explicit Excel coordinates: do not shift data if a column is missing.
 COLUMN_MAP=(
     ("A", "matricule_groupe", "Matricule Groupe"),
@@ -211,10 +211,10 @@ def parse_workbook(raw,sheet_name=None,header_row=1):
         if sheet_name and sheet_name not in workbook.sheetnames:
             fail("Onglet introuvable. Vérifiez son nom exact.")
         sheet=workbook[sheet_name] if sheet_name else workbook[workbook.sheetnames[0]]
-        if (sheet.max_row or 0)>MAX_ROWS+header_row or (sheet.max_column or 0)>MAX_COLUMNS:
-            fail("Le classeur dépasse les limites : 50 000 lignes et 120 colonnes.")
-        # max_column explicitly bounded because some exports lack dimension metadata.
-        columns=max(column_index_from_string("CE"),sheet.max_column or 0)
+        if (sheet.max_row or 0)>MAX_ROWS+header_row:
+            fail("Le classeur dépasse la limite de 50 000 lignes.")
+        # The directory contract ends at CE. Ignore all supplemental cells from CF onward.
+        columns=MAX_COLUMNS
         rows=sheet.iter_rows(min_row=header_row,max_col=columns)
         formula_rows=formulas[sheet.title].iter_rows(min_row=header_row,max_col=columns)
         header=next(rows,None)
