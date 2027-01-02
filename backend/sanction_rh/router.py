@@ -25,6 +25,42 @@ def can_read_dossier(user, owner):
 STEPS = ["Demande créée", "Réception de la demande", "DEMEX remise", "En attente de réponse DEMEX", "Réception de réponse DEMEX", "Analyse de la réponse", "En attente de décision", "Convocation EPL", "EPL réalisé", "Notification de la sanction", "Dossier clôturé"]
 DECISIONS = ["Sans sanction", "Sanction 1er degré", "Sanction 2e degré", "Procédure EPL"]
 
+def close_previously_notified_dossiers(db):
+    """Close only complete, already-notified dossiers from the previous workflow."""
+    db.execute(text("""WITH eligible AS (
+        SELECT d.id, d.statut_actuel
+        FROM consulteo.sanction_dossiers d
+        JOIN consulteo.sanction_decisions s ON s.dossier_id=d.id
+        JOIN consulteo.sanction_demex m ON m.dossier_id=d.id
+        WHERE d.date_cloture IS NULL AND d.statut_actuel='Notification de la sanction'
+          AND s.faute_qualifiee IS TRUE
+          AND d.date_reception_rh IS NOT NULL
+          AND m.date_reelle_demex IS NOT NULL AND m.date_reception_reponse_demex>=m.date_reelle_demex
+          AND btrim(coalesce(m.analyse_reponse,''))<>''
+          AND (
+            (s.decision='Sanction 1er degré' AND s.type_sanction IN ('Avertissement oral','Avertissement écrit','Blâme')
+             AND s.date_notification_degre BETWEEN m.date_reception_reponse_demex AND now())
+            OR (s.decision='Sanction 2e degré' AND s.type_sanction IN ('Avertissement oral','Avertissement écrit','Blâme','Mise à pied')
+             AND s.date_notification_degre BETWEEN m.date_reception_reponse_demex AND now())
+            OR (s.decision='Procédure EPL' AND s.resultat_epl IN ('Mise à pied','Licenciement avec préavis','Licenciement sans préavis')
+             AND s.type_sanction=s.resultat_epl AND s.date_convocation_epl IS NOT NULL
+             AND s.date_reelle_epl>=s.date_convocation_epl
+             AND s.date_notification_finale BETWEEN s.date_reelle_epl AND now())
+          )
+          AND (s.type_sanction<>'Mise à pied' OR
+               (s.date_debut_mise_a_pied IS NOT NULL AND s.date_fin_mise_a_pied>=s.date_debut_mise_a_pied))
+        FOR UPDATE OF d
+    ), closed AS (
+        UPDATE consulteo.sanction_dossiers d SET statut_actuel='Dossier clôturé',
+            date_cloture=now(), updated_at=now(), date_retour_rh=now()
+        FROM eligible e WHERE d.id=e.id AND d.date_cloture IS NULL
+        RETURNING d.id,e.statut_actuel AS ancien_statut
+    )
+    INSERT INTO consulteo.sanction_historique(dossier_id,utilisateur_id,utilisateur,ancien_statut,nouveau_statut,commentaire)
+    SELECT id,0,'Système',ancien_statut,'Dossier clôturé','Clôture automatique : notification déjà enregistrée.'
+    FROM closed"""))
+
+
 def init_sanctions():
     with engine.begin() as db:
         db.execute(text("""CREATE TABLE IF NOT EXISTS consulteo.sanction_dossiers (
@@ -84,6 +120,7 @@ def init_sanctions():
             WHEN EXISTS(SELECT 1 FROM consulteo.sanction_suivi_etapes p WHERE p.dossier_id=e.dossier_id AND p.ordre<e.ordre AND p.date_reelle IS NULL) THEN 'À démarrer'
             ELSE 'En cours' END AS kpi
             FROM consulteo.sanction_suivi_etapes e JOIN consulteo.sanction_dossiers d ON d.id=e.dossier_id"""))
+        close_previously_notified_dossiers(db)
 
 def lookup(db, matricule):
     # Read JSON keys to tolerate existing column naming conventions without dynamic SQL.
@@ -367,6 +404,11 @@ def save_suivi(id:int,payload:SuiviForm,user=Depends(rh),db:Session=Depends(get_
     if p["resultat_epl"] and (p["resultat_epl"] not in ("Mise à pied","Licenciement avec préavis","Licenciement sans préavis") or not p["date_reelle_epl"] or p["decision"]!="Procédure EPL"): raise HTTPException(422,"Résultat EPL invalide.")
     if p["decision"]=="Procédure EPL": p["type_sanction"]=p["resultat_epl"]
     if p["decision"] in ("Sanction 1er degré","Sanction 2e degré") and p["type_sanction"] not in ((None,"Avertissement oral","Avertissement écrit","Blâme","Mise à pied") if p["decision"]=="Sanction 2e degré" else (None,"Avertissement oral","Avertissement écrit","Blâme")): raise HTTPException(422,"Sanction directe invalide.")
+    direct_notified = p["decision"] in ("Sanction 1er degré","Sanction 2e degré") and bool(p["date_notification_degre"] and p["type_sanction"])
+    epl_notified = p["decision"]=="Procédure EPL" and bool(p["date_notification_finale"] and p["resultat_epl"])
+    # Closure is derived on the server; clients need not request it separately.
+    if direct_notified or epl_notified:
+        p["cloturer"]=True
     if p["type_sanction"]=="Mise à pied":
         a,b=p["date_debut_mise_a_pied"],p["date_fin_mise_a_pied"]
         if a and b and b<a: raise HTTPException(422,"Dates de mise à pied invalides.")
@@ -378,8 +420,6 @@ def save_suivi(id:int,payload:SuiviForm,user=Depends(rh),db:Session=Depends(get_
     if p["date_reception_reponse_demex"] and (not p["date_reelle_demex"] or p["date_reception_reponse_demex"]<p["date_reelle_demex"]): raise HTTPException(422,"La réponse doit suivre la remise DEMEX.")
     if p["date_reelle_epl"] and (not p["date_convocation_epl"] or p["date_reelle_epl"]<p["date_convocation_epl"]): raise HTTPException(422,"L’EPL doit suivre la convocation.")
     if p["date_notification_finale"] and (not p["date_reelle_epl"] or p["date_notification_finale"]<p["date_reelle_epl"]): raise HTTPException(422,"La notification finale doit suivre l’EPL.")
-    if p["decision"] in ("Sanction 1er degré","Sanction 2e degré") and p["date_notification_degre"] and p["type_sanction"]:
-        p["cloturer"]=True
     if p["cloturer"] and not (p["decision"]=="Sans sanction" or p["decision"] in ("Sanction 1er degré","Sanction 2e degré") and p["date_notification_degre"] and p["type_sanction"] or p["decision"]=="Procédure EPL" and p["date_notification_finale"] and p["type_sanction"]): raise HTTPException(422,"Complétez la décision et la notification applicable avant clôture.")
     p["id"]=id
     db.execute(text("""INSERT INTO consulteo.sanction_demex(dossier_id,date_reelle_demex,date_reception_reponse_demex,analyse_reponse) VALUES (:id,:date_reelle_demex,:date_reception_reponse_demex,:analyse_reponse) ON CONFLICT(dossier_id) DO UPDATE SET date_reelle_demex=excluded.date_reelle_demex,date_reception_reponse_demex=excluded.date_reception_reponse_demex,analyse_reponse=excluded.analyse_reponse"""),p)
