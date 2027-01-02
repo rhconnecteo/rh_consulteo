@@ -92,3 +92,7 @@
 .tr-map-stop-list li{display:flex;align-items:center;gap:5px}
 .tr-page .tr-map-stop-list button.tr-edit-coordinate{width:auto;flex-shrink:0;color:var(--tr-teal);font-size:10px;min-height:28px;padding:4px}
 .tr-map-shell .leaflet-control-attribution a,.tr-coordinate-picker .leaflet-control-attribution a{color:#075f59}
+
+.tr-page .tr-search-count{margin:0 0 12px;color:var(--tr-muted);font-size:12px;font-weight:650}
+.tr-page .tr-search-match{background:#e3f3ee;border-radius:8px;color:#075f59}
+.tr-page .tr-map-car-selector button small{overflow-wrap:anywhere}
