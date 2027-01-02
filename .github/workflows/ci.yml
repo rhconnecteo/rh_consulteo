@@ -55,7 +55,7 @@ jobs:
         run: |
           docker build -f frontend/Dockerfile.nginx -t consulteo-nginx-ci frontend
           docker network create consulteo-proxy-ci
-          printf 'server { listen 8000; listen 5173; location / { return 200 "ok"; } }\n' > "$RUNNER_TEMP/mock.conf"
+          printf 'server { listen 8000; listen 5173; client_max_body_size 32m; location / { return 200 "ok"; } }\n' > "$RUNNER_TEMP/mock.conf"
           docker run -d --name consulteo-mock --network consulteo-proxy-ci --network-alias backend --network-alias frontend -v "$RUNNER_TEMP/mock.conf:/etc/nginx/conf.d/default.conf:ro" nginx:alpine
           docker run -d --name consulteo-edge --network consulteo-proxy-ci -p 127.0.0.1:18089:80 consulteo-nginx-ci
           for i in $(seq 1 15); do
