@@ -31,6 +31,7 @@ export default function GeoMap({ cars, selectedStop, onSelectStop, picker, onPic
   const mapRef = useRef(null);
   const layers = useRef(null);
   const pickLayer = useRef(null);
+  const pendingFit = useRef(null);
   const callbacks = useRef({onSelectStop,onPick});
   useEffect(()=>{callbacks.current={onSelectStop,onPick};},[onSelectStop,onPick]);
   const picking = picker != null;
@@ -43,7 +44,16 @@ export default function GeoMap({ cars, selectedStop, onSelectStop, picker, onPic
     layers.current = L.layerGroup().addTo(map);
     pickLayer.current = L.layerGroup().addTo(map);
     if(picking) map.on("click",e=>callbacks.current.onPick?.(e.latlng.lat,e.latlng.lng));
-    const observer = new ResizeObserver(()=>map.invalidateSize({pan:false}));
+    const observer = new ResizeObserver(()=>{
+      if(!host.current?.clientWidth || !host.current?.clientHeight)return;
+      map.invalidateSize({pan:false});
+      if(pendingFit.current){
+        const bounds=pendingFit.current;
+        pendingFit.current=null;
+        if(bounds.isValid())map.fitBounds(bounds,{padding:[30,30],maxZoom:15,animate:false});
+        else map.setView(DEFAULT_CENTER,12,{animate:false});
+      }
+    });
     observer.observe(host.current);
     return ()=>{observer.disconnect();map.remove();mapRef.current=null;};
   },[picking]);
@@ -69,6 +79,9 @@ export default function GeoMap({ cars, selectedStop, onSelectStop, picker, onPic
         bounds.extend(point);
       }
     }
+    if(!host.current?.clientWidth || !host.current?.clientHeight){pendingFit.current=bounds;return;}
+    map.invalidateSize({pan:false});
+    pendingFit.current=null;
     if(bounds.isValid())map.fitBounds(bounds,{padding:[30,30],maxZoom:15,animate:false});
     else map.setView(DEFAULT_CENTER,12,{animate:false});
   },[cars]);

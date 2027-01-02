@@ -96,3 +96,19 @@
 .tr-page .tr-search-count{margin:0 0 12px;color:var(--tr-muted);font-size:12px;font-weight:650}
 .tr-page .tr-search-match{background:#e3f3ee;border-radius:8px;color:#075f59}
 .tr-page .tr-map-car-selector button small{overflow-wrap:anywhere}
+
+/* Shared search controls: interactive feedback stays inside the button. */
+.tr-search-form{display:flex;align-items:center;gap:9px;max-width:640px;margin:0 0 12px}
+.tr-search-form.is-compact{flex-direction:column;align-items:stretch;margin:0;gap:6px}
+.tr-search-field{display:flex;align-items:center;gap:8px;padding:0 9px;flex:1;min-width:0;background:#f8fbfa;border:1px solid var(--tr-line);border-radius:10px;color:var(--tr-teal)}
+.tr-search-form.is-compact .tr-search-field{flex:initial}
+.tr-page .tr-search-field input{width:100%;min-width:0;flex:1;border:0;background:transparent;padding:8px 0}
+.tr-search-field input::-webkit-search-cancel-button{display:none}
+.tr-page .tr-search-clear{display:grid;place-items:center;min-height:28px;border:0;background:transparent;padding:4px}
+.tr-page .tr-search-submit{display:flex;justify-content:center;align-items:center;gap:7px;white-space:nowrap;min-width:120px}
+.tr-page .tr-search-submit:disabled{opacity:1;background:#176e69;color:white;cursor:progress}
+.tr-search-spinner{display:inline-block;width:15px;height:15px;border:2px solid currentColor;border-right-color:transparent;border-radius:50%;animation:tr-search-spin .65s linear infinite;vertical-align:middle;flex-shrink:0;margin-right:3px}
+@keyframes tr-search-spin{to{transform:rotate(360deg)}}
+.tr-map-search-status{position:absolute;top:12px;left:50%;transform:translateX(-50%);z-index:500;padding:8px 12px;border-radius:9px;background:#fff;color:var(--tr-teal);box-shadow:0 2px 8px #15363c25;font-size:12px;font-weight:650;pointer-events:none}
+@media(max-width:520px){.tr-search-form{flex-wrap:wrap}.tr-search-field{flex-basis:100%}.tr-search-submit{width:100%}}
+@media(prefers-reduced-motion:reduce){.tr-search-spinner{animation:none}}
