@@ -9,12 +9,13 @@ from fastapi import HTTPException
 
 ModuleId = Literal[
     "consultation", "cantine", "hospitalisation", "arret-maladie",
-    "conge-maternite", "sanction-rh", "services-rh", "administration",
+    "conge-maternite", "sanction-rh", "services-rh", "administration", "transport",
 ]
 
 MODULE_CATALOG = [
     {"id": "consultation", "label": "Consultation"},
     {"id": "cantine", "label": "Cantine"},
+    {"id": "transport", "label": "Transport"},
     {"id": "hospitalisation", "label": "Hospitalisation"},
     {"id": "arret-maladie", "label": "Arrêt maladie"},
     {"id": "conge-maternite", "label": "Congé de maternité"},
@@ -25,9 +26,9 @@ MODULE_CATALOG = [
 
 ROLE_MODULES = {
     "rh": tuple(item["id"] for item in MODULE_CATALOG),
-    "production": ("consultation", "cantine", "sanction-rh", "services-rh"),
-    "support": ("consultation", "cantine", "sanction-rh", "services-rh"),
-    "collaborateur": ("consultation", "cantine", "services-rh"),
+    "production": ("consultation", "cantine", "sanction-rh", "services-rh", "transport"),
+    "support": ("consultation", "cantine", "sanction-rh", "services-rh", "transport"),
+    "collaborateur": ("consultation", "cantine", "services-rh", "transport"),
     "hro_sanction": ("sanction-rh", "services-rh"),
     "qvct": ("services-rh",),
     "hrbp": ("services-rh",),

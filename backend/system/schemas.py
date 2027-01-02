@@ -34,7 +34,7 @@ class UserCreate(BaseModel):
     last_name: Optional[str] = Field(default=None, max_length=100)
     email: Optional[str] = Field(default=None, max_length=255)
     role_code: Literal["rh", "production", "support", "collaborateur", "hro_sanction", "qvct", "hrbp"]
-    allowed_modules: Optional[list[ModuleId]] = Field(default=None, max_length=8)
+    allowed_modules: Optional[list[ModuleId]] = Field(default=None, max_length=9)
 
     @field_validator("username")
     @classmethod
@@ -70,7 +70,7 @@ class UserUpdate(BaseModel):
     email: Optional[str] = Field(default=None, max_length=255)
     role_code: Optional[Literal["rh", "production", "support", "collaborateur", "hro_sanction", "qvct", "hrbp"]] = None
     is_active: Optional[bool] = None
-    allowed_modules: Optional[list[ModuleId]] = Field(default=None, max_length=8)
+    allowed_modules: Optional[list[ModuleId]] = Field(default=None, max_length=9)
 
     @field_validator("username")
     @classmethod
