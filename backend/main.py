@@ -19,6 +19,7 @@ import models
 from cantine import models as cantine_models
 from cantine.router import router as cantine_router
 from consultation.router import router as consultation_router
+from consultation.employee_snapshot import ensure_snapshot_columns
 from database import SessionLocal, engine
 from schema_migration import ensure_consulteo_schema
 from models import AppRole, AppUser, AuditLog
@@ -100,6 +101,7 @@ with engine.begin() as connection:
     ensure_consulteo_schema(connection)
     # All ORM models share the same schema-qualified metadata.
     models.Base.metadata.create_all(bind=connection)
+    ensure_snapshot_columns(connection)
     init_transport(connection)
     connection.execute(text("ALTER TABLE consulteo.app_users ADD COLUMN IF NOT EXISTS allowed_modules JSONB"))
     connection.execute(text("ALTER TABLE consulteo.rh_absences ALTER COLUMN date_fin_prevue DROP NOT NULL"))

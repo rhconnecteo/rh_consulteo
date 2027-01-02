@@ -26,6 +26,11 @@ class RdvOstie(Base):
 
     id              = Column(Integer, primary_key=True, index=True)
     matricule       = Column(String(50), nullable=False, index=True)
+    nom_prenoms     = Column(Text, nullable=True)
+    fonction        = Column(Text, nullable=True)
+    statut          = Column(Text, nullable=True)
+    rattachement   = Column(Text, nullable=True)
+    profil_source   = Column(Text, nullable=True)
     rdv_manager     = Column(DateTime, nullable=False)
     lieu_consultation = Column(String(255), nullable=True)
     resultat        = Column(Text, nullable=True)

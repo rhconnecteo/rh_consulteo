@@ -16,14 +16,16 @@ from consultation.schemas import (
 from consultation.guards import is_simple_consultation
 from time_utils import local_now
 
-def create_rdv(db: Session, data: RdvCreate) -> RdvOstie:
+def create_rdv(db: Session, data: RdvCreate, employee: dict | None = None) -> RdvOstie:
     appointment_date = normalize_local_datetime(data.rdv_manager)
     auto_validated = (
         appointment_date.date() == local_now().date()
         and not is_simple_consultation(data.raison)
     )
     rdv = RdvOstie(
-        matricule=data.matricule,
+        matricule=employee["matricule"] if employee else data.matricule,
+        **({k: employee.get(k) for k in ("nom_prenoms","fonction","statut","rattachement")} if employee else {}),
+        profil_source="enregistrement" if employee else None,
         rdv_manager=data.rdv_manager,
         lieu_consultation=data.lieu_consultation,
         raison=(

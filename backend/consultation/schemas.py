@@ -155,8 +155,21 @@ class BlockedSlotOut(BaseModel):
         from_attributes = True
 
 
+class EmployeeSnapshotOut(BaseModel):
+    matricule: str
+    nom_prenoms: Optional[str] = None
+    fonction: Optional[str] = None
+    statut: Optional[str] = None
+    rattachement: Optional[str] = None
+
+
 class RdvOut(RdvBase):
     id: int
+    nom_prenoms: Optional[str] = None
+    fonction: Optional[str] = None
+    statut: Optional[str] = None
+    rattachement: Optional[str] = None
+    profil_source: Optional[str] = None
     resultat: Optional[str]
     nombre_jour_absence: Optional[float]
     type_consultation: Optional[str]
