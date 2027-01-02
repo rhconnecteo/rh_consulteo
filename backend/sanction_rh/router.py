@@ -8,8 +8,20 @@ from auth import require_role
 from database import get_db, engine
 
 router = APIRouter(prefix="/sanction-rh", tags=["Sanction RH"])
-access = require_role("production", "support", "rh", "hro_sanction")
-rh = require_role("hro_sanction")
+access = require_role("production", "support", "rh", "hro_sanction", module="sanction-rh")
+rh = require_role("hro_sanction", module="sanction-rh")
+create_access = require_role("production", "support", "hro_sanction", module="sanction-rh")
+overview_access = require_role("rh", "hro_sanction", module="sanction-rh")
+READ_ALL_ROLES = frozenset(("rh","hro_sanction"))
+
+
+def can_read_all(user):
+    return user["role"] in READ_ALL_ROLES
+
+
+def can_read_dossier(user, owner):
+    return owner is not None and (can_read_all(user) or owner == int(user["user_id"]))
+
 STEPS = ["Demande créée", "Réception de la demande", "DEMEX remise", "En attente de réponse DEMEX", "Réception de réponse DEMEX", "Analyse de la réponse", "En attente de décision", "Convocation EPL", "EPL réalisé", "Notification de la sanction", "Dossier clôturé"]
 DECISIONS = ["Sans sanction", "Sanction 1er degré", "Sanction 2e degré", "Procédure EPL"]
 
@@ -115,17 +127,17 @@ def history(db, dossier, user, old, new, comment=None):
         VALUES (:id,:uid,:u,:old,:new,:comment)"""),dict(id=dossier,uid=int(user["user_id"]),u=user["username"],old=old,new=new,comment=comment))
 
 @router.get("/collaborateur/{matricule}")
-def collaborator(matricule: str, user=Depends(access), db: Session=Depends(get_db)):
+def collaborator(matricule: str, user=Depends(create_access), db: Session=Depends(get_db)):
     return lookup(db,matricule)
 
 @router.get("/dossiers")
 def dossiers(user=Depends(access), db: Session=Depends(get_db)):
-    cols = "*" if user["role"]=="hro_sanction" else "id,ref_dossier,date_demande,demandeur,matricule,nom_prenoms,fonction,service,description_faits,date_faits,statut_actuel,date_retour_rh,date_cloture,updated_at"
-    where = "" if user["role"]=="hro_sanction" else " WHERE demandeur_id=:uid"
+    cols = "*" if can_read_all(user) else "id,ref_dossier,date_demande,demandeur,matricule,nom_prenoms,fonction,service,description_faits,date_faits,statut_actuel,date_retour_rh,date_cloture,updated_at"
+    where = "" if can_read_all(user) else " WHERE demandeur_id=:uid"
     return [dict(r) for r in db.execute(text("SELECT "+cols+", (SELECT d.type_faits FROM consulteo.sanction_dossiers d WHERE d.id=v.id) AS type_faits, (SELECT d.autre_type_faits FROM consulteo.sanction_dossiers d WHERE d.id=v.id) AS autre_type_faits, (SELECT d.recidive FROM consulteo.sanction_dossiers d WHERE d.id=v.id) AS recidive FROM consulteo.v_suivi_dossiers v"+where+" ORDER BY id DESC"),{"uid":int(user["user_id"])}).mappings()]
 
 @router.post("/dossiers",status_code=201)
-def create(payload: Creation,user=Depends(access),db: Session=Depends(get_db)):
+def create(payload: Creation,user=Depends(create_access),db: Session=Depends(get_db)):
     if payload.type_faits not in FACT_TYPES:
         raise HTTPException(422,"Type de faits invalide.")
     if payload.type_faits == "Autres" and not (payload.autre_type_faits or "").strip():
@@ -146,9 +158,9 @@ def create(payload: Creation,user=Depends(access),db: Session=Depends(get_db)):
 @router.get("/dossiers/{id}/historique")
 def timeline(id:int,user=Depends(access),db:Session=Depends(get_db)):
     owner=db.execute(text("SELECT demandeur_id FROM consulteo.sanction_dossiers WHERE id=:id"),{"id":id}).scalar_one_or_none()
-    if owner is None or (user["role"]!="hro_sanction" and owner!=int(user["user_id"])):
+    if not can_read_dossier(user, owner):
         raise HTTPException(404,"Dossier introuvable.")
-    cols="*" if user["role"]=="hro_sanction" else "id,nouveau_statut,date_action"
+    cols="*" if can_read_all(user) else "id,nouveau_statut,date_action"
     return [dict(r) for r in db.execute(text("SELECT "+cols+" FROM consulteo.sanction_historique WHERE dossier_id=:id ORDER BY id"),{"id":id}).mappings()]
 
 @router.put("/dossiers/{id}/retour")
@@ -208,7 +220,7 @@ class Holiday(BaseModel):
     libelle: str = Field(min_length=1,max_length=200)
 
 @router.get("/jours-feries")
-def holidays(user=Depends(rh),db:Session=Depends(get_db)):
+def holidays(user=Depends(overview_access),db:Session=Depends(get_db)):
     return [dict(r) for r in db.execute(text("SELECT * FROM consulteo.sanction_jours_feries ORDER BY jour")).mappings()]
 
 @router.post("/jours-feries")
@@ -218,14 +230,14 @@ def add_holiday(payload:Holiday,user=Depends(rh),db:Session=Depends(get_db)):
     return {"ok":True}
 
 @router.get("/kpi")
-def kpi(user=Depends(rh),db:Session=Depends(get_db)):
+def kpi(user=Depends(overview_access),db:Session=Depends(get_db)):
     return [dict(r) for r in db.execute(text("SELECT procedure_code,libelle,kpi,count(*) AS nombre FROM consulteo.v_kpi_sanctions GROUP BY 1,2,3 ORDER BY 1,2,3")).mappings()]
 
 @router.get("/dossiers/{id}/etapes")
 def get_steps(id:int,user=Depends(access),db:Session=Depends(get_db)):
     d=db.execute(text("SELECT demandeur_id,procedure_code FROM consulteo.sanction_dossiers WHERE id=:id"),{"id":id}).mappings().first()
-    if not d or (user["role"]!="hro_sanction" and d["demandeur_id"]!=int(user["user_id"])): raise HTTPException(404,"Dossier introuvable.")
-    cols="*" if user["role"]=="hro_sanction" else "ordre,libelle,echeance,date_reelle,kpi"
+    if not d or not can_read_dossier(user, d["demandeur_id"]): raise HTTPException(404,"Dossier introuvable.")
+    cols="*" if can_read_all(user) else "ordre,libelle,echeance,date_reelle,kpi"
     return {"procedure":d["procedure_code"],"etapes":[dict(r) for r in db.execute(text("SELECT "+cols+" FROM consulteo.v_kpi_sanctions WHERE dossier_id=:id ORDER BY ordre"),{"id":id}).mappings()]}
 
 @router.post("/dossiers/{id}/procedure")
@@ -323,7 +335,7 @@ def suivi_form(db,id):
 @router.get("/dossiers/{id}/suivi")
 def read_suivi(id:int,user=Depends(access),db:Session=Depends(get_db)):
     owner=db.execute(text("SELECT demandeur_id FROM consulteo.sanction_dossiers WHERE id=:id"),{"id":id}).scalar_one_or_none()
-    if owner is None or (user["role"]!="hro_sanction" and owner!=int(user["user_id"])):
+    if not can_read_dossier(user, owner):
         raise HTTPException(404,"Dossier introuvable.")
     return suivi_form(db,id)
 
