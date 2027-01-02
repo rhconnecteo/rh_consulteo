@@ -218,6 +218,107 @@ def provision_directory(payload: schemas.DirectoryProvision,response: Response,r
     return {"matricule":m,"nom_prenoms":identity.get("nom_prenoms"),"fonction":identity.get("fonction"),"niveau":identity.get("niveau"),"role":code,"temporary_password":temporary}
 
 
+def _directory_bulk_candidates(db):
+    """Never replace an existing account, including archived or inactive accounts."""
+    rows=db.execute(text("""
+        SELECT matricule, nom_prenoms, fonction, niveau FROM public.base
+        ORDER BY matricule
+    """)).mappings().all()
+    by_matricule={}
+    invalid_empty=0
+    for row in rows:
+        matricule=normalize(row["matricule"])
+        if not matricule:
+            invalid_empty+=1
+            continue
+        by_matricule.setdefault(matricule,[]).append(row)
+
+    existing={}
+    for account in db.query(AppUser.username,AppUser.employee_number,AppUser.deleted_at).all():
+        for value in (account.username,account.employee_number):
+            if normalize(value):
+                key=normalize(value)
+                # If two legacy accounts collide, treat the identity as occupied regardless.
+                existing[key]=bool(account.deleted_at) and existing.get(key,True)
+    roles={r.code:r.role_id for r in db.query(AppRole).all()}
+    candidates={}
+    invalid=invalid_empty
+    occupied=archived=0
+    for matricule, matches in by_matricule.items():
+        if matricule in existing:
+            if existing[matricule]: archived+=1
+            else: occupied+=1
+            continue
+        if (len(matches)!=1 or len(matricule)>50 or
+                matricule!=str(matches[0]["matricule"]).strip().upper() or
+                not str(matches[0]["fonction"] or "").strip()):
+            invalid+=len(matches)
+            continue
+        identity=dict(matches[0])
+        try:
+            role=role_from_level(identity["niveau"])
+        except HTTPException:
+            invalid+=1
+            continue
+        if role not in roles:
+            invalid+=1
+            continue
+        candidates[matricule]={**identity,"matricule":matricule,"role":role,"role_id":roles[role]}
+    return candidates,{"total":len(rows),"existants":occupied,"archives":archived,"invalides":invalid}
+
+
+@router.get("/admin/directory-accounts/bulk-preview")
+def preview_directory_bulk(response: Response,
+                           actor: dict=Depends(require_role("rh",module="administration")),
+                           db: Session=Depends(get_db)):
+    response.headers["Cache-Control"]="no-store"
+    try:
+        candidates,counts=_directory_bulk_candidates(db)
+    except SQLAlchemyError as error:
+        db.rollback()
+        raise HTTPException(503,"Référentiel inaccessible. Vérifiez public.base.") from error
+    return {**counts,"matricules":list(candidates),"a_creer":len(candidates)}
+
+
+@router.post("/admin/directory-accounts/bulk",status_code=201)
+def provision_directory_bulk(payload: schemas.DirectoryBulkProvision,response: Response,request: Request,
+                             actor: dict=Depends(require_role("rh",module="administration")),
+                             db: Session=Depends(get_db)):
+    response.headers["Cache-Control"]="no-store"
+    created=[]
+    skipped=[]
+    try:
+        # Short, bounded transactions prevent timeouts and avoid racing with imports,
+        # individual account creation or another administrator's batch.
+        db.execute(text("SET LOCAL lock_timeout = '10s'"))
+        db.execute(text("LOCK TABLE public.base IN SHARE MODE"))
+        db.execute(text("LOCK TABLE consulteo.app_users IN SHARE ROW EXCLUSIVE MODE"))
+        candidates,_=_directory_bulk_candidates(db)
+        for matricule in dict.fromkeys(normalize(v) for v in payload.matricules):
+            identity=candidates.get(matricule)
+            if not identity:
+                skipped.append(matricule)
+                continue
+            temporary="C-"+secrets.token_urlsafe(18)
+            account=AppUser(username=matricule,employee_number=matricule,
+                first_name=str(identity.get("nom_prenoms") or "")[:100] or None,
+                password_hash=hash_password(temporary),role_id=identity["role_id"],
+                is_active=True,directory_managed=True,must_change_password=True)
+            db.add(account)
+            db.flush()
+            db.add(AuditLog(actor_user_id=int(actor["user_id"]),actor_username=actor["username"],
+                action="create",module="users",entity_type="app_user",entity_id=str(account.user_id),
+                summary="Compte individuel créé en lot depuis la Base",source_ip=_client_ip(request)))
+            created.append({"matricule":matricule,"nom_prenoms":identity["nom_prenoms"],
+                "fonction":identity["fonction"],"niveau":identity["niveau"],
+                "role":identity["role"],"temporary_password":temporary})
+        db.commit()
+    except SQLAlchemyError as error:
+        db.rollback()
+        raise HTTPException(409,"Création du lot annulée (verrou, contrainte ou référentiel indisponible).") from error
+    return {"created":created,"skipped":skipped}
+
+
 @router.get("/auth/personal-profile")
 def personal_profile(response: Response,user: dict=Depends(require_module("mon-espace")),db: Session=Depends(get_db)):
     response.headers["Cache-Control"]="no-store"
