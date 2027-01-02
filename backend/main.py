@@ -24,6 +24,7 @@ from schema_migration import ensure_consulteo_schema
 from models import AppRole, AppUser, AuditLog
 from system.router import router as system_router
 from services_rh.router import router as services_rh_router, init_services_rh
+from transport.router import router as transport_router, init_transport
 
 logger = logging.getLogger(__name__)
 
@@ -99,6 +100,7 @@ with engine.begin() as connection:
     ensure_consulteo_schema(connection)
     # All ORM models share the same schema-qualified metadata.
     models.Base.metadata.create_all(bind=connection)
+    init_transport(connection)
     connection.execute(text("ALTER TABLE consulteo.app_users ADD COLUMN IF NOT EXISTS allowed_modules JSONB"))
     connection.execute(text("ALTER TABLE consulteo.rh_absences ALTER COLUMN date_fin_prevue DROP NOT NULL"))
     connection.execute(text(
@@ -311,7 +313,7 @@ async def audit_successful_mutations(request: Request, call_next):
     path_parts = [part for part in request.url.path.strip("/").split("/") if part]
     root = path_parts[0] if path_parts else "unknown"
     module = (
-        "cantine" if root == "cantine"
+        root if root in {"cantine", "transport"}
         else "consultation" if root in {"rdv", "availability", "blocked-slots", "presence"}
         else root if root in {"hospitalisation", "arret-maladie", "conge-maternite", "services-rh"}
         else "system"
@@ -321,6 +323,7 @@ async def audit_successful_mutations(request: Request, call_next):
         "blocked-slots": "blocked_slot",
         "presence": "presence",
         "cantine": "cantine_record",
+        "transport": "transport_record",
         "information-rh": "rh_information",
         "rh": "rh_settings",
     }
@@ -367,6 +370,7 @@ app.include_router(absences_router, dependencies=[Depends(require_absence_module
 app.include_router(system_router)
 app.include_router(consultation_router, dependencies=[Depends(require_module("consultation"))])
 app.include_router(cantine_router)
+app.include_router(transport_router)
 app.include_router(services_rh_router, dependencies=[Depends(require_module("services-rh"))])
 
 

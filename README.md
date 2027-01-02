@@ -187,3 +187,12 @@ SELECT to_regclass('public.base') AS referentiel_partage;
 Pour revenir à l'ancien code, une restauration de la sauvegarde ou une migration
 inverse explicitement préparée est nécessaire ; ne pas relancer un ancien
 backend sur des tables déjà déplacées.
+
+
+### Transport
+
+Le module Transport est disponible pour les comptes RH, Production, Support et Collaborateur ayant accès au module. Seul le RH gère les cars, arrêts et affectations ; les autres profils voient le catalogue et leur propre affectation (matricule associé au compte). Les comptes aux modules personnalisés doivent recevoir explicitement l'accès Transport dans Administration.
+
+Au démarrage du backend, le schéma `consulteo` reçoit les tables `transport_cars`, `transport_trajets`, `transport_affectations` et `transport_initialisation`. Le catalogue initial reprend les 11 cars et les 105 arrêts de Feuil1 de Classeur21.xlsx, sans réimporter les feuilles redondantes et sans réinitialiser les modifications aux démarrages suivants. Les affectations sont à renseigner par le RH ; elles sont régulières, une par matricule, vérifié dans `public.base` en lecture seule. Les suppressions de cars ou trajets utilisés sont protégées. Aucun suivi de présence ou d'embarquement n'est déduit de l'affectation.
+
+La carte Google My Maps fournie est intégrée par iframe dans le module. L'accès dépend des paramètres de partage Google. Les modifications du catalogue ne redessinent pas la carte Google : ses tracés restent gérés dans My Maps.

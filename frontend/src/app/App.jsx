@@ -15,6 +15,7 @@ const Hospitalisation = lazy(() => import('../modules/absences/Hospitalisation.j
 const ServicesRhPage = lazy(() => import("../modules/services_rh/ServicesRhPage.jsx"));
 const SanctionPage = lazy(() => import("../modules/sanction_rh/SanctionPage.jsx"));
 const CantinePage = lazy(() => import("../modules/cantine/CantinePage.jsx"));
+const TransportPage = lazy(() => import("../modules/transport/TransportPage.jsx"));
 const AdminPage = lazy(() => import("../modules/administration/AdminPage.jsx"));
 const Consultation = lazy(() => import("../modules/consultation/Consultation.jsx").then((module) => ({
   default: module.default,
@@ -26,6 +27,7 @@ const MODULES = [
   { id: "sanction-rh", label: "Sanction RH", icon: "scale" },
   { id: "consultation", label: "Consultation", icon: "stethoscope" },
   { id: "cantine", label: "Cantine", icon: "cantine" },
+  { id: "transport", label: "Transport", icon: "transport" },
   { id: "services-rh", label: "Services RH", icon: "documents" },
   { id: "hospitalisation", label: "Hospitalisation", icon: "hospital" },
   { id: "arret-maladie", label: "Arrêt maladie", icon: "medical" },
@@ -279,6 +281,8 @@ export default function App() {
     ? <SanctionPage token={token} role={role} username={username} onLogout={logout} />
     : selectedModule === "cantine"
     ? <CantinePage token={token} role={role} onLogout={logoutExpired} />
+    : selectedModule === "transport"
+    ? <TransportPage token={token} role={role} onLogout={logoutExpired} />
     : selectedModule === "administration"
     ? <AdminPage token={token} currentUsername={username} onLogout={logoutExpired} />
     : selectedModule === "consultation"
@@ -382,7 +386,7 @@ function AppSidebar({ items, canManage, activeModule, onChange, onWarmCantine, o
         <img src={CONSULTEO_LOGO_BASE64} alt="Consulteo" title="Consulteo" />
       </div>
       <nav className="app-sidebar-nav" aria-label="Modules">
-        {[["Santé & bien-être",items.filter(i=>["consultation","hospitalisation","arret-maladie","conge-maternite"].includes(i.id))],["Services collaborateurs",items.filter(i=>["cantine","services-rh"].includes(i.id))],["Espace manager",items.filter(i=>i.id==="sanction-rh")],["Administration",items.filter(i=>!["consultation","hospitalisation","arret-maladie","conge-maternite","cantine","sanction-rh","services-rh"].includes(i.id))]].filter(([,group])=>group.length).map(([label,group])=>(
+        {[["Santé & bien-être",items.filter(i=>["consultation","hospitalisation","arret-maladie","conge-maternite"].includes(i.id))],["Services collaborateurs",items.filter(i=>["cantine","transport","services-rh"].includes(i.id))],["Espace manager",items.filter(i=>i.id==="sanction-rh")],["Administration",items.filter(i=>!["consultation","hospitalisation","arret-maladie","conge-maternite","cantine","transport","sanction-rh","services-rh"].includes(i.id))]].filter(([,group])=>group.length).map(([label,group])=>(
           <div className="app-sidebar-group" key={label}><div className="app-sidebar-group-title">{label}</div>{group.map((item) => (
           <button
             key={item.id}

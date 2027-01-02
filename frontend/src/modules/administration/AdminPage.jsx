@@ -4,7 +4,7 @@ import "./administration.css";
 
 const API = window.location.origin;
 const MODULE_ICONS = {
-  consultation: "stethoscope", cantine: "cantine", hospitalisation: "hospital",
+  consultation: "stethoscope", cantine: "cantine", transport: "transport", hospitalisation: "hospital",
   "arret-maladie": "medical", "conge-maternite": "maternity",
   "sanction-rh": "scale", "services-rh": "documents", administration: "management",
 };
@@ -304,7 +304,7 @@ export default function AdminPage({ token, currentUsername, onLogout }) {
         </div>
         <form className="admin-filters" onSubmit={filterLogs}>
           <label>Du<input type="date" value={start} onChange={e=>setStart(e.target.value)}/></label><label>Au<input type="date" value={end} onChange={e=>setEnd(e.target.value)}/></label><label>Action<select value={action} onChange={e=>setAction(e.target.value)}><option value="">Toutes</option>{["create","update","delete","login","login_failed"].map(a=><option key={a} value={a}>{auditActionLabel(a)}</option>)}</select></label><label>Mot-clé<input value={search} onChange={e=>setSearch(e.target.value)} maxLength={100}/></label>
-          <label>Module<select value={moduleFilter} onChange={(event) => setModuleFilter(event.target.value)}><option value="">Tous</option><option value="auth">Authentification</option><option value="users">Utilisateurs</option><option value="consultation">Consultation</option><option value="cantine">Cantine</option><option value="services-rh">Services RH</option><option value="system">Système</option><option value="hospitalisation">Hospitalisation</option><option value="arret-maladie">Arrêt maladie</option><option value="conge-maternite">Congé de maternité</option></select></label>
+          <label>Module<select value={moduleFilter} onChange={(event) => setModuleFilter(event.target.value)}><option value="">Tous</option><option value="auth">Authentification</option><option value="users">Utilisateurs</option><option value="consultation">Consultation</option><option value="cantine">Cantine</option><option value="transport">Transport</option><option value="services-rh">Services RH</option><option value="system">Système</option><option value="hospitalisation">Hospitalisation</option><option value="arret-maladie">Arrêt maladie</option><option value="conge-maternite">Congé de maternité</option></select></label>
           <label>Utilisateur<select value={userFilter} onChange={(event) => setUserFilter(event.target.value)}><option value="">Tous</option>{users.map((user) => <option key={user.user_id} value={user.user_id}>{user.username}</option>)}</select></label>
           <button className="admin-filter-button" type="submit"><Icon name="search" size={16}/> Filtrer</button>
         </form>
@@ -450,6 +450,7 @@ function auditModuleLabel(module) {
   return ({
     consultation: "Consultation",
     cantine: "Cantine",
+    transport: "Transport",
     auth: "Authentification",
     users: "Utilisateurs",
     system: "Système",

@@ -1,4 +1,6 @@
 const ICON_PATHS = {
+  transport: <><rect x="3" y="3" width="18" height="16" rx="4"/><path d="M3 12h18M7 19v2M17 19v2M7 15h.01M17 15h.01M12 3v9"/></>,
+  pin: <><path d="M20 10c0 5-8 11-8 11S4 15 4 10a8 8 0 1 1 16 0Z"/><circle cx="12" cy="10" r="2.5"/></>,
   documents: <><path d="M6 3h9l5 5v13H6a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2Z"/><path d="M15 3v6h5M8 13h8M8 17h6"/></>,
   scale: <><path d="M12 3v18M5 21h14M4 7h16M6 7l-4 8h8L6 7ZM18 7l-4 8h8l-4-8Z"/></>,
   bell: (
