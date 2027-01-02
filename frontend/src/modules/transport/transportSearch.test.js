@@ -16,3 +16,8 @@ test("search by car code and no matches",()=>{
   assert.equal(findTransportCars(cars,"inexistant").length,0);
   assert.equal(findTransportCars(cars,"").length,3);
 });
+
+test("accepts car codes without spaces and neighborhood spelling with separators",()=>{
+  assert.deepEqual(findTransportCars(cars,"CAR4").map(c=>c.code),["CAR 4"]);
+  assert.deepEqual(findTransportCars(cars,"Ambohi-po").map(c=>c.code),["CAR 3","CAR 4"]);
+});
