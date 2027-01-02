@@ -1,8 +1,8 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import Icon from "../../shared/Icon.jsx";
+import TransportMap from "./TransportMap.jsx";
 import "./transport.css";
 
-const MAP = "https://www.google.com/maps/d/embed?mid=14kFROW5ABAJfmkKVoPREj6s-Wojt9Yg&z=11";
 const PAGE_SIZE = 10;
 const EMPTY_CAR = { code: "", immatriculation: "", capacite: "" };
 const EMPTY_TRAJET = { nom: "", position: "" };
@@ -127,16 +127,7 @@ export default function TransportPage({ token, role, onLogout }) {
     {notice && <div role="status" className="tr-notice">{notice}</div>}
     {!modal && error && <div role="alert" className="tr-error">{error} <button onClick={()=>{setError("");load().catch(e=>setError(e.message));}}>Réessayer</button></div>}
     {loading ? <div className="tr-panel tr-empty">Chargement du transport…</div> : <>
-    {tab==="carte" && <section className="tr-map-layout">
-      <div className="tr-panel tr-map"><div className="tr-panel-head"><div><h2>Carte des trajets</h2><p>Carte Google My Maps fournie par CONNECTEO</p></div></div>
-        <iframe title="Carte interactive des trajets CONNECTEO" src={MAP} loading="eager" referrerPolicy="no-referrer" allowFullScreen />
-        <p className="tr-map-note">La carte et le catalogue sont indépendants : les changements du catalogue ne redessinent pas automatiquement les tracés dans Google My Maps.</p>
-      </div>
-      <div className="tr-panel tr-route"><div className="tr-panel-head"><div><h2>Itinéraire</h2><p>Sélectionnez un car pour voir ses arrêts.</p></div></div>
-        <select aria-label="Sélectionner un car" value={car?.id || ""} onChange={e=>setSelectedCar(Number(e.target.value))}><option value="" disabled>Choisir un car</option>{cars.map(c=><option key={c.id} value={c.id}>{c.code}</option>)}</select>
-        {car ? <ol className="tr-timeline">{car.trajets.map(t=><li key={t.id}><span>{t.position}</span><div>{t.nom}</div></li>)}{!car.trajets.length&&<li>Aucun trajet renseigné.</li>}</ol> : <p>Aucun car enregistré.</p>}
-      </div>
-    </section>}
+    {tab==="carte" && <TransportMap cars={cars} car={car} onSelectCar={setSelectedCar} />}
     {tab==="cars" && <section className="tr-panel">
       <div className="tr-panel-head"><div><h2>Catalogue des cars</h2><p>Consultez les arrêts dans leur ordre de passage.</p></div>{manage&&<button className="tr-primary" onClick={()=>openCar(null)}>+ Nouveau car</button>}</div>
       <label className="tr-search"><Icon name="search"/><input aria-label="Rechercher un car ou un trajet" value={query} onChange={e=>setQuery(e.target.value)} placeholder="Rechercher un car, arrêt ou quartier…"/></label>
@@ -145,6 +136,7 @@ export default function TransportPage({ token, role, onLogout }) {
           <div className="tr-car-head"><span className="tr-car-symbol"><Icon name="transport" size={24}/></span><div><h3>{c.code}</h3><small>{c.trajets.length} arrêt(s){c.immatriculation?" · "+c.immatriculation:""}{c.capacite?" · "+c.capacite+" places":""}</small></div></div>
           <ol className="tr-timeline">{c.trajets.map(t=><li key={t.id}><span>{t.position}</span><div>{t.nom}</div>{manage&&<div className="tr-row-actions"><button aria-label={"Modifier "+t.nom} onClick={()=>openStop(c,t)}>Modifier</button><button className="tr-danger-text" aria-label={"Supprimer "+t.nom} onClick={()=>confirmDelete("trajets/"+t.id,t.nom)}>Suppr.</button></div>}</li>)}</ol>
           {!c.trajets.length&&<p className="tr-empty">Aucun trajet.</p>}
+          <div className="tr-car-view"><button type="button" onClick={()=>{setSelectedCar(c.id);setTab("carte");}}>Voir le trajet <span aria-hidden="true">→</span></button></div>
           {manage&&<div className="tr-car-actions"><button className="tr-primary" onClick={()=>openStop(c,null)}>+ Trajet</button><button onClick={()=>openCar(c)}>Modifier</button><button className="tr-danger-text" onClick={()=>confirmDelete("cars/"+c.id,c.code)}>Supprimer</button></div>}
         </article>)}
       </div>
