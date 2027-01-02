@@ -218,6 +218,52 @@ class PostgreSQLMigrationTests(unittest.TestCase):
         self.assertEqual(self.scalar("SELECT count(*) FROM consulteo.sanction_historique WHERE utilisateur='Système'"),1)
         self.assertEqual(self.scalar("SELECT count(*) FROM consulteo.sanction_dossiers WHERE id IN (2,3) AND date_cloture IS NULL"),2)
 
+    def test_sidebar_counts_on_postgresql(self):
+        from system.notifications import sidebar_counts
+        ensure_consulteo_schema(self.connection)
+        Base.metadata.create_all(bind=self.connection)
+
+        @contextmanager
+        def same_connection():
+            yield self.connection
+
+        fake_engine = SimpleNamespace(begin=same_connection)
+        with patch.object(sanctions, "engine", fake_engine), patch.object(services, "engine", fake_engine):
+            sanctions.init_sanctions()
+            services.init_services_rh()
+        self.execute("""INSERT INTO consulteo.sanction_dossiers
+            (demandeur_id,demandeur,matricule,nom_prenoms,description_faits)
+            VALUES (1,'Manager','TEST','Test','Faits')""")
+        self.execute("""INSERT INTO consulteo.cantine(matricule,date,rajout,validation)
+            VALUES ('TEST',current_date,true,false),('TEST2',current_date,true,true)""")
+        self.execute("""INSERT INTO consulteo.cantine_mail_actions(action_type,matricule,date,created_at)
+            VALUES ('attribution','TEST2',current_date,now())""")
+        self.execute("""INSERT INTO consulteo.rdvostie(matricule,rdv_manager,validation_rh,
+            planning_jour_j_debut,planning_jour_j_fin,planning_jour_j1_debut,planning_jour_j1_fin,
+            urgent,o_n,aller_ostie,retour,created_at)
+            VALUES ('TEST',now(),false,'08:00','17:00','08:00','17:00',false,false,false,false,now())""")
+        self.execute("""INSERT INTO consulteo.app_roles(code,label) VALUES ('collaborateur','Collaborateur')
+            ON CONFLICT (code) DO NOTHING""")
+        uid=self.scalar("""INSERT INTO consulteo.app_users(username,password_hash,role_id,is_active,failed_login_attempts)
+            SELECT 'notification_test','test',role_id,false,0 FROM consulteo.app_roles WHERE code='collaborateur'
+            RETURNING user_id""")
+        self.connection.execute(text("""INSERT INTO consulteo.audit_logs(actor_user_id,action,module,entity_type,entity_id,summary)
+            VALUES (:uid,'create','users','app_user',CAST(:uid AS text),'Demande de création de compte à valider par RH')"""),{"uid":uid})
+        self.connection.execute(text("""INSERT INTO consulteo.rh_service_requests(demandeur_id,matricule,nom_prenoms,type_dossier)
+            VALUES (:uid,'TEST','Test','attestation'),(:uid,'TEST','Test','mvola')"""),{"uid":uid})
+        rh={"role":"rh","modules":["sanction-rh","cantine","consultation","administration"]}
+        hro={"role":"hro_sanction","modules":["sanction-rh","services-rh"]}
+        self.assertEqual(sidebar_counts(self.connection,rh),{"sanction-rh":1,"cantine":2,"consultation":1,"administration":1})
+        self.assertEqual(sidebar_counts(self.connection,hro),{"sanction-rh":1,"services-rh":1})
+        self.execute("UPDATE consulteo.sanction_dossiers SET statut_actuel='Réception de la demande'")
+        self.execute("UPDATE consulteo.cantine SET validation=true")
+        self.execute("UPDATE consulteo.cantine_mail_actions SET completed_at=now()")
+        self.execute("UPDATE consulteo.rdvostie SET validation_rh=true")
+        self.execute("UPDATE consulteo.app_users SET is_active=true")
+        self.execute("UPDATE consulteo.rh_service_requests SET statut='en_cours'")
+        self.assertEqual(sidebar_counts(self.connection,rh),{"sanction-rh":0,"cantine":0,"consultation":0,"administration":0})
+        self.assertEqual(sidebar_counts(self.connection,hro),{"sanction-rh":0,"services-rh":0})
+
     def test_service_comment_thread_permissions_and_legacy_preservation(self):
         from fastapi import HTTPException, Response
         from sqlalchemy.orm import Session
