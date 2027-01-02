@@ -385,3 +385,26 @@ class PostgreSQLMigrationTests(unittest.TestCase):
         with patch.object(services, "engine", fake_engine):
             services.init_services_rh()
         self.assertEqual(self.scalar("SELECT count(*) FROM consulteo.rh_service_comments"), 5)
+
+    def test_directory_postgresql_scope_and_unique_matricules(self):
+        from system.directory import IDENTITY_FIELDS, lookup, team_members, require_team_target
+        from fastapi import HTTPException
+        self.execute("CREATE TABLE public.base ("+",".join(f"{field} text" for field in IDENTITY_FIELDS)+")")
+        self.execute("""
+            INSERT INTO public.base (matricule,nom_prenoms,fonction,niveau,client,matricule_superieur)
+            VALUES ('CN1','Manager','Superviseur','MANAGER','Appel entrant YAS',NULL),
+                   ('CN2','Agent A','CSA','CSA','appel  entrant yas','CN9'),
+                   ('CN3','Agent B','CSA','CSA','MVOLA','CN9'),
+                   ('CN4','Direct','Superviseur','MANAGER','MVOLA','CN1'),
+                   ('CN5','Peer','Superviseur','MANAGER','Appel entrant YAS','CN9'),
+                   ('CN6','Duplicate A','CSA','CSA','Appel entrant YAS','CN1'),
+                   ('CN6','Duplicate B','CSA','CSA','Appel entrant YAS','CN1')
+        """)
+        actor=lookup(self.connection,"cn1")
+        self.assertEqual({r["matricule"] for r in team_members(self.connection,actor)},{"CN2","CN4"})
+        user={"directory_managed":True,"matricule":"CN1","role":"production"}
+        require_team_target(self.connection,user,"CN2")
+        require_team_target(self.connection,user,"CN4")
+        for m in ("CN3","CN5","CN6"):
+            with self.assertRaises(HTTPException):
+                require_team_target(self.connection,user,m)

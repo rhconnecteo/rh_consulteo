@@ -1,15 +1,19 @@
 from datetime import datetime, timezone
+import secrets
 from ipaddress import ip_address
 from typing import Optional
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Request, Response
 from fastapi.openapi.docs import get_swagger_ui_html
-from sqlalchemy.exc import IntegrityError
+from sqlalchemy import text, func
+from sqlalchemy.exc import IntegrityError, SQLAlchemyError
 from sqlalchemy.orm import Session
 
 from system import schemas
 from system.notifications import sidebar_counts
-from auth import authenticate, current_user, docs_user, hash_password, require_role
+from auth import authenticate, current_user, docs_user, hash_password, verify_password, require_role, require_module
+from system.directory import lookup as directory_lookup, role_from_level, team_members, normalize
+from system.module_access import directory_modules
 from database import get_db
 from system.models import AppRole, AppUser, AuditLog, RhInformation
 from system.module_access import (
@@ -50,7 +54,7 @@ def openapi_schema(request: Request, _: dict = Depends(docs_user)):
 
 @router.post("/auth/login", response_model=schemas.LoginResponse)
 def login(payload: schemas.LoginRequest, request: Request, db: Session = Depends(get_db)):
-    result = authenticate(db, payload.username, payload.password)
+    result = authenticate(db, payload.username, payload.password, payload.fonction)
     source_ip = _client_ip(request)
     user_agent = request.headers.get("user-agent", "")[:500] or None
     if result is None:
@@ -87,8 +91,10 @@ def _user_out(user: AppUser, role: AppRole) -> dict:
         "email": user.email,
         "role_code": role.code,
         "allowed_modules": user.allowed_modules,
-        "effective_modules": effective_modules(role.code, user.allowed_modules),
+        "effective_modules": directory_modules(role.code,user.allowed_modules) if getattr(user,"directory_managed",False) else effective_modules(role.code, user.allowed_modules),
         "is_active": user.is_active,
+        "directory_managed": bool(getattr(user,"directory_managed",False)),
+        "must_change_password": bool(getattr(user,"must_change_password",False)),
         "last_login_at": user.last_login_at,
         "created_at": user.created_at,
     }
@@ -141,6 +147,74 @@ def session_info(response: Response, user: dict = Depends(current_user)):
 def notification_counts(response: Response, user: dict = Depends(current_user), db: Session = Depends(get_db)):
     response.headers["Cache-Control"] = "no-store"
     return sidebar_counts(db, user)
+
+
+@router.get("/auth/functions")
+def directory_functions(response: Response, db: Session = Depends(get_db)):
+    response.headers["Cache-Control"]="no-store"
+    try:
+        return list(db.execute(text("SELECT DISTINCT btrim(fonction) AS f FROM public.base WHERE nullif(btrim(fonction),'') IS NOT NULL ORDER BY f")).scalars())
+    except SQLAlchemyError as error:
+        raise HTTPException(503,"Liste des fonctions indisponible.") from error
+
+
+@router.post("/auth/change-password")
+def change_initial_password(payload: schemas.ChangePassword, user: dict = Depends(current_user),db: Session=Depends(get_db)):
+    account=db.query(AppUser).filter(AppUser.user_id==int(user["user_id"])).with_for_update().first()
+    if not account or not account.must_change_password:
+        raise HTTPException(409,"Aucun changement obligatoire en attente.")
+    identity=directory_lookup(db,account.employee_number)
+    predictable=normalize(identity["matricule"]+"_"+str(identity.get("nom_prenoms") or "").split()[-1]) if str(identity.get("nom_prenoms") or "").split() else normalize(identity["matricule"])
+    if normalize(payload.password) in (normalize(identity["matricule"]),predictable) or verify_password(payload.password,account.password_hash):
+        raise HTTPException(422,"Choisissez un mot de passe personnel différent du matricule, du nom et du mot de passe provisoire.")
+    account.password_hash=hash_password(payload.password)
+    account.password_changed_at=datetime.now(timezone.utc)
+    account.must_change_password=False
+    account.failed_login_attempts=0
+    account.locked_until=None
+    db.commit()
+    return {"ok":True}
+
+
+@router.post("/admin/directory-accounts",status_code=201)
+def provision_directory(payload: schemas.DirectoryProvision,response: Response,request: Request,
+                        actor: dict=Depends(require_role("rh",module="administration")),db: Session=Depends(get_db)):
+    response.headers["Cache-Control"]="no-store"
+    identity=directory_lookup(db,payload.matricule)
+    m=identity["matricule"]
+    if not identity.get("fonction"):raise HTTPException(409,"Fonction non renseignée.")
+    code=role_from_level(identity["niveau"])
+    role=db.query(AppRole).filter(AppRole.code==code).first()
+    if role is None:raise HTTPException(409,"Rôle indisponible.")
+    if db.query(AppUser).filter((func.upper(func.trim(AppUser.employee_number))==m)|(func.upper(func.trim(AppUser.username))==m)).first():
+        raise HTTPException(409,"Un compte existe déjà pour ce matricule. Aucun compte existant n’a été remplacé.")
+    temporary=secrets.token_urlsafe(18)
+    account=AppUser(username=m,employee_number=m,first_name=str(identity.get("nom_prenoms") or "")[:100] or None,password_hash=hash_password(temporary),
+                    role_id=role.role_id,is_active=True,directory_managed=True,must_change_password=True)
+    db.add(account)
+    try:
+        db.flush()
+        db.add(AuditLog(actor_user_id=int(actor["user_id"]),actor_username=actor["username"],action="create",module="users",entity_type="app_user",entity_id=str(account.user_id),summary="Compte individuel créé",source_ip=_client_ip(request)))
+        db.commit()
+    except IntegrityError as error:
+        db.rollback()
+        raise HTTPException(409,"Ce matricule possède déjà un compte.") from error
+    return {"matricule":m,"nom_prenoms":identity.get("nom_prenoms"),"fonction":identity.get("fonction"),"role":code,"temporary_password":temporary}
+
+
+@router.get("/auth/personal-profile")
+def personal_profile(response: Response,user: dict=Depends(require_module("mon-espace")),db: Session=Depends(get_db)):
+    response.headers["Cache-Control"]="no-store"
+    if not user.get("directory_managed"):raise HTTPException(403,"Compte individuel requis.")
+    return directory_lookup(db,user["matricule"],personal=True)
+
+
+@router.get("/auth/my-team")
+def my_team(response: Response,user: dict=Depends(require_module("mon-equipe")),db: Session=Depends(get_db)):
+    response.headers["Cache-Control"]="no-store"
+    if not user.get("directory_managed"):raise HTTPException(403,"Compte individuel requis.")
+    identity=directory_lookup(db,user["matricule"])
+    return {"client":identity.get("client"),"collaborateurs":team_members(db,identity)}
 
 
 @router.get("/admin/modules")
@@ -219,6 +293,8 @@ def update_user(
         raise HTTPException(404, "Utilisateur introuvable.")
 
     updates = payload.model_dump(exclude_unset=True)
+    if getattr(user,"directory_managed",False) and any(k in updates for k in ("username","employee_number","role_code")):
+        raise HTTPException(409,"Le matricule et le rôle de ce compte sont déterminés par la base des collaborateurs.")
     role = db.query(AppRole).filter(AppRole.role_id == user.role_id).first()
     if role is None:
         raise HTTPException(409, "Le rôle actuel de cet utilisateur est introuvable.")
@@ -252,6 +328,7 @@ def update_user(
     if password_changed:
         user.password_hash = hash_password(new_password)
         user.password_changed_at = datetime.now(timezone.utc)
+        if getattr(user,"directory_managed",False): user.must_change_password=True
     user.updated_at = datetime.now(timezone.utc)
     after = _user_audit_data(user, role.code)
     if password_changed:

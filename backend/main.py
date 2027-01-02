@@ -102,6 +102,7 @@ with engine.begin() as connection:
     # All ORM models share the same schema-qualified metadata.
     models.Base.metadata.create_all(bind=connection)
     ensure_snapshot_columns(connection)
+    connection.execute(text("ALTER TABLE consulteo.app_users ADD COLUMN IF NOT EXISTS directory_managed BOOLEAN NOT NULL DEFAULT FALSE, ADD COLUMN IF NOT EXISTS must_change_password BOOLEAN NOT NULL DEFAULT FALSE"))
     init_transport(connection)
     connection.execute(text("ALTER TABLE consulteo.app_users ADD COLUMN IF NOT EXISTS allowed_modules JSONB"))
     connection.execute(text("ALTER TABLE consulteo.rh_absences ALTER COLUMN date_fin_prevue DROP NOT NULL"))

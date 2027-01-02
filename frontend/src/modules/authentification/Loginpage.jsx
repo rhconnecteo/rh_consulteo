@@ -516,7 +516,11 @@ export default function LoginPage({ onLogin, error }) {
       setRegisterOpen(false);
     }catch(error){setRegistrationMessage(error.message)}finally{setRegisterBusy(false)}
   };
-  const [credentials, setCredentials] = useState({ username: "", password: "" });
+  const [credentials, setCredentials] = useState({ username: "", password: "", fonction:"" });
+  const [individual,setIndividual]=useState(true);
+  const [functions,setFunctions]=useState([]);
+  const [functionsError,setFunctionsError]=useState("");
+  useEffect(()=>{const c=new AbortController();fetch("/auth/functions",{signal:c.signal}).then(r=>{if(!r.ok)throw Error("Liste des fonctions indisponible.");return r.json()}).then(data=>{if(Array.isArray(data))setFunctions(data)}).catch(e=>{if(e.name!=="AbortError")setFunctionsError(e.message)});return()=>c.abort();},[]);
   const [showPassword, setShowPassword] = useState(false);
   const [capsOn, setCapsOn] = useState(false);
   const [message, setMessage] = useState("");
@@ -592,7 +596,7 @@ export default function LoginPage({ onLogin, error }) {
     setMessage("");
     setBusy(true);
     try {
-      await onLogin(credentials);
+      await onLogin({username:individual?credentials.username.trim().toUpperCase():credentials.username,password:credentials.password,...(individual?{fonction:credentials.fonction}:{})});
     } catch (e) {
       setMessage(e.message || "Connexion impossible.");
     } finally {
@@ -633,7 +637,7 @@ export default function LoginPage({ onLogin, error }) {
             </div>
 
             <div className="lg-group">
-              <label className="lg-label" htmlFor="lg-username">Utilisateur</label>
+              <div style={{display:"flex",gap:8,marginBottom:8}}>{[[true,"Compte individuel"],[false,"Compte existant / RH"]].map(([mode,label])=><button type="button" key={label} onClick={()=>{setIndividual(mode);setCredentials({username:"",password:"",fonction:""});setMessage("");}} aria-pressed={individual===mode} style={{flex:1,padding:"7px 5px",fontSize:11,borderRadius:8,border:"1px solid #b6ceca",background:individual===mode?"#08766f":"#f3f7f6",color:individual===mode?"white":"#173b46"}}>{label}</button>)}</div><label className="lg-label" htmlFor="lg-username">{individual?"Matricule":"Utilisateur"}</label>
               <div className="lg-field">
                 <UserIcon />
                 <input
@@ -641,13 +645,14 @@ export default function LoginPage({ onLogin, error }) {
                   autoFocus
                   required
                   autoComplete="username"
-                  placeholder="Votre identifiant"
+                  placeholder={individual?"Votre matricule":"Votre identifiant"}
                   value={credentials.username}
                   onChange={(e) => setCredentials({ ...credentials, username: e.target.value })}
                 />
               </div>
             </div>
 
+            {individual&&<div className="lg-group"><label className="lg-label" htmlFor="lg-fonction">Fonction</label><select id="lg-fonction" required value={credentials.fonction} onChange={e=>setCredentials({...credentials,fonction:e.target.value})} style={{width:"100%",padding:11,borderRadius:10,border:"1px solid #bed4cf",background:"#f7fbfa",color:"#173b46"}}><option value="">Sélectionner votre fonction</option>{functions.map(x=><option key={x}>{x}</option>)}</select>{functionsError&&<small style={{color:"#a52d39"}}>{functionsError}</small>}</div>}
             <div className="lg-group">
               <label className="lg-label" htmlFor="lg-password">Mot de passe</label>
               <div className="lg-field">

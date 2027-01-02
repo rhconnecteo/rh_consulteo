@@ -52,6 +52,10 @@ async function requestJson(path, token, options = {}) {
 
 export default function AdminPage({ token, currentUsername, onLogout }) {
   const [users, setUsers] = useState([]);
+  const [individualMat,setIndividualMat]=useState("");
+  const [temporary,setTemporary]=useState(null);
+  const [provisioning,setProvisioning]=useState(false);
+  const provision=async(event)=>{event.preventDefault();if(provisioning)return;setProvisioning(true);setError("");setTemporary(null);try{const data=await requestJson("/admin/directory-accounts",token,{method:"POST",body:JSON.stringify({matricule:individualMat})});setTemporary(data);setIndividualMat("");await loadUsers();}catch(e){handleError(e)}finally{setProvisioning(false)}};
   const [logs, setLogs] = useState([]);
   const [drafts, setDrafts] = useState({});
   const [newUser, setNewUser] = useState(emptyUser);
@@ -215,6 +219,8 @@ export default function AdminPage({ token, currentUsername, onLogout }) {
 
   return (
     <main className="admin-page">
+      <section style={{padding:18,borderRadius:16,background:"#f2faf6",border:"1px solid #cde5d9",display:"grid",gap:12}}><h2>Compte individuel depuis la Base</h2><form onSubmit={provision} style={{display:"flex",gap:10,flexWrap:"wrap",alignItems:"center"}}><label>Matricule <input required value={individualMat} onChange={e=>setIndividualMat(e.target.value)} placeholder="CNXXXXX"/></label><button type="submit" disabled={provisioning}>{provisioning?"Création…":"Créer le compte individuel"}</button></form>{temporary&&<div role="status" style={{padding:12,background:"#fff",borderRadius:10}}><strong>{temporary.nom_prenoms} · {temporary.matricule}</strong><p>Fonction : {temporary.fonction} · Rôle : {temporary.role==="production"?"Manager":temporary.role}</p><p>Mot de passe provisoire à remettre en privé : <code style={{fontSize:16,userSelect:"all"}}>{temporary.temporary_password}</code></p><p>Changement obligatoire à la première connexion. Cette valeur ne sera plus affichée après fermeture.</p><button type="button" onClick={()=>setTemporary(null)}>Masquer</button></div>}</section>
+
       <header className="admin-header">
         <div className="admin-heading-icon"><Icon name="management" size={30}/></div>
         <div className="admin-title">

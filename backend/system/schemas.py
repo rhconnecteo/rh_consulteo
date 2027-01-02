@@ -8,6 +8,7 @@ from system.module_access import ModuleId
 class LoginRequest(BaseModel):
     username: str
     password: str
+    fonction: Optional[str] = None
 
 
 class LoginResponse(BaseModel):
@@ -17,6 +18,7 @@ class LoginResponse(BaseModel):
     username: str
     user_id: str
     modules: list[ModuleId]
+    must_change_password: bool = False
 
 
 class SessionOut(BaseModel):
@@ -24,6 +26,7 @@ class SessionOut(BaseModel):
     username: str
     role: str
     modules: list[ModuleId]
+    must_change_password: bool = False
 
 
 class UserCreate(BaseModel):
@@ -96,6 +99,8 @@ class UserOut(BaseModel):
     is_active: bool
     last_login_at: Optional[datetime]
     created_at: datetime
+    directory_managed: bool = False
+    must_change_password: bool = False
 
 
 class AuditLogOut(BaseModel):
@@ -140,3 +145,10 @@ class RhInformationOut(BaseModel):
     link: Optional[str]
     urgent: bool
 
+
+
+class DirectoryProvision(BaseModel):
+    matricule: str = Field(min_length=1,max_length=50)
+
+class ChangePassword(BaseModel):
+    password: str = Field(min_length=12,max_length=256)
