@@ -435,3 +435,40 @@ class PostgreSQLMigrationTests(unittest.TestCase):
         self.assertEqual(repaired["directory_role_status"],"synchronized")
         self.assertEqual(self.scalar("SELECT r.code FROM consulteo.app_users u JOIN consulteo.app_roles r USING(role_id) WHERE u.username='CN123'"),"collaborateur")
         self.assertEqual(self.scalar("SELECT password_hash FROM consulteo.app_users WHERE username='CN123'"),"test")
+
+    def test_base_import_replaces_rows_and_preserves_uuid(self):
+        from sqlalchemy.orm import Session
+        from system.router import _process_base_excel
+        from test_base_import import workbook_bytes
+        from fastapi import HTTPException
+        self.execute("CREATE SCHEMA consulteo")
+        Base.metadata.create_all(bind=self.connection)
+        self.execute("CREATE TABLE public.base (id uuid PRIMARY KEY, matricule text CONSTRAINT reject_cn3 CHECK(matricule<>'CN3'), direction text)")
+        self.execute("INSERT INTO public.base VALUES ('00000000-0000-0000-0000-000000000001','CN1','ancienne direction'),('00000000-0000-0000-0000-000000000002','CN2','départ')")
+        self.execute("INSERT INTO consulteo.app_roles(code,label) VALUES ('rh','RH')")
+        rh_id=self.scalar("""INSERT INTO consulteo.app_users(username,password_hash,role_id,is_active,failed_login_attempts)
+            SELECT 'rh_test','test',role_id,TRUE,0 FROM consulteo.app_roles WHERE code='rh' RETURNING user_id""")
+        session=Session(bind=self.connection,join_transaction_mode="create_savepoint")
+        self.addCleanup(session.close)
+        actor={"user_id":rh_id,"username":"rh_test","role":"rh"}
+        raw=workbook_bytes([
+            {"matricule":"CN1","nom_prenoms":"Agent conservé","fonction":"CSA","niveau":"CSA","management":"Collabo"},
+            {"matricule":"CN3","nom_prenoms":"Manager ajouté","fonction":"Superviseur","niveau":"MANAGER","management":"MC"}])
+        preview=_process_base_excel(session,raw,"BASE",1,actor)
+        self.assertEqual((preview["avant"],preview["apres"],preview["ajouts"],preview["retraits"]),(2,2,1,1))
+        self.assertEqual(self.scalar("SELECT direction FROM public.base WHERE matricule='CN1'"),"ancienne direction")
+        with self.assertRaises(HTTPException):
+            _process_base_excel(session,raw,"BASE",1,actor,"0"*64)
+        self.assertEqual(self.scalar("SELECT count(*) FROM public.base"),2)
+        with self.assertRaises(HTTPException):
+            _process_base_excel(session,raw,"BASE",1,actor,preview["fingerprint"])
+        self.assertEqual(self.scalar("SELECT count(*) FROM public.base"),2)
+        self.assertEqual(self.scalar("SELECT direction FROM public.base WHERE matricule='CN1'"),"ancienne direction")
+        self.execute("ALTER TABLE public.base DROP CONSTRAINT reject_cn3")
+        result=_process_base_excel(session,raw,"BASE",1,actor,preview["fingerprint"])
+        self.assertTrue(result["importe"])
+        self.assertEqual(self.scalar("SELECT id::text FROM public.base WHERE matricule='CN1'"),"00000000-0000-0000-0000-000000000001")
+        self.assertIsNone(self.scalar("SELECT direction FROM public.base WHERE matricule='CN1'"))
+        self.assertEqual(self.scalar("SELECT management FROM public.base WHERE matricule='CN3'"),"MC")
+        self.assertEqual(self.scalar("SELECT count(*) FROM public.base WHERE matricule='CN2'"),0)
+        self.assertEqual(self.scalar("SELECT count(*) FROM consulteo.audit_logs WHERE module='base'"),1)
