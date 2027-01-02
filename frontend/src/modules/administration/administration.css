@@ -129,3 +129,12 @@
 @media(max-width:600px){#root .admin-page.admin-page{padding:13px}.admin-header{gap:10px;margin-bottom:15px}.admin-heading-icon{width:48px;height:48px;border-radius:16px}.admin-title h1{font-size:28px}.admin-title p{font-size:12px}.admin-kpis{gap:9px}.admin-kpis article{padding:12px;border-radius:19px;min-height:88px}.admin-kpi-icon{width:37px;height:37px;border-radius:12px}.admin-kpi-icon svg{width:21px;height:21px}.admin-kpi-text span{font-size:12px}.admin-kpi-text strong{font-size:30px}.admin-module-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.admin-modules-editor{padding:11px}.admin-create-actions button{width:100%}.admin-filters{grid-template-columns:repeat(2,minmax(0,1fr))}.admin-pagination{justify-content:space-between}.admin-section-heading{margin-bottom:13px}}
 @media(max-width:360px){.admin-create-form,.admin-filters{grid-template-columns:1fr}}
 @media(prefers-reduced-motion:reduce){#root .admin-page.admin-page button,#root .admin-page .admin-module-item{transition:none;transform:none!important}}
+
+/* Keep action feedback local to the account being saved. */
+.admin-button-spinner{display:inline-block;flex:none;width:16px;height:16px;border:2px solid currentColor;border-right-color:transparent;border-radius:50%;animation:admin-button-spin .65s linear infinite;vertical-align:middle}
+@keyframes admin-button-spin{to{transform:rotate(360deg)}}
+#root .admin-page.admin-page button[aria-busy="true"]{opacity:1;cursor:progress;filter:none}
+#root .admin-page .admin-save[data-save-state="saved"]{background:linear-gradient(145deg,#36a887,#207d65);color:#fff}
+#root .admin-page .admin-save[data-save-state="unchanged"]{background:linear-gradient(145deg,#edf0fb,#dce1f4);color:#4852a4}
+#root .admin-page .admin-save[data-save-state="error"]{background:linear-gradient(145deg,#d16e75,#a84751);color:white}
+@media(prefers-reduced-motion:reduce){.admin-button-spinner{animation:none}}

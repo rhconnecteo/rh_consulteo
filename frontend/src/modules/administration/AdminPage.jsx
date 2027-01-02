@@ -71,6 +71,9 @@ export default function AdminPage({ token, currentUsername, onLogout }) {
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
   const [busy, setBusy] = useState(false);
+  const [savingUserId, setSavingUserId] = useState(null);
+  const [creatingUser, setCreatingUser] = useState(false);
+  const [saveFeedback, setSaveFeedback] = useState(null);
 
   const handleError = useCallback((requestError) => {
     if (requestError.status === 401) onLogout?.();
@@ -126,7 +129,10 @@ export default function AdminPage({ token, currentUsername, onLogout }) {
 
   const createUser = async (event) => {
     event.preventDefault();
+    if (busy || !catalog) return;
     setBusy(true);
+    setCreatingUser(true);
+    setSaveFeedback(null);
     setError("");
     setNotice("");
     try {
@@ -141,14 +147,17 @@ export default function AdminPage({ token, currentUsername, onLogout }) {
     } catch (requestError) {
       handleError(requestError);
     } finally {
+      setCreatingUser(false);
       setBusy(false);
     }
   };
 
   const saveUser = async (user) => {
     const draft = drafts[user.user_id];
-    if (!draft) return;
+    if (!draft || busy || !catalog) return;
     setBusy(true);
+    setSavingUserId(user.user_id);
+    setSaveFeedback(null);
     setError("");
     setNotice("");
     try {
@@ -161,18 +170,22 @@ export default function AdminPage({ token, currentUsername, onLogout }) {
       if (draft.new_password) payload.new_password = draft.new_password;
       if (!Object.keys(payload).length) {
         setNotice("Aucune modification à enregistrer.");
+        setSaveFeedback({userId:user.user_id,status:"unchanged"});
         return;
       }
       await requestJson(`/admin/users/${user.user_id}`, token, {
         method: "PATCH",
         body: JSON.stringify(payload),
       });
+      setSaveFeedback({userId:user.user_id,status:"saved"});
       await loadUsers();
       await loadLogs({ module: "users" });
       setNotice(`Le compte ${user.username} a été mis à jour.`);
     } catch (requestError) {
       handleError(requestError);
+      setSaveFeedback(current=>current?.status==="saved"?current:{userId:user.user_id,status:"error"});
     } finally {
+      setSavingUserId(null);
       setBusy(false);
     }
   };
@@ -189,6 +202,8 @@ export default function AdminPage({ token, currentUsername, onLogout }) {
   };
 
   const changeDraft = (userId, field, value) => {
+    if (busy) return;
+    setSaveFeedback(current=>current?.userId===userId?null:current);
     setDrafts((current) => {
       const draft = { ...current[userId], [field]: value };
       if (field === "role_code" && draft.allowed_modules !== null) {
@@ -242,7 +257,7 @@ export default function AdminPage({ token, currentUsername, onLogout }) {
           }}>{ROLES.map(([code, label]) => <option key={code} value={code}>{label}</option>)}</select></label>
           <ModuleSelection catalog={catalog} role={newUser.role_code} value={newUser.allowed_modules}
             disabled={busy} onChange={(value) => setNewUser((current) => ({ ...current, allowed_modules: value }))} />
-          <div className="admin-create-actions"><button className="admin-primary" type="submit" disabled={busy || !catalog}><Icon name="check" size={18}/> Créer le compte</button></div>
+          <div className="admin-create-actions"><button className="admin-primary" type="submit" disabled={busy || !catalog} aria-busy={creatingUser}>{creatingUser?<><AdminSpinner/> Création…</>:<><Icon name="check" size={18}/> Créer le compte</>}</button></div>
         </form>
       </section>
 
@@ -261,6 +276,8 @@ export default function AdminPage({ token, currentUsername, onLogout }) {
                 const count = selectedModules(catalog, draftRole, draft.allowed_modules ?? null).length;
                 const editingModules = expandedUserId === user.user_id;
                 const isSelf = currentUsername === user.username;
+                const saving = savingUserId === user.user_id;
+                const saveState = saveFeedback?.userId === user.user_id ? saveFeedback.status : null;
                 return (
                   <Fragment key={user.user_id}>
                   <tr>
@@ -273,8 +290,8 @@ export default function AdminPage({ token, currentUsername, onLogout }) {
                       onClick={() => setExpandedUserId(editingModules ? null : user.user_id)}>
                       <Icon name="documents" size={16}/>{catalog ? `${count} module${count === 1 ? "" : "s"}` : "Chargement…"}
                     </button><small>{draft.allowed_modules == null ? "Selon le rôle" : "Personnalisé"}</small></td>
-                    <td><input aria-label={`Nouveau mot de passe pour ${user.username}`} type="password" minLength={12} autoComplete="new-password" placeholder="12 caractères min." value={draft.new_password || ""} onChange={(event) => changeDraft(user.user_id, "new_password", event.target.value)} /></td>
-                    <td><button className="admin-save" type="button" disabled={busy || !catalog} onClick={() => saveUser(user)}><Icon name="check" size={16}/> Enregistrer</button></td>
+                    <td><input aria-label={`Nouveau mot de passe pour ${user.username}`} type="password" minLength={12} autoComplete="new-password" disabled={busy} placeholder="12 caractères min." value={draft.new_password || ""} onChange={(event) => changeDraft(user.user_id, "new_password", event.target.value)} /></td>
+                    <td><AdminSaveButton saving={saving} status={saveState} disabled={busy || !catalog} onClick={() => saveUser(user)}/></td>
                   </tr>
                   {editingModules && <tr className="admin-module-row"><td colSpan={7}>
                     <div className="admin-module-detail">
@@ -285,7 +302,7 @@ export default function AdminPage({ token, currentUsername, onLogout }) {
                       <div className="admin-module-actions">
                         <button type="button" className="admin-module-trigger" disabled={busy}
                           onClick={() => setExpandedUserId(null)}>Fermer</button>
-                        <button type="button" disabled={busy || !catalog} onClick={() => saveUser(user)}>Enregistrer le compte</button>
+                        <AdminSaveButton saving={saving} status={saveState} disabled={busy || !catalog} onClick={() => saveUser(user)} detail/>
                       </div>
                     </div>
                   </td></tr>}
@@ -340,6 +357,21 @@ export default function AdminPage({ token, currentUsername, onLogout }) {
       {selectedLog && <section className="admin-panel admin-event-panel" aria-label="Détail de l’événement"><h2>Événement #{selectedLog.audit_id}</h2><p>{auditSummary(selectedLog)}</p><p>{formatDate(selectedLog.occurred_at)} · {selectedLog.actor_username || "Système"} · {auditModuleLabel(selectedLog.module)}</p>{selectedLog.appointment_matricule && <p><strong>Matricule :</strong> {selectedLog.appointment_matricule}<br/><strong>Date actuelle du rendez-vous :</strong> {formatDate(selectedLog.appointment_date)}</p>}<details><summary>Informations techniques</summary><p>Référence : {selectedLog.entity_id || "Non enregistrée"} · HTTP : {selectedLog.after_data?.http_status || "Non enregistré"}</p></details><button onClick={()=>setSelectedLog(null)}>Fermer</button></section>}
     </main>
   );
+}
+
+function AdminSpinner() {
+  return <span className="admin-button-spinner" aria-hidden="true"/>;
+}
+
+function AdminSaveButton({ saving, status, disabled, onClick, detail=false }) {
+  const label = saving ? "Enregistrement…" : status==="saved" ? "Enregistré" :
+    status==="unchanged" ? "Aucun changement" : status==="error" ? "Réessayer" :
+    detail ? "Enregistrer le compte" : "Enregistrer";
+  return <button className="admin-save" type="button" disabled={disabled} aria-busy={saving}
+    data-save-state={saving?"saving":status||"idle"} onClick={onClick}>
+    {saving?<AdminSpinner/>:<Icon name={status==="error"?"warning":"check"} size={16}/>}
+    <span aria-live="polite">{label}</span>
+  </button>;
 }
 
 function intersectModules(catalog, role, assignment) {
