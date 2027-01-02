@@ -415,8 +415,24 @@ def save_suivi(id:int,payload:SuiviForm,user=Depends(rh),db:Session=Depends(get_
         if (p["cloturer"] or (p["decision"]=="Sanction 2e degré" and p["date_notification_degre"])) and not (a and b): raise HTTPException(422,"Renseignez les dates de mise à pied.")
     if p["decision"] and p["decision"] not in DECISIONS: raise HTTPException(422,"Décision invalide.")
     if p["type_sanction"] and p["type_sanction"] not in SANCTION_TYPES: raise HTTPException(422,"Type de sanction invalide.")
+    date_labels = {
+        "date_reelle_demex": "Remise DEMEX",
+        "date_reception_reponse_demex": "Réception de réponse DEMEX",
+        "date_convocation_epl": "Convocation EPL",
+        "date_reelle_epl": "EPL réalisé",
+        "date_notification_degre": "Notification de la sanction",
+        "date_notification_finale": "Notification finale",
+    }
+    now = datetime.now(TZ)
     for key,value in p.items():
-        if isinstance(value,datetime) and (value.tzinfo is None or value>datetime.now(TZ)): raise HTTPException(422,"Date réelle invalide ou future.")
+        if not isinstance(value,datetime):
+            continue
+        label = date_labels.get(key, key)
+        if value.tzinfo is None or value.utcoffset() is None:
+            raise HTTPException(422,f"{label} : précisez une date avec fuseau horaire.")
+        # A planned convocation can be registered in advance. Actual events cannot.
+        if key != "date_convocation_epl" and value > now:
+            raise HTTPException(422,f"{label} : la date réelle ne peut pas être future.")
     if p["date_reception_reponse_demex"] and (not p["date_reelle_demex"] or p["date_reception_reponse_demex"]<p["date_reelle_demex"]): raise HTTPException(422,"La réponse doit suivre la remise DEMEX.")
     if p["date_reelle_epl"] and (not p["date_convocation_epl"] or p["date_reelle_epl"]<p["date_convocation_epl"]): raise HTTPException(422,"L’EPL doit suivre la convocation.")
     if p["date_notification_finale"] and (not p["date_reelle_epl"] or p["date_notification_finale"]<p["date_reelle_epl"]): raise HTTPException(422,"La notification finale doit suivre l’EPL.")

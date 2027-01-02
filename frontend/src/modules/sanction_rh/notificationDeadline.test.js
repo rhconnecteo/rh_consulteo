@@ -36,7 +36,7 @@ test("old backend without holiday calendar does not fabricate an EPL deadline", 
   assert.equal(notificationDeadline({}, { decision: "Procédure EPL", date_reelle_epl: "2026-12-18T15:30" }), null);
 });
 
-import { stagePayload, noSanction } from "./workflowStages.js";
+import { stagePayload, noSanction, workflowProgress } from "./workflowStages.js";
 test("saving an HRO stage retains saved fields and ignores unrelated draft edits", () => {
   const saved = { reception_demande:true, date_reelle_demex:"2026-12-18T09:00:00+03:00", observations_rh:"Note", faute_qualifiee:null };
   const payload = stagePayload(saved, "response", {date_reception_reponse_demex:"2026-12-19T09:00:00+03:00", decision:"Sanction 1er degré", observations_rh:"Unsaved"});
@@ -58,4 +58,17 @@ test("EPL result is preserved across notification and closure saves", () => {
   assert.equal(payload.type_sanction,"Mise à pied");
   assert.equal(payload.date_debut_mise_a_pied,saved.date_debut_mise_a_pied);
   assert.equal(stagePayload({...saved,...payload},"closure",{cloturer:true}).cloturer,true);
+});
+
+test("HRO progress stops after no fault and omits all sanction steps", () => {
+  const data={reception_demande:true,date_reelle_demex:"date",date_reception_reponse_demex:"date",faute_qualifiee:false,decision:"Sans sanction",date_cloture:"date"};
+  assert.deepEqual(workflowProgress(data).map(x=>x.id),["reception","demex","response","analysis","closure"]);
+  assert.ok(workflowProgress(data).every(x=>x.done));
+});
+test("HRO progress distinguishes a saved convocation from an actual EPL", () => {
+  const data={reception_demande:true,date_reelle_demex:"date",date_reception_reponse_demex:"date",faute_qualifiee:true,decision:"Procédure EPL",date_convocation_epl:"date"};
+  const progress=workflowProgress(data);
+  assert.equal(progress.find(x=>x.id==="convocation").state,"done");
+  assert.equal(progress.find(x=>x.id==="epl").state,"current");
+  assert.equal(progress.find(x=>x.id==="notification").state,"waiting");
 });

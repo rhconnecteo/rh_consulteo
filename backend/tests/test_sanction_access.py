@@ -1,5 +1,5 @@
 """Read-only RH visibility without broadening manager or mutation rights."""
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 import os
 import unittest
 from unittest.mock import MagicMock, patch
@@ -94,6 +94,35 @@ class SanctionAccessTests(unittest.TestCase):
                 sanctions.save_suivi(21, sanctions.SuiviForm(**common, date_notification_finale=actual),
                                      user("hro_sanction"), db)
         self.assertEqual(error.exception.status_code,422)
+        db.commit.assert_not_called()
+
+    def test_future_epl_convocation_allowed_but_future_actual_event_rejected(self):
+        actual = datetime(2026, 1, 1, tzinfo=timezone.utc)
+        future = datetime.now(timezone.utc) + timedelta(days=7)
+        common = dict(reception_demande=True, date_reelle_demex=actual,
+                      date_reception_reponse_demex=actual, analyse_reponse="Faute qualifiée",
+                      faute_qualifiee=True, decision="Procédure EPL")
+        for convocation in (datetime(2026, 1, 8, tzinfo=timezone.utc), future):
+            db = MagicMock()
+            db.execute.return_value.mappings.return_value.first.return_value = {
+                "date_cloture": None, "date_reception_rh": True, "statut_actuel": "En attente de décision"
+            }
+            with patch.object(sanctions, "suivi_form", side_effect=[{},
+                    {"echeance_remise_demex": None, "echeance_reponse_demex": None,
+                     "echeance_epl": None, "echeance_notification": None}]), patch.object(sanctions,"history"):
+                sanctions.save_suivi(21, sanctions.SuiviForm(**common,date_convocation_epl=convocation),
+                                     user("hro_sanction"),db)
+            update = next(c.args[1] for c in db.execute.call_args_list if "UPDATE consulteo.sanction_dossiers SET" in str(c.args[0]))
+            self.assertEqual(update["s"],"Convocation EPL")
+            self.assertFalse(update["cloturer"])
+            db.commit.assert_called_once()
+        db.reset_mock()
+        with patch.object(sanctions,"suivi_form",return_value={}):
+            with self.assertRaises(HTTPException) as failure:
+                sanctions.save_suivi(21, sanctions.SuiviForm(**common,date_convocation_epl=future,
+                    date_reelle_epl=future+timedelta(days=1),resultat_epl="Mise à pied"),user("hro_sanction"),db)
+        self.assertEqual(failure.exception.status_code,422)
+        self.assertIn("EPL réalisé",failure.exception.detail)
         db.commit.assert_not_called()
 
     def test_rh_list_includes_dossiers_from_other_requesters(self):

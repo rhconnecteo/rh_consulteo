@@ -4,6 +4,7 @@ import { lazy, Suspense, useCallback, useEffect, useRef, useState } from "react"
 import LoginPage from "../modules/authentification/Loginpage.jsx";
 import { CONSULTEO_LOGO_BASE64 } from "../assets/consulteoLogo.js";
 import Icon from "../shared/Icon.jsx";
+import useSidebarNotifications from "../shared/useSidebarNotifications.js";
 import { preloadCantineData } from "../modules/cantine/cantineData.js";
 import {
   SOUND_CHOICES,
@@ -36,6 +37,10 @@ const MODULES = [
 ];
 
 const APP_SHELL_CSS = `
+  .app-sidebar-notification-count {margin-left:auto; flex:none; min-width:19px; height:19px; padding:0 5px; display:inline-flex; align-items:center; justify-content:center; border-radius:11px; background:#d82542; color:white; font-size:10px; font-weight:800; font-variant-numeric:tabular-nums; line-height:1; box-shadow:0 2px 5px #2d142850; border:1px solid #ffffff65;}
+  @media(min-width:601px){.app-sidebar.is-collapsed .app-sidebar-notification-count{position:absolute;right:1px;top:0;margin:0;min-width:17px;height:17px;padding:0 3px;font-size:9px;}}
+  @media(min-width:601px) and (max-width:900px){.app-sidebar .app-sidebar-notification-count{position:absolute;right:1px;top:0;margin:0;}}
+  @media(max-width:600px){.app-sidebar .app-sidebar-notification-count{margin-left:0;}}
   .app-sidebar-group { display:grid; gap:5px; min-width:0; }
   .app-sidebar-group-title { color:#a8bdd0; font-size:10px; font-weight:700; text-transform:uppercase; letter-spacing:.09em; padding:12px 10px 4px; }
   .app-sidebar.is-collapsed .app-sidebar-group-title { display:none; }
@@ -252,6 +257,7 @@ export default function App() {
 
 
 
+  const notificationCounts = useSidebarNotifications(token, role, allowedModules, logoutExpired);
   const visibleModules = getVisibleModules(allowedModules);
   const canManage = visibleModules.some((item) => item.id === "administration");
   const selectedModule = visibleModules.some((item) => item.id === activeModule)
@@ -295,6 +301,7 @@ export default function App() {
         <style>{APP_SHELL_CSS}</style>
         <AppSidebar
           items={visibleModules}
+          notificationCounts={notificationCounts}
           canManage={canManage}
           activeModule={selectedModule}
           onChange={changeActiveModule}
@@ -350,7 +357,7 @@ function ModulePlaceholder({ title, detail }) {
   );
 }
 
-function AppSidebar({ items, canManage, activeModule, onChange, onWarmCantine, onLogout, onOpenRhInformation }) {
+function AppSidebar({ items, notificationCounts, canManage, activeModule, onChange, onWarmCantine, onLogout, onOpenRhInformation }) {
   const { enabled: soundEnabled, error: soundError, toggle: toggleSound, sound, volume, chooseSound, changeVolume, preview } = useNotificationSoundControl();
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [collapsed, setCollapsed] = useState(
@@ -393,8 +400,8 @@ function AppSidebar({ items, canManage, activeModule, onChange, onWarmCantine, o
             data-module={item.id}
             className={`app-sidebar-button${activeModule === item.id ? " is-active" : ""}`}
             type="button"
-            title={item.label}
-            aria-label={item.label}
+            title={notificationCounts[item.id] ? `${item.label} · ${notificationCounts[item.id]} en attente` : item.label}
+            aria-label={notificationCounts[item.id] ? `${item.label}, ${notificationCounts[item.id]} en attente` : item.label}
             aria-current={activeModule === item.id ? "page" : undefined}
             onPointerEnter={() => {
               if (item.id === "cantine") onWarmCantine();
@@ -409,6 +416,7 @@ function AppSidebar({ items, canManage, activeModule, onChange, onWarmCantine, o
           >
             <span className="app-sidebar-icon"><Icon name={item.icon} /></span>
             <span className="app-sidebar-label">{item.label}</span>
+            {notificationCounts[item.id]>0&&<span className="app-sidebar-notification-count" aria-hidden="true">{notificationCounts[item.id]>99?"99+":notificationCounts[item.id]}</span>}
           </button>
         ))}</div>))}
       </nav>

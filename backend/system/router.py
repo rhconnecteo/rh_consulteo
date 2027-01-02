@@ -8,6 +8,7 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from system import schemas
+from system.notifications import sidebar_counts
 from auth import authenticate, current_user, docs_user, hash_password, require_role
 from database import get_db
 from system.models import AppRole, AppUser, AuditLog, RhInformation
@@ -134,6 +135,12 @@ def register(payload: schemas.RegistrationRequest, request: Request, db: Session
 def session_info(response: Response, user: dict = Depends(current_user)):
     response.headers["Cache-Control"] = "no-store"
     return user
+
+
+@router.get("/auth/notification-counts", response_model=dict[str, int])
+def notification_counts(response: Response, user: dict = Depends(current_user), db: Session = Depends(get_db)):
+    response.headers["Cache-Control"] = "no-store"
+    return sidebar_counts(db, user)
 
 
 @router.get("/admin/modules")

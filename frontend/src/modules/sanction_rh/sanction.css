@@ -366,3 +366,51 @@
 .san-stage-card .san-form-actions {margin-top:4px;justify-content:flex-end;}
 .san-stage-saved {display:inline-flex;align-items:center;gap:6px;font-size:12px;font-weight:700;color:#1b6b3f;}
 .san-stage-card .san-primary:disabled {opacity:.55;cursor:not-allowed;transform:none;}
+
+/* HRO workspace: focused task cards, persistent progress and readable states. */
+.sanction-page.san-hro {--san-ink:#24273e;--san-muted:#63677d;--san-primary:linear-gradient(135deg,#5942b6,#473398);--san-raised:0 12px 32px #3231580c;--san-small:0 4px 12px #35345610;background:linear-gradient(140deg,#f0eefb,#f5f7fa 55%,#edf5f3);gap:18px;}
+.san-hro .san-hero {position:relative;overflow:hidden;min-height:128px;background:radial-gradient(ellipse at 90% -35%,#7761c9 0,transparent 65%),linear-gradient(125deg,#29264e,#454079 72%,#393e70);border:0;box-shadow:0 12px 26px #28224c27;}
+.san-hro .san-hero-title,.san-hro .san-hero-title em {color:#fff;}
+.san-hro .san-hero p {color:#dddaf7;}
+.san-hro .san-hero-icon {background:#ffffff16;border:1px solid #ffffff45;box-shadow:none;color:#e7ddff;}
+.san-hro .san-hero .san-primary {background:#fff;color:#493b93;border-color:#fff;box-shadow:0 4px 12px #17143824;}
+.san-hro .san-card {border:1px solid #e7e8f0;background:#fff;border-radius:20px;box-shadow:0 8px 24px #262a4810;}
+.san-hro .san-metric {background:var(--tone-light);border:1px solid var(--tone-edge);box-shadow:0 5px 15px #3c355e0d;min-height:105px;border-radius:18px;}
+.san-hro button.san-metric-filter {display:block;text-align:left;min-width:0;padding:0;border:0;background:none;box-shadow:none;border-radius:18px;}
+.san-hro .san-metric-filter .san-metric {height:100%;}
+.san-hro .san-metric-filter[aria-pressed=true] .san-metric {outline:2px solid var(--tone-ink);outline-offset:2px;}
+.san-hro .san-metric-filter[aria-pressed=true] {transform:none;}
+.san-hro .san-workflow {gap:20px;}
+.san-hro .san-progress-panel {display:grid;gap:15px;padding:17px 19px;border:1px solid #e3dff1;border-radius:17px;background:linear-gradient(130deg,#f9f7ff,#fff);}
+.san-progress-header {display:flex;align-items:center;justify-content:space-between;gap:12px;}
+.san-progress-header h3 {font-size:15px;color:#353058;}
+.san-progress-header p {margin-top:3px;color:#6b627e;font-size:12px;}
+.san-progress-header strong {font-size:21px;font-variant-numeric:tabular-nums;color:#5942b6;}
+.san-progress-track {height:7px;background:#e8e4f0;border-radius:10px;overflow:hidden;}
+.san-progress-track span {display:block;height:100%;border-radius:10px;background:linear-gradient(90deg,#6151b6,#4c9a85);transition:width .25s ease;}
+.san-progress-steps {display:flex;align-items:stretch;gap:4px;list-style:none;margin:0;padding:2px;overflow-x:auto;}
+.san-progress-steps li {flex:1 0 80px;min-width:0;position:relative;}
+.san-hro .san-progress-steps button {width:100%;min-height:59px;flex-direction:column;gap:5px;padding:5px 4px;border:1px solid transparent;background:transparent;box-shadow:none;color:#72738b;border-radius:11px;font-size:11px;}
+.san-progress-steps button small {font-size:11px;line-height:1.2;text-align:center;}
+.san-progress-steps button span {display:grid;place-items:center;width:27px;height:27px;border-radius:50%;background:#e9e7f0;color:#858096;}
+.san-progress-steps [data-state=done] button {color:#277557;opacity:1;}
+.san-progress-steps [data-state=done] button span {background:#dcefe5;color:#267551;}
+.san-progress-steps [data-state=current] button {background:#ede8ff;color:#513c9f;border-color:#cbbfeb;}
+.san-progress-steps [data-state=current] button span {background:#5d48b7;color:white;}
+.san-progress-steps [data-state=waiting] button:disabled {opacity:.75;}
+.san-hro .san-workflow-summary .san-summary-tile {box-shadow:none;border-radius:13px;background:var(--tone-light);}
+.san-hro .san-stage-card {scroll-margin-top:16px;position:relative;border:1px solid #e5e5ed;border-left:4px solid var(--status-ink);background:#fff;border-radius:16px;box-shadow:0 3px 12px #27264c0b;padding:15px;gap:13px;}
+.san-hro .san-stage-card[data-stage-state=current] {border-color:#bdb2e8;border-left-color:#624bbf;box-shadow:0 8px 24px #5844a91c;}
+.san-hro .san-stage-card[data-stage-state=done] {border-left-color:#56a07b;}
+.san-hro .san-stage-heading {background:var(--status-bg);box-shadow:none;border:0;border-radius:11px;min-height:47px;}
+.san-stage-state {margin-left:auto;display:inline-flex;align-items:center;gap:4px;padding:4px 8px;border-radius:8px;background:#ffffffb0;color:var(--status-ink);font-size:11px;font-weight:700;white-space:nowrap;}
+.san-stage-card[data-stage-state=done] .san-stage-state {color:#24764e;background:#fff;}
+.san-hro .san-stage-card[data-stage-state=current] .san-stage-state {color:#5b42ab;}
+.san-hro .san-stage-footer {display:grid;gap:9px;}
+.san-hro .san-stage-footer .san-form-actions {padding-top:8px;border-top:1px solid #ecebf2;}
+.san-inline-error {display:flex;align-items:center;gap:8px;color:#ad2442;background:#fff0f1;border:1px solid #f1c4cc;border-radius:10px;padding:10px;font-size:13px;}
+.san-stage-hint {grid-column:1/-1;color:#645a81;font-size:12px;line-height:1.45;padding:9px 12px;background:#f5f2ff;border-radius:9px;}
+.san-spinner {width:16px;height:16px;border:2px solid #ffffff65;border-top-color:#fff;border-radius:50%;animation:san-spin .7s linear infinite;}
+@keyframes san-spin {to{transform:rotate(360deg);}}
+@media(max-width:700px){.san-hro .san-hero{min-height:0}.san-hro .san-progress-panel{padding:12px}.san-hro .san-stage-card{padding:11px}.san-hro .san-stage-state{font-size:10px;padding:4px 5px}.san-hro .san-metric{min-height:82px}}
+@media(prefers-reduced-motion:reduce){.san-progress-track span{transition:none}.san-spinner{animation:none}}
