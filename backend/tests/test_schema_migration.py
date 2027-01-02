@@ -404,7 +404,10 @@ class PostgreSQLMigrationTests(unittest.TestCase):
         self.assertEqual(set(levels),{"CN1","CN2"})
         self.assertEqual(role_from_level(levels["CN2"]),"collaborateur")
         actor=lookup(self.connection,"cn1")
-        self.assertEqual({r["matricule"] for r in team_members(self.connection,actor)},{"CN2","CN4"})
+        self.assertNotIn("superieur_hierarchique",actor)
+        members=team_members(self.connection,actor)
+        self.assertEqual({r["matricule"] for r in members},{"CN2","CN4"})
+        self.assertEqual(next(r for r in members if r["matricule"]=="CN4")["matricule_superieur"],"CN1")
         user={"directory_managed":True,"matricule":"CN1","role":"production"}
         require_team_target(self.connection,user,"CN2")
         require_team_target(self.connection,user,"CN4")
@@ -472,3 +475,9 @@ class PostgreSQLMigrationTests(unittest.TestCase):
         self.assertEqual(self.scalar("SELECT management FROM public.base WHERE matricule='CN3'"),"MC")
         self.assertEqual(self.scalar("SELECT count(*) FROM public.base WHERE matricule='CN2'"),0)
         self.assertEqual(self.scalar("SELECT count(*) FROM consulteo.audit_logs WHERE module='base'"),1)
+        # No legacy name field or other removed column is recreated by Excel.
+        self.assertFalse(self.scalar("SELECT EXISTS(SELECT 1 FROM information_schema.columns WHERE table_schema='public' AND table_name='base' AND column_name='superieur_hierarchique')"))
+        from system.directory import lookup
+        profile=lookup(session,"CN1",personal=True)
+        self.assertEqual(profile["matricule"],"CN1")
+        self.assertEqual(profile["management"],"Collabo")

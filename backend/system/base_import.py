@@ -108,8 +108,6 @@ COLUMN_MAP=(
     ("CD", "dialecte", "Dialecte"),
     ("CE", "niveau_dialecte", "Niveau 4"),
 )
-# BB was not specified. Accept it only with a confirmed Sexe 3 header.
-OPTIONAL_COLUMNS={"BB"}
 ALIASES={
     "matricule":("Matricule collaborateur",),
     "date_fin_preavis_pp_pe":("Date fin préavis PP PE",),
@@ -127,7 +125,9 @@ LEGACY_FIELDS={
     "depart_cm","reprise_apres_cm",
 }
 DATE_FIELDS={name for _,name,_ in COLUMN_MAP if name.startswith("date_")}
-ALL_FIELDS={name for _,name,_ in COLUMN_MAP}|LEGACY_FIELDS
+ALL_FIELDS={name for _,name,_ in COLUMN_MAP}
+# Legacy columns may exist until the RH runs the separate schema cleanup.
+# Never recreate them once removed. Clear their values if they still exist.
 REQUIRED={"matricule","nom_prenoms","fonction","niveau"}
 IDENTIFIER_FIELDS={"matricule","matricule_groupe","matricule_superieur","cin","numero_cnaps","numero_mvola","numero_ramassage","contact_personnel","contact_urgence_numero","flotte","login"}
 
@@ -226,7 +226,6 @@ def parse_workbook(raw,sheet_name=None,header_row=1):
             i=column_index_from_string(letter)-1
             key=header_key(header[i].value)
             valid={header_key(x) for x in (label,field,*ALIASES.get(field,()))}
-            if not key and letter in OPTIONAL_COLUMNS: continue
             if key not in valid:
                 errors.append(f"{letter} : en-tête attendu « {label} »")
             else: selected[i]=field
@@ -279,7 +278,7 @@ def existing_base(db):
     columns=table_columns(db)
     if columns.get("id")!="uuid" or columns.get("matricule") not in {"text","character varying"}:
         fail("public.base doit contenir id (uuid) et matricule (texte). Vérifiez le schéma.",409)
-    unknown=set(columns)-ALL_FIELDS-{"id"}
+    unknown=set(columns)-ALL_FIELDS-LEGACY_FIELDS-{"id"}
     if unknown:
         fail("Colonnes PostgreSQL non prévues : "+", ".join(sorted(unknown))+". Le remplacement est bloqué pour éviter une perte imprévue.",409)
     for field,kind in columns.items():
@@ -323,7 +322,7 @@ def apply_replacement(db,records,fields,columns,ids,summary,actor):
     for field in sorted(ALL_FIELDS-set(columns)):
         kind="date" if field in DATE_FIELDS else "text"
         db.execute(text(f'ALTER TABLE public.base ADD COLUMN IF NOT EXISTS "{field}" {kind}'))
-    all_fields=sorted(ALL_FIELDS)
+    all_fields=sorted(ALL_FIELDS|(set(columns)&LEGACY_FIELDS))
     db.execute(text("CREATE TEMP TABLE base_import_stage (LIKE public.base INCLUDING DEFAULTS) ON COMMIT DROP"))
     names=["id",*all_fields]
     quoted=", ".join(f'"{f}"' for f in names)
