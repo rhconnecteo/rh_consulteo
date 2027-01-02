@@ -8,6 +8,7 @@ export default function BaseImport({token,onImported,onLogout}){
   const invalidate=()=>{setPreview(null);setDone(null);setError("");setConfirmation("");setBackup(false)};
   async function execute(apply=false){
     if(!file||busy||apply&&(!preview||!backup||confirmation!=="REMPLACER"))return;
+    if(file.size>16*1024*1024){setError("Le fichier Excel dépasse réellement 16 Mo.");return;}
     setBusy(apply?"apply":"preview");setError("");setDone(null);
     if(!apply){setPreview(null);setConfirmation("");setBackup(false);}
     try {
@@ -18,7 +19,7 @@ export default function BaseImport({token,onImported,onLogout}){
         method:"POST",headers:{Authorization:"Bearer "+token,"Content-Type":"application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"},body:file,cache:"no-store"});
       if(r.status===401){onLogout();return;}
       const data=await r.json().catch(()=>null);
-      if(!r.ok)throw Error(typeof data?.detail==="string"?data.detail:r.status===413?"Le fichier dépasse 16 Mo.":"Import impossible (HTTP "+r.status+").");
+      if(!r.ok)throw Error(typeof data?.detail==="string"?data.detail:r.status===413?`Le serveur intermédiaire a refusé ce fichier de ${(file.size/1024/1024).toFixed(2)} Mo (HTTP 413). Vérifiez que Nginx a été reconstruit et que sa limite est de 16 Mo.`:"Import impossible (HTTP "+r.status+").");
       if(apply){setDone(data);setPreview(null);setConfirmation("");setBackup(false);try{await onImported?.()}catch{setError("Import terminé. Actualisez la liste des comptes.");}}
       else setPreview(data);
     }catch(e){setError(e.message||"Impossible de joindre le serveur.");if(apply)setPreview(null);}
