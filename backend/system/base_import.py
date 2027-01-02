@@ -17,7 +17,6 @@ from openpyxl.utils import column_index_from_string, get_column_letter
 from sqlalchemy import text
 
 from system.directory import normalize, role_from_level, normalize_level
-from system.models import AuditLog
 
 MAX_FILE_BYTES=16*1024*1024
 MAX_UNCOMPRESSED_BYTES=160*1024*1024
@@ -314,6 +313,7 @@ def summarize(raw,records,fields,sheet,header_row,db):
             "colonnes_hors_excel":absent}, columns, ids
 
 def apply_replacement(db,records,fields,columns,ids,summary,actor):
+    from system.models import AuditLog
     # All DDL and DML live in the same transaction as the lock and audit.
     # Protect other tables: removing referenced rows may cascade or fail.
     if summary["retraits"] and db.execute(text("""
