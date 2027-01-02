@@ -6,7 +6,7 @@ from openpyxl.utils import column_index_from_string
 from fastapi import HTTPException
 from system.base_import import COLUMN_MAP, parse_workbook
 
-def workbook_bytes(rows, invalid_header=None, optional=False):
+def workbook_bytes(rows, invalid_header=None, optional=True):
     wb=Workbook()
     ws=wb.active
     ws.title="BASE"
@@ -33,11 +33,12 @@ class BaseExcelTests(unittest.TestCase):
         self.assertEqual(rows[0]["date_embauche"],date(2026,1,1))
         self.assertEqual(rows[0]["numero_mvola"],"0341234567")
         self.assertEqual(rows[0]["niveau_dialecte"],"Courant")
-        self.assertNotIn("sexe_enfant3",fields)
+        self.assertIn("sexe_enfant3",fields)
         self.assertEqual(sheet,"BASE")
     def test_malformed_imports_are_refused(self):
         for raw in [workbook_bytes([]), workbook_bytes([self.agent,self.agent]),
                     workbook_bytes([self.agent],invalid_header="Management"),
+                    workbook_bytes([self.agent],optional=False),
                     workbook_bytes([{**self.agent,"date_embauche":"invalid"}]),
                     workbook_bytes([{**self.agent,"management":"invalid"}]),
                     workbook_bytes([{**self.agent,"niveau":None}]),
@@ -45,6 +46,6 @@ class BaseExcelTests(unittest.TestCase):
                     b"not Excel"]:
             with self.subTest(size=len(raw)),self.assertRaises(HTTPException):
                 parse_workbook(raw)
-    def test_optional_sex3(self):
+    def test_sex3(self):
         rows,_,_,_,_=parse_workbook(workbook_bytes([{**self.agent,"sexe_enfant3":"F"}],optional=True))
         self.assertEqual(rows[0]["sexe_enfant3"],"F")

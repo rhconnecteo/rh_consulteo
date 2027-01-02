@@ -7,9 +7,9 @@ from sqlalchemy import text, bindparam
 from sqlalchemy.exc import SQLAlchemyError
 
 SUPPORT_LEVELS={"SUPPORT","SUPPORT COMETE","COMEX"}
-IDENTITY_FIELDS=("matricule","nom_prenoms","fonction","niveau","client","matricule_superieur","superieur_hierarchique","rattachement","statut")
-PROFILE_FIELDS=IDENTITY_FIELDS+("matricule_groupe","date_embauche","statut_en_cours","type_recrutement","sexe","etat_collaborateur","direction","poles","classification","email_yas","mails_connecteo","fonction_precedent1","fonction_precedent2","fonction_precedent3","fonction_precedent4","flotte","numero_mvola","numero_ramassage","contact_personnel","date_naissance","lieu_naissance","cin","date_cin","lieu_ramassage","lieu_travail","adresse_actuelle","adresse_mail_perso","situation_matrimoniale","nom_conjoint_legitime","date_mariage_civile","numero_cnaps","contact_urgence","contact_urgence_numero","diplomes_obtenus","domaine_etude","diplomes_obtenus2","domaine_etude2","diplomes_obtenus3","autre_domaine","formation1","formation2","formation3","langues1","niveau_langue1","langues2","niveau_langue2","autres_langues","niveau_langue3","dialecte","niveau_dialecte")+tuple(k for i in range(1,7) for k in (f"enfant{i}",f"date_naissance_enfant{i}",f"sexe_enfant{i}"))
-TEAM_FIELDS=("matricule","nom_prenoms","fonction","niveau","client","rattachement","statut","matricule_superieur","superieur_hierarchique")
+IDENTITY_FIELDS=("matricule","nom_prenoms","fonction","niveau","client","matricule_superieur","rattachement","statut")
+PROFILE_FIELDS=IDENTITY_FIELDS+("matricule_groupe","date_embauche","statut_en_cours","type_recrutement","sexe","etat_collaborateur","poles","email_yas","mails_connecteo","flotte","numero_mvola","numero_ramassage","contact_personnel","date_naissance","lieu_naissance","cin","date_cin","lieu_ramassage","lieu_travail","adresse_actuelle","adresse_mail_perso","situation_matrimoniale","nom_conjoint_legitime","date_mariage_civile","numero_cnaps","contact_urgence","contact_urgence_numero","diplomes_obtenus","domaine_etude","diplomes_obtenus2","domaine_etude2","diplomes_obtenus3","autre_domaine","formation1","formation2","formation3","langues1","niveau_langue1","langues2","niveau_langue2","autres_langues","niveau_langue3","dialecte","niveau_dialecte")+tuple(k for i in range(1,7) for k in (f"enfant{i}",f"date_naissance_enfant{i}",f"sexe_enfant{i}"))
+TEAM_FIELDS=("matricule","nom_prenoms","fonction","niveau","client","rattachement","statut","matricule_superieur")
 
 def normalize(value):
     return " ".join(str(value or "").strip().upper().split())
@@ -32,7 +32,9 @@ def lookup(db, matricule, personal=False):
     fields=PROFILE_FIELDS if personal else IDENTITY_FIELDS
     # Fields are fixed in source code, never obtained from a request.
     try:
-        rows=db.execute(text("SELECT "+",".join(fields)+" FROM public.base WHERE upper(btrim(matricule))=:m LIMIT 2"),{"m":normalize(matricule)}).mappings().all()
+        # Management is a new Excel column. Older databases may not have imported it yet.
+        select_fields=",".join(fields)+(",to_jsonb(b)->>'management' AS management" if personal else "")
+        rows=db.execute(text("SELECT "+select_fields+" FROM public.base b WHERE upper(btrim(matricule))=:m LIMIT 2"),{"m":normalize(matricule)}).mappings().all()
     except SQLAlchemyError as error:
         raise HTTPException(503,"Référentiel des collaborateurs indisponible.") from error
     if len(rows)!=1: raise HTTPException(404 if not rows else 409,"Matricule introuvable ou non unique.")
