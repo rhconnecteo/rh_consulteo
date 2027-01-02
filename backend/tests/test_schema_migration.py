@@ -481,3 +481,34 @@ class PostgreSQLMigrationTests(unittest.TestCase):
         profile=lookup(session,"CN1",personal=True)
         self.assertEqual(profile["matricule"],"CN1")
         self.assertEqual(profile["management"],"Collabo")
+
+    def test_sidebar_notifications_are_limited_to_local_today_week_and_new_sanctions(self):
+        from datetime import datetime
+        from system.notifications import sidebar_counts
+        self.execute("CREATE SCHEMA consulteo")
+        self.execute("CREATE TABLE consulteo.rdvostie(rdv_manager timestamp, validation_date timestamp, validation_rh boolean)")
+        self.execute("""INSERT INTO consulteo.rdvostie VALUES
+            ('2027-01-01 09:00',NULL,FALSE),
+            ('2027-01-02 09:00',NULL,FALSE),
+            ('2027-01-02 10:00',NULL,TRUE),
+            ('2027-01-03 09:00',NULL,FALSE),
+            ('2027-01-01 09:00','2027-01-02 11:00',FALSE),
+            ('2027-01-02 12:00','2027-01-03 12:00',FALSE)""")
+        self.execute("CREATE TABLE consulteo.cantine(date date, rajout boolean, validation boolean)")
+        self.execute("""INSERT INTO consulteo.cantine VALUES
+            ('2026-12-27',TRUE,FALSE),('2026-12-28',TRUE,FALSE),
+            ('2027-01-03',TRUE,FALSE),('2027-01-04',TRUE,FALSE),
+            ('2027-01-02',TRUE,TRUE),('2027-01-02',FALSE,FALSE)""")
+        self.execute("CREATE TABLE consulteo.cantine_mail_actions(date date, completed_at timestamp)")
+        self.execute("""INSERT INTO consulteo.cantine_mail_actions VALUES
+            ('2026-12-27',NULL),('2027-01-01',NULL),
+            ('2027-01-04',NULL),('2027-01-02','2027-01-02 09:00')""")
+        self.execute("CREATE TABLE consulteo.sanction_dossiers(statut_actuel text,date_reception_rh timestamp,date_cloture timestamp)")
+        self.execute("""INSERT INTO consulteo.sanction_dossiers VALUES
+            ('Demande créée',NULL,NULL),
+            ('Demande créée','2027-01-01',NULL),
+            ('Demande créée',NULL,'2027-01-01'),
+            ('Réception de la demande','2027-01-01',NULL)""")
+        with patch("system.notifications.local_now",return_value=datetime(2027,1,2,9)):
+            self.assertEqual(sidebar_counts(self.connection,{"role":"rh","modules":["consultation","cantine","sanction-rh"]}),
+                             {"consultation":2,"cantine":3,"sanction-rh":1})
