@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import Icon from "../../shared/Icon.jsx";
 import TransportMap from "./TransportMap.jsx";
 import GeoMap from "./GeoMap.jsx";
+import { findTransportCars, matchingStops } from "./transportSearch.js";
 import "./transport.css";
 
 const PAGE_SIZE = 10;
@@ -56,7 +57,7 @@ export default function TransportPage({ token, role, onLogout }) {
 
   const car = cars.find(c => c.id === selectedCar) || cars[0];
   const stopCount = cars.reduce((n,c) => n + c.trajets.length, 0);
-  const filteredCars = useMemo(() => cars.filter(c => !fold(query) || fold(c.code + " " + c.immatriculation).includes(fold(query)) || c.trajets.some(t => fold(t.nom).includes(fold(query)))), [cars, query]);
+  const filteredCars = useMemo(() => findTransportCars(cars,query), [cars, query]);
   const people = useMemo(() => assignments.filter(a => fold([a.matricule,a.nom_prenoms,a.car,a.trajet].join(" ")).includes(fold(personQuery))), [assignments, personQuery]);
   const totalPages = Math.max(1, Math.ceil(people.length / PAGE_SIZE));
   const currentPage = Math.min(page,totalPages);
@@ -84,7 +85,7 @@ export default function TransportPage({ token, role, onLogout }) {
     setModal({type:"delete",path,label});
   }
   async function mutate(path,method,body,message) {
-    if (busy) return;
+    if (!manage || busy) return;
     setBusy(true);setError("");setNotice("");
     try {
       await request(path,method,body);
@@ -120,7 +121,7 @@ export default function TransportPage({ token, role, onLogout }) {
 
   return <main className="tr-page">
     <header className="tr-header">
-      <div className="tr-header-title"><span className="tr-symbol"><Icon name="transport" size={29}/></span><div><h1>Transport</h1><p>Cars, itinéraires et affectations des collaborateurs</p></div></div>
+      <div className="tr-header-title"><span className="tr-symbol"><Icon name="transport" size={29}/></span><div><h1>Transport</h1><p>{manage?"Cars, itinéraires et affectations des collaborateurs":"Consultez et recherchez tous les cars et trajets · Lecture seule"}</p></div></div>
       {manage && <button className="tr-primary" onClick={()=>openAssignment()}>+ Affecter un collaborateur</button>}
     </header>
     <div className="tr-stats">
@@ -136,10 +137,11 @@ export default function TransportPage({ token, role, onLogout }) {
     {tab==="cars" && <section className="tr-panel">
       <div className="tr-panel-head"><div><h2>Catalogue des cars</h2><p>Consultez les arrêts dans leur ordre de passage.</p></div>{manage&&<button className="tr-primary" onClick={()=>openCar(null)}>+ Nouveau car</button>}</div>
       <label className="tr-search"><Icon name="search"/><input aria-label="Rechercher un car ou un trajet" value={query} onChange={e=>setQuery(e.target.value)} placeholder="Rechercher un car, arrêt ou quartier…"/></label>
+      <p role="status" className="tr-search-count">{filteredCars.length} car(s) {query.trim()?"correspondant(s)":"disponible(s)"}</p>
       <div className="tr-cars-grid">
         {filteredCars.map(c=><article key={c.id} className="tr-car">
           <div className="tr-car-head"><span className="tr-car-symbol"><Icon name="transport" size={24}/></span><div><h3>{c.code}</h3><small>{c.trajets.length} arrêt(s){c.immatriculation?" · "+c.immatriculation:""}{c.capacite?" · "+c.capacite+" places":""}</small></div></div>
-          <ol className="tr-timeline">{c.trajets.map(t=><li key={t.id}><span>{t.position}</span><div>{t.nom}<small className="tr-stop-coordinates">{t.latitude == null || t.longitude == null ? "Coordonnées à renseigner" : Number(t.latitude).toFixed(6)+", "+Number(t.longitude).toFixed(6)}</small></div>{manage&&<div className="tr-row-actions"><button aria-label={"Modifier "+t.nom} onClick={()=>openStop(c,t)}>Modifier</button><button className="tr-danger-text" aria-label={"Supprimer "+t.nom} onClick={()=>confirmDelete("trajets/"+t.id,t.nom)}>Suppr.</button></div>}</li>)}</ol>
+          <ol className="tr-timeline">{c.trajets.map(t=><li key={t.id} className={matchingStops(c,query).some(m=>m.id===t.id)?"tr-search-match":""}><span>{t.position}</span><div>{t.nom}<small className="tr-stop-coordinates">{t.latitude == null || t.longitude == null ? "Coordonnées à renseigner" : Number(t.latitude).toFixed(6)+", "+Number(t.longitude).toFixed(6)}</small></div>{manage&&<div className="tr-row-actions"><button aria-label={"Modifier "+t.nom} onClick={()=>openStop(c,t)}>Modifier</button><button className="tr-danger-text" aria-label={"Supprimer "+t.nom} onClick={()=>confirmDelete("trajets/"+t.id,t.nom)}>Suppr.</button></div>}</li>)}</ol>
           {!c.trajets.length&&<p className="tr-empty">Aucun trajet.</p>}
           <div className="tr-car-view"><button type="button" onClick={()=>{setSelectedCar(c.id);setTab("carte");}}>Voir le trajet <span aria-hidden="true">→</span></button></div>
           {manage&&<div className="tr-car-actions"><button className="tr-primary" onClick={()=>openStop(c,null)}>+ Trajet</button><button onClick={()=>openCar(c)}>Modifier</button><button className="tr-danger-text" onClick={()=>confirmDelete("cars/"+c.id,c.code)}>Supprimer</button></div>}
@@ -155,7 +157,7 @@ export default function TransportPage({ token, role, onLogout }) {
       {manage&&<div className="tr-pagination"><span>{people.length ? (currentPage-1)*PAGE_SIZE+1 : 0}–{Math.min(currentPage*PAGE_SIZE,people.length)} sur {people.length}</span><button disabled={currentPage<=1} onClick={()=>setPage(currentPage-1)}>Précédent</button><span>{currentPage} / {totalPages}</span><button disabled={currentPage>=totalPages} onClick={()=>setPage(currentPage+1)}>Suivant</button></div>}
     </section>}
     </>}
-    {modal && <div className="tr-modal-backdrop" onMouseDown={e=>{if(e.target===e.currentTarget&&!busy)setModal(null);}}><form className="tr-modal" onSubmit={submit} role="dialog" aria-modal="true" aria-label="Gestion du transport">
+    {manage && modal && <div className="tr-modal-backdrop" onMouseDown={e=>{if(e.target===e.currentTarget&&!busy)setModal(null);}}><form className="tr-modal" onSubmit={submit} role="dialog" aria-modal="true" aria-label="Gestion du transport">
       <div className="tr-panel-head"><h2>{modal.type==="car"?(modal.id?"Modifier le car":"Ajouter un car"):modal.type==="stop"?(modal.id?"Modifier le trajet":"Ajouter un trajet"):modal.type==="delete"?"Confirmer la suppression":"Affecter un collaborateur"}</h2><button type="button" aria-label="Fermer" disabled={busy} onClick={()=>setModal(null)}><Icon name="close"/></button></div>
       {modal.type==="car"&&<><label>Nom / code du car<input required maxLength={80} value={carForm.code} onChange={e=>setCarForm({...carForm,code:e.target.value})} placeholder="CAR 10"/></label><label>Immatriculation (facultatif)<input maxLength={80} value={carForm.immatriculation} onChange={e=>setCarForm({...carForm,immatriculation:e.target.value})}/></label><label>Nombre de places (facultatif)<input type="number" min="1" max="500" value={carForm.capacite} onChange={e=>setCarForm({...carForm,capacite:e.target.value})}/></label></>}
       {modal.type==="stop"&&<><label>Nom du trajet / arrêt<input required maxLength={255} value={stopForm.nom} onChange={e=>setStopForm({...stopForm,nom:e.target.value})}/></label><label>Position dans le trajet (vide = {modal.id?"inchangée":"à la fin"})<input type="number" min="1" max="10000" value={stopForm.position} onChange={e=>setStopForm({...stopForm,position:e.target.value})}/></label>

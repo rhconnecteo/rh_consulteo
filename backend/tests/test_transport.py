@@ -62,6 +62,17 @@ class TransportDatabaseTests(unittest.TestCase):
         self.addCleanup(self.db.close)
         self.rh = {"role": "rh", "user_id": "1"}
 
+    def test_all_transport_read_roles_see_the_entire_catalogue(self):
+        for role in ("production", "support", "collaborateur"):
+            user = {"role": role, "modules": effective_modules(role, None)}
+            cars = tr.catalogue(tr.access(user=user), self.db)["cars"]
+            self.assertEqual(len(cars),11)
+            self.assertEqual(sum(len(c["trajets"]) for c in cars),105)
+            self.assertEqual({c["code"] for c in cars if any("ambohipo" in t["nom"].lower() for t in c["trajets"])},{"CAR 3","CAR 4"})
+            with self.assertRaises(HTTPException) as denied:
+                tr.manage(user=user)
+            self.assertEqual(denied.exception.status_code,403)
+
     def test_seed_is_idempotent_and_deleted_stop_stays_deleted(self):
         cars = tr.catalogue(None, self.db)["cars"]
         self.assertEqual(len(cars), 11)

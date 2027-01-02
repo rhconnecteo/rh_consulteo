@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import Icon from "../../shared/Icon.jsx";
 
 import GeoMap, { hasCoordinates } from "./GeoMap.jsx";
-const normalize = value => String(value || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().trim();
+import { normalizeTransport as normalize, findTransportCars, matchingStops } from "./transportSearch.js";
 
 function ExpandIcon({ expanded }) {
   return <svg aria-hidden="true" viewBox="0 0 24 24" width="18" height="18" stroke="currentColor" strokeWidth="1.8" fill="none" strokeLinecap="round" strokeLinejoin="round">
@@ -41,24 +41,25 @@ export default function TransportMap({ cars, car, onSelectCar, onEditStop }) {
   const [view, setView] = useState("map");
   const [search, setSearch] = useState("");
   const [showAll, setShowAll] = useState(false);
+  const [focusResult, setFocusResult] = useState(false);
   const [selectedStop, setSelectedStop] = useState(null);
   const expandRef = useRef(null);
   const shellRef = useRef(null);
-  const stops = useMemo(() => [...(car?.trajets || [])].sort((a,b) => a.position - b.position), [car]);
-  const orderedCars = useMemo(() => [...cars].sort((a,b) => a.code.localeCompare(b.code, "fr", {numeric:true})), [cars]);
-  const matches = useMemo(() => {
-    const q = normalize(search);
-    return orderedCars.filter(c => !q || normalize(c.code).includes(q) || c.trajets.some(t => normalize(t.nom).includes(q)));
-  }, [orderedCars, search]);
+  const searching = Boolean(normalize(search));
+  const matches = useMemo(()=>findTransportCars(cars,search),[cars,search]);
+  const activeCar = searching ? matches.find(c=>c.id===car?.id) || matches[0] : car;
+  const stops = useMemo(() => [...(activeCar?.trajets || [])].sort((a,b) => a.position - b.position), [activeCar]);
   const currentStop = stops.find(t => t.id === selectedStop);
-  const shownCars = useMemo(()=>normalize(search) ? matches : showAll ? orderedCars : car ? [car] : [],[search,matches,showAll,orderedCars,car]);
+  const showingAll = searching ? !focusResult : showAll;
+  const shownCars = useMemo(()=>showingAll ? matches : activeCar ? [activeCar] : [],[showingAll,matches,activeCar]);
+  const matchedStopIds = new Set(matchingStops(activeCar || {},search).map(t=>t.id));
   const missingCount = stops.filter(t=>!hasCoordinates(t)).length;
   const selectCar = id => {
     onSelectCar(id);
     setSelectedStop(null);
     setView("map");
     setShowAll(false);
-    setSearch("");
+    setFocusResult(true);
   };
   const selectStop = id => {
     setSelectedStop(id);
@@ -95,7 +96,7 @@ export default function TransportMap({ cars, car, onSelectCar, onEditStop }) {
       <header className="tr-map-toolbar">
         <div className="tr-map-heading">
           <span className="tr-car-symbol"><Icon name="pin" size={24}/></span>
-          <div><h2 id="tr-map-title">Carte et itinéraires</h2><p>{car ? car.code + " · " + stops.length + " arrêt(s)" : "Choisissez un car"}</p></div>
+          <div><h2 id="tr-map-title">Carte et itinéraires</h2><p>{searching ? matches.length+" car(s) correspondant(s)" : activeCar ? activeCar.code + " · " + stops.length + " arrêt(s)" : "Choisissez un car"}</p></div>
         </div>
         <div className="tr-map-controls">
           <div className="tr-view-switch" role="group" aria-label="Vue de trajet">
@@ -109,31 +110,31 @@ export default function TransportMap({ cars, car, onSelectCar, onEditStop }) {
         <div className="tr-map-main">
           <div className="tr-map-content" hidden={view !== "map"}>
             <GeoMap cars={shownCars} selectedStop={currentStop} onSelectStop={(carId,stopId)=>{onSelectCar(carId);setSelectedStop(stopId);}}/>
-            <button type="button" className="tr-map-all" aria-pressed={showAll} onClick={()=>{setSearch("");setShowAll(v=>!v);setSelectedStop(null);}}>{showAll?"Car sélectionné":"Tous les cars"}</button>
+            <button type="button" className="tr-map-all" aria-pressed={showingAll} onClick={()=>{if(searching)setFocusResult(v=>!v);else setShowAll(v=>!v);setSelectedStop(null);}}>{searching?(showingAll?"Car sélectionné":"Tous les résultats"):(showAll?"Car sélectionné":"Tous les cars")}</button>
           </div>
           <div className="tr-map-content tr-plan-content" hidden={view !== "plan"}>
-            <RoutePlan car={car} stops={stops} selectedStop={currentStop?.id} onSelectStop={selectStop}/>
+            <RoutePlan car={activeCar} stops={stops} selectedStop={currentStop?.id} onSelectStop={selectStop}/>
           </div>
           <footer className="tr-map-bottom">
-            {view==="map" ? <><span><b>{normalize(search) ? shownCars.length+" car(s) trouvé(s)" : showAll ? "Tous les cars" : car?.code || "Carte interactive"}</b> · {shownCars.some(c=>c.trace?.length>1) ? "Tracé GPS importé et arrêts géolocalisés" : "Aucun tracé GPS importé pour cette sélection"}</span>{car && <button type="button" onClick={()=>setView("plan")}>Voir le plan de {car.code}</button>}</> :
-              <><span><b>{car?.code || "Plan du car"}</b>{currentStop ? " · Arrêt sélectionné : " + currentStop.nom : ""}</span><button type="button" onClick={()=>setView("map")}>Retour à la carte</button></>}
+            {view==="map" ? <><span><b>{searching ? (showingAll ? matches.length+" car(s) trouvé(s)" : activeCar?.code || "Aucun car") : showAll ? "Tous les cars" : activeCar?.code || "Carte interactive"}</b> · {shownCars.some(c=>c.trace?.length>1) ? "Tracé GPS importé et arrêts géolocalisés" : "Aucun tracé GPS importé pour cette sélection"}</span>{activeCar && <button type="button" onClick={()=>setView("plan")}>Voir le plan de {activeCar.code}</button>}</> :
+              <><span><b>{activeCar?.code || "Plan du car"}</b>{currentStop ? " · Arrêt sélectionné : " + currentStop.nom : ""}</span><button type="button" onClick={()=>setView("map")}>Retour à la carte</button></>}
           </footer>
         </div>
         <aside className="tr-map-sidebar" aria-label="Sélection du car et arrêts">
           <div className="tr-map-side-section">
-            <div className="tr-map-side-title"><h3>Sélectionner un car</h3><span>{cars.length}</span></div>
-            <label className="tr-map-search"><Icon name="search" size={17}/><input placeholder="Car ou quartier…" aria-label="Rechercher un car ou un quartier" value={search} onChange={e=>{const value=e.target.value,q=normalize(value);setSearch(value);setSelectedStop(null);setView("map");const found=orderedCars.filter(c=>q&&(normalize(c.code).includes(q)||c.trajets.some(t=>normalize(t.nom).includes(q))));if(found.length===1)onSelectCar(found[0].id);}}/></label>
+            <div className="tr-map-side-title"><h3>{searching?"Cars correspondants":"Sélectionner un car"}</h3><span aria-live="polite">{matches.length}</span></div>
+            <label className="tr-map-search"><Icon name="search" size={17}/><input placeholder="Car ou quartier…" aria-label="Rechercher un car ou un quartier" value={search} onChange={e=>{setSearch(e.target.value);setFocusResult(false);setSelectedStop(null);setView("map");}}/></label>
             <div className="tr-map-car-selector">
-              {matches.map(c => <button key={c.id} type="button" aria-pressed={c.id===car?.id} className={c.id===car?.id?"is-selected":""} onClick={()=>selectCar(c.id)}><Icon name="transport" size={18}/><span><strong>{c.code}</strong><small>{c.trajets.length} arrêt(s)</small></span>{c.id===car?.id&&<Icon name="check" size={15}/>}</button>)}
+              {matches.map(c => <button key={c.id} type="button" aria-pressed={c.id===activeCar?.id} className={c.id===activeCar?.id?"is-selected":""} onClick={()=>selectCar(c.id)}><Icon name="transport" size={18}/><span><strong>{c.code}</strong><small>{searching && matchingStops(c,search).length ? matchingStops(c,search).map(t=>t.nom).join(" · ") : c.trajets.length+" arrêt(s)"}</small></span>{c.id===activeCar?.id&&<Icon name="check" size={15}/>}</button>)}
               {!matches.length && <p className="tr-map-no-result">Aucun car correspondant.</p>}
             </div>
           </div>
           <div className="tr-map-side-section tr-map-route-section">
-            <div className="tr-map-side-title"><h3>{car?.code || "Itinéraire"}</h3><span>{stops.length} arrêts</span></div>
+            <div className="tr-map-side-title"><h3>{activeCar?.code || "Itinéraire"}</h3><span>{stops.length} arrêts</span></div>
             {!!stops.length && <div className="tr-route-endpoints"><div><small>Premier arrêt</small><b>{stops[0].nom}</b></div><div><small>Dernier arrêt</small><b>{stops[stops.length-1].nom}</b></div></div>}
             {missingCount>0 && <p className="tr-coordinate-warning">{missingCount} arrêt(s) sans coordonnées. {onEditStop?"Cliquez sur Modifier pour les positionner.":""}</p>}
             <ol className="tr-map-stop-list">
-              {stops.map(t=><li key={t.id}><button type="button" aria-pressed={t.id===currentStop?.id} className={t.id===currentStop?.id?"is-selected":""} onClick={()=>{selectStop(t.id);setSearch("");setShowAll(false);setView(hasCoordinates(t)?"map":"plan");}}><span className="tr-stop-num">{t.position}</span><span>{t.nom}{!hasCoordinates(t)&&<small className="tr-stop-coordinates">À localiser</small>}</span></button>{onEditStop&&<button type="button" className="tr-edit-coordinate" onClick={()=>{setExpanded(false);onEditStop(car,t);}} aria-label={"Modifier les coordonnées de "+t.nom}>Modifier</button>}</li>)}
+              {stops.map(t=><li key={t.id}><button type="button" aria-pressed={t.id===currentStop?.id} className={t.id===currentStop?.id?"is-selected":matchedStopIds.has(t.id)?"tr-search-match":""} onClick={()=>{selectStop(t.id);if(activeCar)onSelectCar(activeCar.id);setFocusResult(true);setShowAll(false);setView(hasCoordinates(t)?"map":"plan");}}><span className="tr-stop-num">{t.position}</span><span>{t.nom}{!hasCoordinates(t)&&<small className="tr-stop-coordinates">À localiser</small>}</span></button>{onEditStop&&<button type="button" className="tr-edit-coordinate" onClick={()=>{setExpanded(false);onEditStop(activeCar,t);}} aria-label={"Modifier les coordonnées de "+t.nom}>Modifier</button>}</li>)}
             </ol>
             {!stops.length && <p className="tr-map-no-result">Aucun arrêt enregistré.</p>}
           </div>
