@@ -5,6 +5,7 @@ import LoginPage from "../modules/authentification/Loginpage.jsx";
 import { CONSULTEO_LOGO_BASE64 } from "../assets/consulteoLogo.js";
 import Icon from "../shared/Icon.jsx";
 import useSidebarNotifications from "../shared/useSidebarNotifications.js";
+import {PersonalSpace, TeamSpace, FirstPassword} from "../modules/identity/IdentityPages.jsx";
 import { preloadCantineData } from "../modules/cantine/cantineData.js";
 import {
   SOUND_CHOICES,
@@ -25,6 +26,8 @@ const RhInformationSettings = lazy(() => import("../modules/information_rh/RhInf
 
 const SESSION_EXPIRED = "Votre session a expiré. Veuillez vous reconnecter.";
 const MODULES = [
+  { id:"mon-espace",label:"Mon espace",icon:"documents" },
+  { id:"mon-equipe",label:"Mon équipe",icon:"management" },
   { id: "sanction-rh", label: "Sanction RH", icon: "scale" },
   { id: "consultation", label: "Consultation", icon: "stethoscope" },
   { id: "cantine", label: "Cantine", icon: "cantine" },
@@ -128,6 +131,7 @@ export default function App() {
   const [role, setRole] = useState(() => sessionStorage.getItem("rdvRole") || "");
   const [username, setUsername] = useState(() => sessionStorage.getItem("rdvUsername") || "");
   const [error, setError] = useState("");
+  const [mustChangePassword,setMustChangePassword]=useState(false);
   // Always verify restored sessions with the server before showing business data.
   const [allowedModules, setAllowedModules] = useState(null);
   const [accessError, setAccessError] = useState("");
@@ -163,6 +167,7 @@ export default function App() {
       sessionStorage.setItem("rdvRole", data.role);
       sessionStorage.setItem("rdvUsername", data.username || credentials.username);
       setToken(data.access_token);
+      setMustChangePassword(!!data.must_change_password);
       setRole(data.role);
       setUsername(data.username || credentials.username);
       setAllowedModules(data.modules);
@@ -181,6 +186,7 @@ export default function App() {
     sessionStorage.removeItem("rdvUsername");
     sessionStorage.removeItem("rdvActiveModule");
     setToken("");
+    setMustChangePassword(false);
     setRole("");
     setUsername("");
     setError(message);
@@ -214,6 +220,7 @@ export default function App() {
         if (!alive) return;
         if (!Array.isArray(data.modules) || typeof data.role !== "string") throw new Error("Droits d’accès invalides.");
         setAllowedModules((previous) => previous && previous.length === data.modules.length && previous.every((m, i) => m === data.modules[i]) ? previous : data.modules);
+        setMustChangePassword(!!data.must_change_password);
         setRole(data.role);
         setUsername(data.username);
         sessionStorage.setItem("rdvRole", data.role);
@@ -274,11 +281,16 @@ export default function App() {
   }, [canManage]);
 
   if (!token) return <LoginPage onLogin={login} error={error} />;
+  if(mustChangePassword) return <FirstPassword token={token} onLogout={logout} onSuccess={()=>logout("Mot de passe modifié. Reconnectez-vous.")}/>;
 
   const content = allowedModules === null
     ? <ModulePlaceholder title={accessError || "Vérification de vos accès…"} detail={accessError ? "Les modules seront réaffichés dès la reconnexion au serveur." : "Chargement de votre espace personnalisé."} />
     : !selectedModule
     ? <ModulePlaceholder title="Aucun module attribué" detail="Votre compte est connecté. Contactez le RH pour obtenir un accès." />
+    : selectedModule === "mon-espace"
+    ? <PersonalSpace token={token} onLogout={logoutExpired}/>
+    : selectedModule === "mon-equipe"
+    ? <TeamSpace token={token} onLogout={logoutExpired}/>
     : selectedModule === "services-rh"
     ? <ServicesRhPage token={token} role={role} onLogout={logout} />
     : ["hospitalisation","arret-maladie","conge-maternite"].includes(selectedModule)
@@ -329,7 +341,7 @@ export default function App() {
 }
 
 function defaultModule(role, allowedModules) {
-  const preferred = role === "hro_sanction" ? "sanction-rh"
+  const preferred = allowedModules?.includes("mon-espace") ? "mon-espace" : role === "hro_sanction" ? "sanction-rh"
     : ["qvct", "hrbp"].includes(role) ? "services-rh" : "consultation";
   const visible = getVisibleModules(allowedModules);
   return visible.some((item) => item.id === preferred) ? preferred : (visible[0]?.id || "");
@@ -393,7 +405,7 @@ function AppSidebar({ items, notificationCounts, canManage, activeModule, onChan
         <img src={CONSULTEO_LOGO_BASE64} alt="Consulteo" title="Consulteo" />
       </div>
       <nav className="app-sidebar-nav" aria-label="Modules">
-        {[["Santé & bien-être",items.filter(i=>["consultation","hospitalisation","arret-maladie","conge-maternite"].includes(i.id))],["Services collaborateurs",items.filter(i=>["cantine","transport","services-rh"].includes(i.id))],["Espace manager",items.filter(i=>i.id==="sanction-rh")],["Administration",items.filter(i=>!["consultation","hospitalisation","arret-maladie","conge-maternite","cantine","transport","sanction-rh","services-rh"].includes(i.id))]].filter(([,group])=>group.length).map(([label,group])=>(
+        {[["Mon espace",items.filter(i=>["mon-espace","mon-equipe"].includes(i.id))],["Santé & bien-être",items.filter(i=>["consultation","hospitalisation","arret-maladie","conge-maternite"].includes(i.id))],["Services collaborateurs",items.filter(i=>["cantine","transport","services-rh"].includes(i.id))],["Espace manager",items.filter(i=>i.id==="sanction-rh")],["Administration",items.filter(i=>!["mon-espace","mon-equipe","consultation","hospitalisation","arret-maladie","conge-maternite","cantine","transport","sanction-rh","services-rh"].includes(i.id))]].filter(([,group])=>group.length).map(([label,group])=>(
           <div className="app-sidebar-group" key={label}><div className="app-sidebar-group-title">{label}</div>{group.map((item) => (
           <button
             key={item.id}

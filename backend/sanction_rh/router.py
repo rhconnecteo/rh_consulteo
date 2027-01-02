@@ -5,6 +5,7 @@ from pydantic import BaseModel, Field
 from sqlalchemy import text
 from sqlalchemy.orm import Session
 from auth import require_role
+from system.directory import require_team_target
 from database import get_db, engine
 
 router = APIRouter(prefix="/sanction-rh", tags=["Sanction RH"])
@@ -165,6 +166,7 @@ def history(db, dossier, user, old, new, comment=None):
 
 @router.get("/collaborateur/{matricule}")
 def collaborator(matricule: str, user=Depends(create_access), db: Session=Depends(get_db)):
+    require_team_target(db,user,matricule)
     return lookup(db,matricule)
 
 @router.get("/dossiers")
@@ -181,6 +183,7 @@ def create(payload: Creation,user=Depends(create_access),db: Session=Depends(get
         raise HTTPException(422,"Précisez le type de faits.")
     if payload.date_faits > datetime.now(TZ).date():
         raise HTTPException(422,"La date d’incident ne peut pas être future.")
+    require_team_target(db,user,payload.matricule)
     b=lookup(db,payload.matricule)
     if not payload.description_faits.strip():
         raise HTTPException(422,"Description obligatoire.")

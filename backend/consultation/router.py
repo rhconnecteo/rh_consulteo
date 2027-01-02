@@ -7,6 +7,7 @@ from sqlalchemy.orm import Session
 
 from consultation import crud, schemas
 from consultation.employee_snapshot import lookup_consultation_employee
+from system.directory import permitted_matricules, require_team_target
 from auth import require_role
 from consultation.guards import (
     ensure_simple_consultation_not_early,
@@ -26,7 +27,9 @@ def list_rdv(
     user: dict = Depends(require_role("production", "rh", "support")),
     db: Session = Depends(get_db),
 ):
-    return crud.list_rdv(db)
+    scope=permitted_matricules(db,user)
+    rows=crud.list_rdv(db)
+    return rows if scope is None else [r for r in rows if str(r.matricule).strip().upper() in scope]
 
 
 @router.get("/availability")
@@ -123,7 +126,9 @@ def list_collaborator_appointments(
     user: dict = Depends(require_role("collaborateur")),
     db: Session = Depends(get_db),
 ):
-    return crud.list_collaborator_appointments(db)
+    scope=permitted_matricules(db,user)
+    rows=crud.list_collaborator_appointments(db)
+    return [] if scope is None else [r for r in rows if str(r.matricule).strip().upper() in scope]
 
 
 @router.post("/rdv", response_model=schemas.RdvOut, status_code=201)
@@ -150,6 +155,7 @@ def create_rdv(
                 else f"Ce créneau Antenne est complet ({SLOT_CAPACITY} personnes). Un cas urgent peut prendre la troisième place."
             )
             raise HTTPException(409, message)
+    require_team_target(db,user,payload.matricule,allow_self=True)
     employee = lookup_consultation_employee(db, payload.matricule)
     rdv = crud.create_rdv(db, payload, employee)
     request.state.audit_entity_id = str(rdv.id)
@@ -164,6 +170,7 @@ def create_rdv(
 @router.get("/rdv/collaborateur/{matricule}", response_model=schemas.EmployeeSnapshotOut)
 def consultation_employee(matricule: str, user: dict = Depends(require_role("production","rh","support")),
                           db: Session = Depends(get_db)):
+    require_team_target(db,user,matricule,allow_self=True)
     return lookup_consultation_employee(db, matricule)
 
 
@@ -176,6 +183,7 @@ def get_rdv(
     rdv = crud.get_rdv(db, rdv_id)
     if not rdv:
         raise HTTPException(404, "RDV introuvable")
+    require_team_target(db,user,rdv.matricule,allow_self=True)
     return rdv
 
 
@@ -191,6 +199,7 @@ def validate_rh(
     rdv = crud.get_rdv(db, rdv_id)
     if not rdv:
         raise HTTPException(404, "RDV introuvable")
+    require_team_target(db,user,rdv.matricule,allow_self=True)
     ensure_rdv_manageable(rdv, user)
     if rdv.validation_rh:
         raise HTTPException(
@@ -236,6 +245,7 @@ def set_on(
     rdv = crud.get_rdv(db, rdv_id)
     if not rdv:
         raise HTTPException(404, "RDV introuvable")
+    require_team_target(db,user,rdv.matricule,allow_self=True)
     ensure_rdv_manageable(rdv, user)
     if rdv.validation_rh:
         raise HTTPException(
@@ -261,6 +271,7 @@ def set_aller_ostie(
     rdv = crud.get_rdv(db, rdv_id)
     if not rdv:
         raise HTTPException(404, "RDV introuvable")
+    require_team_target(db,user,rdv.matricule,allow_self=True)
     if not rdv.validation_rh:
         raise HTTPException(409, "La venue à RH ne peut être confirmée qu'après validation RH.")
     if rdv.aller_ostie and not payload.aller_ostie:
@@ -287,6 +298,7 @@ def mark_returned(
     rdv = crud.get_rdv(db, rdv_id)
     if not rdv:
         raise HTTPException(404, "RDV introuvable")
+    require_team_target(db,user,rdv.matricule,allow_self=True)
     if rdv.retour:
         raise HTTPException(409, "Le retour et les informations du rendez-vous sont déjà enregistrés.")
     appointment_date = ensure_rdv_return_manageable(rdv)
@@ -312,6 +324,7 @@ def update_outcome(
     rdv = crud.get_rdv(db, rdv_id)
     if not rdv:
         raise HTTPException(404, "RDV introuvable")
+    require_team_target(db,user,rdv.matricule,allow_self=True)
     raise HTTPException(409, "Les informations doivent être enregistrées lors de la confirmation du retour; elles sont ensuite en lecture seule.")
 
 
@@ -325,6 +338,7 @@ def delete_rdv(
     rdv = crud.get_rdv(db, rdv_id)
     if not rdv:
         raise HTTPException(404, "RDV introuvable")
+    require_team_target(db,user,rdv.matricule,allow_self=True)
     if rdv.aller_ostie or rdv.retour:
         raise HTTPException(
             409,

@@ -9,7 +9,7 @@ from fastapi import HTTPException
 
 ModuleId = Literal[
     "consultation", "cantine", "hospitalisation", "arret-maladie",
-    "conge-maternite", "sanction-rh", "services-rh", "administration", "transport",
+    "conge-maternite", "sanction-rh", "services-rh", "administration", "transport", "mon-espace", "mon-equipe",
 ]
 
 MODULE_CATALOG = [
@@ -64,3 +64,9 @@ def assignment_after_update(role: str, previous: list[str] | None, updates: dict
 def ensure_admin_keeps_access(actor_id: int, target_id: int, role: str, assignment: list[str] | None):
     if actor_id == target_id and "administration" not in effective_modules(role, assignment):
         raise HTTPException(409, "Vous ne pouvez pas retirer votre propre accès à l’Administration.")
+
+# Modules with row-level checks for newly provisioned individual accounts.
+def directory_modules(role, assignment):
+    safe={"consultation","sanction-rh","services-rh"}
+    granted=[m for m in effective_modules(role,assignment) if m in safe]
+    return ["mon-espace",*(["mon-equipe"] if role in ("production","support") else []),*granted]
