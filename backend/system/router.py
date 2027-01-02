@@ -12,7 +12,7 @@ from sqlalchemy.orm import Session
 from system import schemas
 from system.notifications import sidebar_counts
 from auth import authenticate, current_user, docs_user, hash_password, verify_password, require_role, require_module
-from system.directory import lookup as directory_lookup, role_from_level, team_members, normalize
+from system.directory import lookup as directory_lookup, role_from_level, team_members, normalize, directory_level_map
 from system.module_access import directory_modules
 from database import get_db
 from system.models import AppRole, AppUser, AuditLog, RhInformation
@@ -81,7 +81,18 @@ def login(payload: schemas.LoginRequest, request: Request, db: Session = Depends
     return result
 
 
-def _user_out(user: AppUser, role: AppRole) -> dict:
+def _user_out(user: AppUser, role: AppRole, directory_levels=None) -> dict:
+    managed=bool(getattr(user,"directory_managed",False))
+    level=None
+    status=None
+    code=role.code
+    if managed and directory_levels is not None:
+        level=directory_levels.get(normalize(user.employee_number))
+        try:
+            code=role_from_level(level)
+            status="synchronized" if code==role.code else "different"
+        except HTTPException:
+            status="invalid"
     return {
         "user_id": user.user_id,
         "username": user.username,
@@ -89,9 +100,11 @@ def _user_out(user: AppUser, role: AppRole) -> dict:
         "first_name": user.first_name,
         "last_name": user.last_name,
         "email": user.email,
-        "role_code": role.code,
+        "role_code": code,
+        "directory_level": level,
+        "directory_role_status": status,
         "allowed_modules": user.allowed_modules,
-        "effective_modules": directory_modules(role.code,user.allowed_modules) if getattr(user,"directory_managed",False) else effective_modules(role.code, user.allowed_modules),
+        "effective_modules": directory_modules(code,user.allowed_modules) if managed and status!="invalid" else [] if managed else effective_modules(code, user.allowed_modules),
         "is_active": user.is_active,
         "directory_managed": bool(getattr(user,"directory_managed",False)),
         "must_change_password": bool(getattr(user,"must_change_password",False)),
@@ -199,7 +212,7 @@ def provision_directory(payload: schemas.DirectoryProvision,response: Response,r
     except IntegrityError as error:
         db.rollback()
         raise HTTPException(409,"Ce matricule possède déjà un compte.") from error
-    return {"matricule":m,"nom_prenoms":identity.get("nom_prenoms"),"fonction":identity.get("fonction"),"role":code,"temporary_password":temporary}
+    return {"matricule":m,"nom_prenoms":identity.get("nom_prenoms"),"fonction":identity.get("fonction"),"niveau":identity.get("niveau"),"role":code,"temporary_password":temporary}
 
 
 @router.get("/auth/personal-profile")
@@ -233,7 +246,36 @@ def list_users(
         .order_by(AppUser.created_at.desc(), AppUser.user_id.desc())
         .all()
     )
-    return [_user_out(user, role) for user, role in rows]
+    matricules={normalize(user.employee_number) for user, role in rows if user.directory_managed}
+    try:
+        levels=directory_level_map(db,matricules)
+    except SQLAlchemyError:
+        # Do not return a stale role as if verified. Legacy RH accounts remain visible.
+        db.rollback()
+        levels={}
+    return [_user_out(user, role, levels) for user, role in rows]
+
+
+@router.post("/admin/users/{user_id}/sync-directory-role", response_model=schemas.UserOut)
+def sync_directory_role(user_id: int, request: Request,
+                        actor: dict=Depends(require_role("rh",module="administration")),db: Session=Depends(get_db)):
+    user=db.query(AppUser).filter(AppUser.user_id==user_id).with_for_update().first()
+    if user is None or not user.directory_managed:
+        raise HTTPException(404,"Compte individuel introuvable.")
+    identity=directory_lookup(db,user.employee_number)
+    code=role_from_level(identity["niveau"])
+    role=db.query(AppRole).filter(AppRole.code==code).first()
+    if role is None:
+        raise HTTPException(409,"Le rôle calculé est indisponible.")
+    old_role=db.query(AppRole).filter(AppRole.role_id==user.role_id).first()
+    if user.role_id!=role.role_id:
+        user.role_id=role.role_id
+        user.allowed_modules=None if user.allowed_modules is None else effective_modules(code,user.allowed_modules)
+        user.updated_at=datetime.now(timezone.utc)
+        db.add(AuditLog(actor_user_id=int(actor["user_id"]),actor_username=actor["username"],action="update",module="users",entity_type="app_user",entity_id=str(user_id),summary="Synchronisation du rôle depuis la Base",before_data={"role_code":old_role.code if old_role else None},after_data={"role_code":code},source_ip=_client_ip(request)))
+        db.commit()
+        db.refresh(user)
+    return _user_out(user,role,{normalize(user.employee_number):identity["niveau"]})
 
 
 @router.post("/admin/users", response_model=schemas.UserOut, status_code=201)
