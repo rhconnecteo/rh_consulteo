@@ -9,6 +9,8 @@ os.environ.setdefault("SWAGGER_USERNAME", "test")
 os.environ.setdefault("SWAGGER_PASSWORD", "test")
 
 from fastapi import HTTPException
+from pydantic import ValidationError
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy import create_engine, text
 from sqlalchemy.engine import make_url
 from sqlalchemy.orm import Session
@@ -21,6 +23,12 @@ class TransportUnitTests(unittest.TestCase):
         self.assertEqual(len(tr.INITIAL_CARS), 11)
         self.assertEqual(sum(map(len, tr.INITIAL_CARS.values())), 105)
         self.assertEqual(tr.INITIAL_CARS["CAR 2"].count("Ambatomaro"), 2)
+
+    def test_coordinates_are_required_and_bounded(self):
+        for values in ({}, {"latitude":91,"longitude":47}, {"latitude":-18,"longitude":181}, {"latitude":float("nan"),"longitude":47}):
+            with self.assertRaises(ValidationError):
+                tr.TrajetInput(nom="Test", **values)
+        self.assertEqual(tr.TrajetInput(nom="Test", latitude=-18.9, longitude=47.5).longitude, 47.5)
 
     def test_access(self):
         for role in ("rh", "production", "support", "collaborateur"):
@@ -63,10 +71,26 @@ class TransportDatabaseTests(unittest.TestCase):
         tr.init_transport(self.conn)
         self.assertEqual(sum(len(c["trajets"]) for c in tr.catalogue(None, self.db)["cars"]), 104)
 
+    def test_imported_geometry_and_legacy_coordinates(self):
+        cars = tr.catalogue(None, self.db)["cars"]
+        self.assertEqual(sum(bool(c["trace"]) for c in cars),10)
+        self.assertEqual(sum(len(c["trace"]) for c in cars),1820)
+        stop = cars[0]["trajets"][0]
+        self.assertIsNone(stop["latitude"])
+        with self.assertRaises(IntegrityError):
+            with self.conn.begin_nested():
+                self.conn.execute(text("INSERT INTO consulteo.transport_trajets(car_id, position, nom) VALUES (:car,999,'Sans coordonnées')"), {"car":cars[0]["id"]})
+        tr.update_trajet(stop["id"], tr.TrajetInput(nom=stop["nom"], latitude=-18.9, longitude=47.5), None, self.db)
+        tr.init_transport(self.conn)
+        self.assertEqual(tr.catalogue(None,self.db)["cars"][0]["trajets"][0]["latitude"], -18.9)
+
     def test_crud_assignment_and_protected_deletion(self):
         car = tr.create_car(tr.CarInput(code=" car test "), None, self.db)
-        stop = tr.create_trajet(car["id"], tr.TrajetInput(nom="Arrêt test"), None, self.db)
+        stop = tr.create_trajet(car["id"], tr.TrajetInput(nom="Arrêt test",latitude=-18.9,longitude=47.5), None, self.db)
         self.assertEqual(stop["position"], 1)
+        self.assertEqual(stop["latitude"], -18.9)
+        updated = tr.update_trajet(stop["id"], tr.TrajetInput(nom="Arrêt test",latitude=-18.91,longitude=47.51), None, self.db)
+        self.assertEqual(updated["longitude"], 47.51)
         with patch.object(tr, "lookup_employee", return_value={"nom_prenoms": "Test Collaborateur"}):
             tr.save_assignment(tr.AffectationInput(matricule=" cn00001 ", trajet_id=stop["id"]), None, self.db)
         rows = tr.assignments(self.rh, self.db)
@@ -92,3 +116,4 @@ class TransportDatabaseTests(unittest.TestCase):
         rows = tr.assignments({"role":"collaborateur", "user_id":"1"}, self.db)
         self.assertEqual([r["matricule"] for r in rows], ["CN00001"])
         self.assertEqual(tr.assignments({"role":"collaborateur", "user_id":"99"}, self.db), [])
+
