@@ -1,6 +1,9 @@
 """Directory identities: only unique matricules; no name-based authorization."""
 from fastapi import HTTPException
-from sqlalchemy import text
+import unicodedata
+from collections import defaultdict
+
+from sqlalchemy import text, bindparam
 from sqlalchemy.exc import SQLAlchemyError
 
 SUPPORT_LEVELS={"SUPPORT","SUPPORT COMETE","COMEX"}
@@ -11,8 +14,15 @@ TEAM_FIELDS=("matricule","nom_prenoms","fonction","niveau","client","rattachemen
 def normalize(value):
     return " ".join(str(value or "").strip().upper().split())
 
+def normalize_level(level):
+    # Directory imports may contain BOM, zero-width marks or compatibility
+    # characters. Only normalize the level, never modify the stored identity.
+    level=unicodedata.normalize("NFKC", str(level or ""))
+    level="".join(c for c in level if unicodedata.category(c)!="Cf")
+    return normalize(level)
+
 def role_from_level(level):
-    level=normalize(level)
+    level=normalize_level(level)
     if not level: raise HTTPException(409,"Niveau non renseigné : contactez le RH.")
     if level=="CSA": return "collaborateur"
     if level in SUPPORT_LEVELS: return "support"
@@ -34,7 +44,7 @@ def allowed_target(actor, target):
     if normalize(actor.get("matricule"))==normalize(target.get("matricule")): return False
     if normalize(actor.get("matricule")) and normalize(target.get("matricule_superieur"))==normalize(actor.get("matricule")): return True
     # Managers share access to CSA in the same nonempty client, not to peers.
-    return (role_from_level(actor.get("niveau"))=="production" and normalize(target.get("niveau"))=="CSA"
+    return (role_from_level(actor.get("niveau"))=="production" and normalize_level(target.get("niveau"))=="CSA"
             and bool(normalize(actor.get("client"))) and normalize(actor.get("client"))==normalize(target.get("client")))
 
 def team_members(db, actor):
@@ -44,12 +54,12 @@ def team_members(db, actor):
             SELECT """+",".join(TEAM_FIELDS)+""" FROM public.base b
             WHERE upper(btrim(b.matricule))<>:m AND
               (upper(btrim(b.matricule_superieur))=:m OR
-               (:manager AND :client<>'' AND upper(btrim(b.niveau))='CSA'
+               (:manager AND :client<>''
                  AND regexp_replace(upper(btrim(b.client)), '\\s+', ' ', 'g')=:client))
               AND (SELECT count(*) FROM public.base c WHERE upper(btrim(c.matricule))=upper(btrim(b.matricule)))=1
             ORDER BY b.nom_prenoms,b.matricule
         """),{"m":normalize(actor["matricule"]),"manager":role_from_level(actor["niveau"])=="production","client":normalize(actor.get("client"))}).mappings().all()
-        return [dict(r) for r in rows]
+        return [dict(r) for r in rows if allowed_target(actor, r)]
     except SQLAlchemyError as error:
         raise HTTPException(503,"Référentiel des collaborateurs indisponible.") from error
 
@@ -65,3 +75,14 @@ def require_team_target(db,user,matricule,allow_self=False):
     target=lookup(db,matricule)
     if allow_self and actor["matricule"]==target["matricule"]: return
     if not allowed_target(actor,target): raise HTTPException(404,"Collaborateur hors de votre périmètre.")
+
+def directory_level_map(db, matricules):
+    """Fetch a single current level for each unique matricule, in one query."""
+    if not matricules:
+        return {}
+    query=text("SELECT upper(btrim(matricule)) AS matricule, niveau FROM public.base "
+               "WHERE upper(btrim(matricule)) IN :matricules").bindparams(bindparam("matricules", expanding=True))
+    matches=defaultdict(list)
+    for row in db.execute(query, {"matricules":list(matricules)}).mappings():
+        matches[row["matricule"]].append(row["niveau"])
+    return {m:values[0] for m,values in matches.items() if len(values)==1}

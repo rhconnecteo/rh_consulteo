@@ -5,14 +5,14 @@ from system.module_access import directory_modules, effective_modules
 
 class DirectoryIdentityTests(unittest.TestCase):
     def test_roles(self):
-        for level,role in [(" CSA ","collaborateur"),("Support","support"),("Support  Comete","support"),("COMEX","support"),("SUPERVISEUR","production")]:
+        for level,role in [(" CSA ","collaborateur"),("CSA\u200b","collaborateur"),("\ufeffCSA\u00a0","collaborateur"),("ＣＳＡ","collaborateur"),("SUPPORT\u200b COMETE","support"),("Support","support"),("Support  Comete","support"),("COMEX","support"),("SUPERVISEUR","production")]:
             self.assertEqual(role_from_level(level),role)
         with self.assertRaises(HTTPException):
             role_from_level("")
 
     def test_team_boundaries(self):
         manager={"matricule":"CN1","niveau":"MANAGER","client":" Appel entrant YAS "}
-        self.assertTrue(allowed_target(manager,{"matricule":"CN2","niveau":"CSA","client":"appel entrant yas","matricule_superieur":"CN9"}))
+        self.assertTrue(allowed_target(manager,{"matricule":"CN2","niveau":"CSA\u200b","client":"appel entrant yas","matricule_superieur":"CN9"}))
         self.assertFalse(allowed_target(manager,{"matricule":"CN3","niveau":"CSA","client":"Mvola"}))
         self.assertFalse(allowed_target(manager,{"matricule":"CN4","niveau":"MANAGER","client":"Appel entrant YAS"}))
         self.assertTrue(allowed_target(manager,{"matricule":"CN4","niveau":"MANAGER","matricule_superieur":"CN1"}))

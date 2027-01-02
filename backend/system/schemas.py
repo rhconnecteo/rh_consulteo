@@ -100,6 +100,8 @@ class UserOut(BaseModel):
     last_login_at: Optional[datetime]
     created_at: datetime
     directory_managed: bool = False
+    directory_level: Optional[str] = None
+    directory_role_status: Optional[str] = None
     must_change_password: bool = False
 
 

@@ -13,7 +13,7 @@ const ROLES = [
   ["qvct", "QVCT – Fiches de paie"],
   ["hrbp", "HRBP – MVola"],
   ["rh", "RH"],
-  ["production", "Production"],
+  ["production", "Manager (Production)"],
   ["support", "Support"],
   ["collaborateur", "Collaborateur"],
 ];
@@ -156,6 +156,18 @@ export default function AdminPage({ token, currentUsername, onLogout }) {
     }
   };
 
+  const synchronizeRole = async (user) => {
+    if (busy) return;
+    setBusy(true); setSavingUserId(user.user_id); setError(""); setNotice("");
+    try {
+      const result=await requestJson(`/admin/users/${user.user_id}/sync-directory-role`,token,{method:"POST"});
+      await loadUsers();
+      setNotice(`Rôle synchronisé depuis la Base : ${ROLES.find(([code])=>code===result.role_code)?.[1] || result.role_code}.`);
+    } catch (requestError) {
+      handleError(requestError);
+    } finally { setBusy(false); setSavingUserId(null); }
+  };
+
   const saveUser = async (user) => {
     const draft = drafts[user.user_id];
     if (!draft || busy || !catalog) return;
@@ -166,7 +178,7 @@ export default function AdminPage({ token, currentUsername, onLogout }) {
     setNotice("");
     try {
       const payload = {};
-      if (draft.role_code !== user.role_code) payload.role_code = draft.role_code;
+      if (!user.directory_managed && draft.role_code !== user.role_code) payload.role_code = draft.role_code;
       if (draft.is_active !== user.is_active) payload.is_active = draft.is_active;
       if (JSON.stringify(draft.allowed_modules ?? null) !== JSON.stringify(user.allowed_modules ?? null)) {
         payload.allowed_modules = draft.allowed_modules ?? null;
@@ -219,7 +231,7 @@ export default function AdminPage({ token, currentUsername, onLogout }) {
 
   return (
     <main className="admin-page">
-      <section style={{padding:18,borderRadius:16,background:"#f2faf6",border:"1px solid #cde5d9",display:"grid",gap:12}}><h2>Compte individuel depuis la Base</h2><form onSubmit={provision} style={{display:"flex",gap:10,flexWrap:"wrap",alignItems:"center"}}><label>Matricule <input required value={individualMat} onChange={e=>setIndividualMat(e.target.value)} placeholder="CNXXXXX"/></label><button type="submit" disabled={provisioning}>{provisioning?"Création…":"Créer le compte individuel"}</button></form>{temporary&&<div role="status" style={{padding:12,background:"#fff",borderRadius:10}}><strong>{temporary.nom_prenoms} · {temporary.matricule}</strong><p>Fonction : {temporary.fonction} · Rôle : {temporary.role==="production"?"Manager":temporary.role}</p><p>Mot de passe provisoire à remettre en privé : <code style={{fontSize:16,userSelect:"all"}}>{temporary.temporary_password}</code></p><p>Changement obligatoire à la première connexion. Cette valeur ne sera plus affichée après fermeture.</p><button type="button" onClick={()=>setTemporary(null)}>Masquer</button></div>}</section>
+      <section style={{padding:18,borderRadius:16,background:"#f2faf6",border:"1px solid #cde5d9",display:"grid",gap:12}}><h2>Compte individuel depuis la Base</h2><form onSubmit={provision} style={{display:"flex",gap:10,flexWrap:"wrap",alignItems:"center"}}><label>Matricule <input required value={individualMat} onChange={e=>setIndividualMat(e.target.value)} placeholder="CNXXXXX"/></label><button type="submit" disabled={provisioning}>{provisioning?"Création…":"Créer le compte individuel"}</button></form>{temporary&&<div role="status" style={{padding:12,background:"#fff",borderRadius:10}}><strong>{temporary.nom_prenoms} · {temporary.matricule}</strong><p>Fonction : {temporary.fonction} · Niveau Base : {temporary.niveau || "Non renseigné"} · Rôle : {temporary.role==="production"?"Manager":temporary.role}</p><p>Mot de passe provisoire à remettre en privé : <code style={{fontSize:16,userSelect:"all"}}>{temporary.temporary_password}</code></p><p>Changement obligatoire à la première connexion. Cette valeur ne sera plus affichée après fermeture.</p><button type="button" onClick={()=>setTemporary(null)}>Masquer</button></div>}</section>
 
       <header className="admin-header">
         <div className="admin-heading-icon"><Icon name="management" size={30}/></div>
@@ -289,7 +301,13 @@ export default function AdminPage({ token, currentUsername, onLogout }) {
                   <tr>
                     <td><div className="admin-account"><span className="admin-avatar" data-role={user.role_code}>{String(user.username || "?").slice(0, 2).toUpperCase()}</span><div><strong>{user.username}</strong><small>{[user.first_name, user.last_name].filter(Boolean).join(" ") || user.email || "—"}</small></div></div></td>
                     <td>{user.employee_number || "—"}</td>
-                    <td><select className="admin-role-select" data-role={draftRole} value={draftRole} disabled={isSelf || busy || !catalog} onChange={(event) => changeDraft(user.user_id, "role_code", event.target.value)}>{ROLES.map(([code, label]) => <option key={code} value={code}>{label}</option>)}</select></td>
+                    <td>{user.directory_managed ? <div style={{display:"grid",gap:5}}>
+                      <strong>{user.directory_role_status==="invalid"?"Rôle à vérifier":ROLES.find(([code])=>code===user.role_code)?.[1] || user.role_code}</strong>
+                      <small>Niveau Base : {user.directory_level || "Non renseigné / non unique"}</small>
+                      {user.directory_role_status==="different"&&<small style={{color:"#a65d12"}}>Rôle enregistré différent du référentiel</small>}
+                      <button type="button" className="admin-module-trigger" disabled={busy || user.directory_role_status==="invalid"} onClick={()=>synchronizeRole(user)}>
+                        {saving?"Synchronisation…":"Synchroniser le rôle"}
+                      </button></div> : <select className="admin-role-select" data-role={draftRole} value={draftRole} disabled={isSelf || busy || !catalog} onChange={(event) => changeDraft(user.user_id, "role_code", event.target.value)}>{ROLES.map(([code, label]) => <option key={code} value={code}>{label}</option>)}</select>}</td>
                     <td><label className="admin-active" data-active={draft.is_active ?? user.is_active}><input type="checkbox" disabled={busy || isSelf} checked={draft.is_active ?? user.is_active} onChange={(event) => changeDraft(user.user_id, "is_active", event.target.checked)} /> {draft.is_active ?? user.is_active ? "Actif" : "Inactif"}</label></td>
                     <td><button type="button" className="admin-module-trigger" disabled={busy || !catalog}
                       aria-expanded={editingModules} aria-label={`Configurer les modules de ${user.username}`}

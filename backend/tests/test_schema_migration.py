@@ -387,19 +387,22 @@ class PostgreSQLMigrationTests(unittest.TestCase):
         self.assertEqual(self.scalar("SELECT count(*) FROM consulteo.rh_service_comments"), 5)
 
     def test_directory_postgresql_scope_and_unique_matricules(self):
-        from system.directory import IDENTITY_FIELDS, lookup, team_members, require_team_target
+        from system.directory import IDENTITY_FIELDS, lookup, team_members, require_team_target, directory_level_map, role_from_level
         from fastapi import HTTPException
         self.execute("CREATE TABLE public.base ("+",".join(f"{field} text" for field in IDENTITY_FIELDS)+")")
         self.execute("""
             INSERT INTO public.base (matricule,nom_prenoms,fonction,niveau,client,matricule_superieur)
             VALUES ('CN1','Manager','Superviseur','MANAGER','Appel entrant YAS',NULL),
-                   ('CN2','Agent A','CSA','CSA','appel  entrant yas','CN9'),
+                   ('CN2','Agent A','CSA','CSA' || chr(8203),'appel  entrant yas','CN9'),
                    ('CN3','Agent B','CSA','CSA','MVOLA','CN9'),
                    ('CN4','Direct','Superviseur','MANAGER','MVOLA','CN1'),
                    ('CN5','Peer','Superviseur','MANAGER','Appel entrant YAS','CN9'),
                    ('CN6','Duplicate A','CSA','CSA','Appel entrant YAS','CN1'),
                    ('CN6','Duplicate B','CSA','CSA','Appel entrant YAS','CN1')
         """)
+        levels=directory_level_map(self.connection,{"CN1","CN2","CN6","MISSING"})
+        self.assertEqual(set(levels),{"CN1","CN2"})
+        self.assertEqual(role_from_level(levels["CN2"]),"collaborateur")
         actor=lookup(self.connection,"cn1")
         self.assertEqual({r["matricule"] for r in team_members(self.connection,actor)},{"CN2","CN4"})
         user={"directory_managed":True,"matricule":"CN1","role":"production"}
@@ -408,3 +411,27 @@ class PostgreSQLMigrationTests(unittest.TestCase):
         for m in ("CN3","CN5","CN6"):
             with self.assertRaises(HTTPException):
                 require_team_target(self.connection,user,m)
+
+    def test_directory_role_sync_repairs_existing_csa(self):
+        from sqlalchemy.orm import Session
+        from system.router import list_users, sync_directory_role
+        from system.directory import IDENTITY_FIELDS
+        self.execute("CREATE SCHEMA consulteo")
+        Base.metadata.create_all(bind=self.connection)
+        self.execute("CREATE TABLE public.base ("+",".join(f"{field} text" for field in IDENTITY_FIELDS)+")")
+        self.execute("INSERT INTO public.base(matricule,nom_prenoms,fonction,niveau) VALUES ('CN123','Agent test','CSA','CSA' || chr(8203))")
+        self.execute("INSERT INTO consulteo.app_roles(code,label) VALUES ('rh','RH'),('production','Manager'),('collaborateur','Collaborateur')")
+        rh_id=self.scalar("""INSERT INTO consulteo.app_users(username,password_hash,role_id,is_active,failed_login_attempts)
+            SELECT 'rh_test','test',role_id,TRUE,0 FROM consulteo.app_roles WHERE code='rh' RETURNING user_id""")
+        user_id=self.scalar("""INSERT INTO consulteo.app_users(username,password_hash,employee_number,role_id,is_active,failed_login_attempts,directory_managed)
+            SELECT 'CN123','test','CN123',role_id,TRUE,0,TRUE FROM consulteo.app_roles WHERE code='production' RETURNING user_id""")
+        session=Session(bind=self.connection,join_transaction_mode="create_savepoint")
+        self.addCleanup(session.close)
+        actor={"user_id":rh_id,"username":"rh_test","role":"rh"}
+        entry=next(r for r in list_users(actor,session) if r["user_id"]==user_id)
+        self.assertEqual(entry["role_code"],"collaborateur")
+        self.assertEqual(entry["directory_role_status"],"different")
+        repaired=sync_directory_role(user_id,SimpleNamespace(client=None),actor,session)
+        self.assertEqual(repaired["directory_role_status"],"synchronized")
+        self.assertEqual(self.scalar("SELECT r.code FROM consulteo.app_users u JOIN consulteo.app_roles r USING(role_id) WHERE u.username='CN123'"),"collaborateur")
+        self.assertEqual(self.scalar("SELECT password_hash FROM consulteo.app_users WHERE username='CN123'"),"test")
