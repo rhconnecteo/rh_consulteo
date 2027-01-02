@@ -218,6 +218,30 @@ class PostgreSQLMigrationTests(unittest.TestCase):
         self.assertEqual(self.scalar("SELECT count(*) FROM consulteo.sanction_historique WHERE utilisateur='Système'"),1)
         self.assertEqual(self.scalar("SELECT count(*) FROM consulteo.sanction_dossiers WHERE id IN (2,3) AND date_cloture IS NULL"),2)
 
+    def test_consultation_snapshot_backfill_and_lookup(self):
+        from consultation.employee_snapshot import ensure_snapshot_columns, lookup_consultation_employee
+        from fastapi import HTTPException
+        self.execute("""CREATE TABLE public.base (matricule text,nom_prenoms text,fonction text,statut text,rattachement text)""")
+        self.execute("""INSERT INTO public.base VALUES (' CN01 ','Personne A','CSA','CDI','YAS'),('CN02','B','A','CDD','MVola'),('cn02','C','B','CDI','YAS')""")
+        ensure_consulteo_schema(self.connection)
+        Base.metadata.create_all(bind=self.connection)
+        self.execute("""INSERT INTO consulteo.rdvostie(matricule,rdv_manager,validation_rh,
+            planning_jour_j_debut,planning_jour_j_fin,planning_jour_j1_debut,planning_jour_j1_fin,
+            urgent,o_n,aller_ostie,retour,created_at)
+            SELECT i,now(),false,'08:00','17:00','08:00','17:00',false,false,false,false,now()
+            FROM unnest(ARRAY['CN01','CN02','CN03']) i""")
+        ensure_snapshot_columns(self.connection)
+        self.assertEqual(lookup_consultation_employee(self.connection,"cn01")["rattachement"],"YAS")
+        self.assertEqual(self.scalar("SELECT statut FROM consulteo.rdvostie WHERE matricule='CN01'"),"CDI")
+        self.assertEqual(self.scalar("SELECT profil_source FROM consulteo.rdvostie WHERE matricule='CN01'"),"base_actuelle")
+        self.assertEqual(self.scalar("SELECT count(*) FROM consulteo.rdvostie WHERE profil_source IS NULL"),2)
+        self.execute("UPDATE public.base SET fonction='Manager' WHERE upper(btrim(matricule))='CN01'")
+        ensure_snapshot_columns(self.connection)
+        self.assertEqual(self.scalar("SELECT fonction FROM consulteo.rdvostie WHERE matricule='CN01'"),"CSA")
+        with self.assertRaises(HTTPException) as error:
+            lookup_consultation_employee(self.connection,"CN02")
+        self.assertEqual(error.exception.status_code,409)
+
     def test_sidebar_counts_on_postgresql(self):
         from system.notifications import sidebar_counts
         ensure_consulteo_schema(self.connection)

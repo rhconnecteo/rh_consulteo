@@ -1,6 +1,7 @@
 import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import "../../styles/App.css";
 import DailyDashboard, { uniquePeople, durationTotal } from "./DailyDashboard.jsx";
+import ProfileBreakdown from "./ProfileBreakdown.jsx";
 const dashboardDate = r => dayKey(effective(r));
 import CONSULTATION_STYLES from "./Consultation.css?inline";
 import ConfirmDialog from "../../shared/ConfirmDialog.jsx";
@@ -977,6 +978,7 @@ export default function Consultation({ token, role, username, onLogout }) {
             <DashboardMetric label="Jours de repos médical" value={durationTotal(dashboardRdvs,"RM").toLocaleString("fr-FR")} color="#7652A5" />
             <DashboardMetric label="Jours d’assistance" value={durationTotal(dashboardRdvs,"M").toLocaleString("fr-FR")} color="#0F6B73" />
           </div>
+          <ProfileBreakdown rows={dashboardRdvs}/>
           <DailyDashboard rows={dashboardRdvs} getDate={dashboardDate} from={dashboardFrom} to={dashboardTo} onOpen={id=>setModal({type:"detail",id})} />
           <section style={S.dashboardListPanel} aria-label="Liste des rendez-vous de la période">
             <div style={S.dashboardListHeading}>
@@ -1016,11 +1018,11 @@ export default function Consultation({ token, role, username, onLogout }) {
             {dashboardListItems.length ? (
               <div className="rdv-dashboard-table-wrap">
                 <table className="rdv-dashboard-table" style={S.table}>
-                  <thead><tr>{["Matricule", "Date et heure", "Motif", "Résultat", "Jours d’absence", "Statut"].map((heading) => <th key={heading} style={S.th}>{heading}</th>)}</tr></thead>
+                  <thead><tr>{["Matricule", "Fonction", "Statut collaborateur", "Rattachement", "Date et heure", "Motif", "Résultat", "Jours d’absence", "Statut RDV"].map((heading) => <th key={heading} style={S.th}>{heading}</th>)}</tr></thead>
                   <tbody>
                     {dashboardPageItems.map((r) => (
                       <tr key={r.id} style={{ cursor: "pointer" }} onClick={() => setModal({ type: "detail", id: r.id })}>
-                        <td style={S.td}><b>{r.matricule}</b></td>
+                        <td style={S.td}><b>{r.matricule}</b>{r.nom_prenoms&&<div style={{fontSize:11,color:T.muted}}>{r.nom_prenoms}</div>}</td><td style={S.td}>{r.fonction||"—"}</td><td style={S.td}>{r.statut||"—"}</td><td style={S.td}>{r.rattachement||"—"}</td>
                         <td style={S.td}>{fmt(effective(r))}</td>
                         <td style={S.td}>{(r.raison || "—").split(" : Planning J :", 1)[0]}</td>
                         <td style={S.td}>{r.resultat ? resultLabel(r.resultat) : "—"}</td>
@@ -1038,6 +1040,7 @@ export default function Consultation({ token, role, username, onLogout }) {
 
       {modal?.type === "create" && (
         <CreateModal
+          token={token}
           initialDate={modal.date}
           initialUrgent={!!modal.urgent}
           initialLocation={modal.lieu_consultation || "antenne"}
@@ -1606,7 +1609,7 @@ function Modal({ title, onClose, children }) {
   );
 }
 
-function CreateModal({ initialDate, initialUrgent, initialLocation, slotCount, isBlockedSlot, onClose, onSave }) {
+function CreateModal({ token, initialDate, initialUrgent, initialLocation, slotCount, isBlockedSlot, onClose, onSave }) {
   const [initDay, initTime = "08:00"] = initialDate.split("T");
   /* Arrondit une heure au quart d'heure inférieur */
   const snap = (t) => {
@@ -1628,6 +1631,32 @@ function CreateModal({ initialDate, initialUrgent, initialLocation, slotCount, i
   });
   const [busy, setBusy] = useState(false);
   const [formError, setFormError] = useState("");
+
+  const [employee, setEmployee] = useState(null);
+  const [employeeLoading, setEmployeeLoading] = useState(false);
+  const [employeeError, setEmployeeError] = useState("");
+  const matricule = f.matricule.trim().toUpperCase();
+  useEffect(() => {
+    setEmployee(null);setEmployeeError("");setEmployeeLoading(false);
+    if (!matricule) return;
+    const controller = new AbortController();
+    let active = true;
+    setEmployeeLoading(true);
+    const timer = window.setTimeout(async () => {
+      try {
+        const response = await fetch(`${API}/rdv/collaborateur/${encodeURIComponent(matricule)}`, {
+          headers: {Authorization:"Bearer "+token}, signal:controller.signal
+        });
+        const data = await response.json();
+        if (!response.ok) throw new Error(typeof data.detail==="string"?data.detail:"Collaborateur introuvable.");
+        if (active) setEmployee(data);
+      } catch(error) {
+        if (active&&error.name!=="AbortError") setEmployeeError(error.message);
+      } finally {if(active)setEmployeeLoading(false);}
+    },350);
+    return () => {active=false;window.clearTimeout(timer);controller.abort();};
+  },[matricule,token]);
+  const employeeReady = employee?.matricule===matricule && !employeeLoading;
 
   /* Créneaux de 15 min d'une journée : un créneau complet n'est choisissable qu'en mode urgent */
   const slotOptions = (day, urgent, location) => {
@@ -1673,6 +1702,7 @@ function CreateModal({ initialDate, initialUrgent, initialLocation, slotCount, i
 
   const submit = async (e) => {
     e.preventDefault();
+    if (!employeeReady) {setFormError("Vérifiez le matricule avant de créer le rendez-vous.");return;}
     const raison = f.raison === "Autres" ? f.raisonAutre.trim() : f.raison;
     if (!raison) {
       setFormError("Le motif est obligatoire.");
@@ -1703,7 +1733,7 @@ function CreateModal({ initialDate, initialUrgent, initialLocation, slotCount, i
     setFormError("");
     setBusy(true);
     await onSave({
-      matricule: f.matricule,
+      matricule,
       rdv_manager,
       raison,
       planning_jour_j_debut: f.planning_jour_j_debut,
@@ -1722,6 +1752,9 @@ function CreateModal({ initialDate, initialUrgent, initialLocation, slotCount, i
         <label style={S.label}>Matricule
           <input style={S.input} value={f.matricule} required autoFocus onChange={(e) => setF({ ...f, matricule: e.target.value })} placeholder="ex. CN00123" />
         </label>
+        {employeeLoading&&<div role="status" style={S.pendingDecision}>Recherche du collaborateur…</div>}
+        {employeeError&&<div role="alert" style={S.error}>{employeeError}</div>}
+        {employeeReady&&<section style={{display:"grid",gap:8,padding:12,border:"1px solid #cde4df",borderRadius:12,background:"#f1faf7"}}><strong style={{color:"#0f6b73"}}>{employee.nom_prenoms||employee.matricule}</strong><div style={{display:"grid",gridTemplateColumns:"repeat(auto-fit,minmax(125px,1fr))",gap:8}}>{[["Matricule",employee.matricule],["Fonction",employee.fonction],["Statut",employee.statut],["Rattachement",employee.rattachement]].map(([k,v])=><div key={k}><small style={{color:T.muted}}>{k}</small><div style={{fontWeight:700,overflowWrap:"anywhere"}}>{v||"Non renseigné"}</div></div>)}</div></section>}
         <label style={S.label}>Lieu de consultation
           <select
             style={S.input}
@@ -1813,7 +1846,7 @@ function CreateModal({ initialDate, initialUrgent, initialLocation, slotCount, i
           ))}
         </div>
         {formError && <div style={S.error} role="alert">{formError}</div>}
-        <button style={S.primary} disabled={busy}>{busy ? "Enregistrement…" : "Proposer ce rendez-vous"}</button>
+        <button style={S.primary} disabled={busy||!employeeReady}>{busy ? "Enregistrement…" : "Proposer ce rendez-vous"}</button>
       </form>
     </Modal>
   );
@@ -1866,6 +1899,8 @@ function DetailModal({ r, role, returnEditing: showReturnForm = false, onClose, 
     <Modal title={`Rendez-vous — ${r.matricule}`} onClose={onClose}>
       <div style={{ display: "grid", gap: 10, marginBottom: 16 }}>
         <Badge s={s} />
+        <Info k="Nom et prénoms" v={r.nom_prenoms||"—"}/><Info k="Fonction" v={r.fonction||"—"}/><Info k="Statut collaborateur" v={r.statut||"—"}/><Info k="Rattachement" v={r.rattachement||"—"}/>
+        {r.profil_source==="base_actuelle"&&<small style={{color:T.muted}}>Ancien dossier enrichi avec les informations actuelles de la base.</small>}
         {role === "production" && s === "pending" && !canManage && !isPastDate && (
           <p style={S.pendingDecision}>En semaine et entre 08 h 00 et 16 h 45, seul le RH peut gérer ce rendez-vous.</p>
         )}

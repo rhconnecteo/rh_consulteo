@@ -6,6 +6,7 @@ from sqlalchemy import text
 from sqlalchemy.orm import Session
 
 from consultation import crud, schemas
+from consultation.employee_snapshot import lookup_consultation_employee
 from auth import require_role
 from consultation.guards import (
     ensure_simple_consultation_not_early,
@@ -149,7 +150,8 @@ def create_rdv(
                 else f"Ce créneau Antenne est complet ({SLOT_CAPACITY} personnes). Un cas urgent peut prendre la troisième place."
             )
             raise HTTPException(409, message)
-    rdv = crud.create_rdv(db, payload)
+    employee = lookup_consultation_employee(db, payload.matricule)
+    rdv = crud.create_rdv(db, payload, employee)
     request.state.audit_entity_id = str(rdv.id)
     request.state.audit_summary = (
         f"Nouveau rendez-vous #{rdv.id} créé et automatiquement validé"
@@ -157,6 +159,12 @@ def create_rdv(
         else f"Nouveau rendez-vous #{rdv.id} créé en attente de validation"
     )
     return rdv
+
+
+@router.get("/rdv/collaborateur/{matricule}", response_model=schemas.EmployeeSnapshotOut)
+def consultation_employee(matricule: str, user: dict = Depends(require_role("production","rh","support")),
+                          db: Session = Depends(get_db)):
+    return lookup_consultation_employee(db, matricule)
 
 
 @router.get("/rdv/{rdv_id}", response_model=schemas.RdvOut)
